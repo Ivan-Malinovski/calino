@@ -583,7 +583,16 @@
     "confirmRemoveSubscription": "Dieses Kalenderabonnement entfernen? Die enthaltenen Termine werden lokal gelöscht.",
     "confirmRemoveAccount": "Möchten Sie dieses Konto wirklich entfernen? Die Kalenderdaten bleiben lokal erhalten.",
     "credentialsNotFound": "Anmeldedaten nicht gefunden",
-    "accountProtocol": "Kontoprotokoll"
+    "accountProtocol": "Kontoprotokoll",
+    "clientCertificate": {
+      "groupLabel": "Client-Zertifikat",
+      "title": "TLS-Client-Zertifikat",
+      "descNone": "Keines. Wähle eines, wenn dein Server ein Client-Zertifikat verlangt (gegenseitiges TLS). Installiere es zuerst in den Android-Einstellungen unter Sicherheit → Zertifikat installieren → VPN- und App-Nutzerzertifikat.",
+      "descChosen": "Wird an Server gesendet, die danach fragen: {{alias}}",
+      "choose": "Auswählen",
+      "change": "Ändern",
+      "clear": "Entfernen"
+    }
   },
   "data": {
     "webmcp": {

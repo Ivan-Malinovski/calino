@@ -583,7 +583,16 @@
     "confirmRemoveSubscription": "移除该日历订阅？其日程将从本地删除。",
     "confirmRemoveAccount": "确定要移除该账户吗？日历数据会保留在本地。",
     "credentialsNotFound": "未找到凭证",
-    "accountProtocol": "账户协议"
+    "accountProtocol": "账户协议",
+    "clientCertificate": {
+      "groupLabel": "客户端证书",
+      "title": "TLS 客户端证书",
+      "descNone": "未设置。如果你的服务器要求客户端证书（双向 TLS），请选择一个。请先在 Android 设置中安装：安全 → 安装证书 → VPN 和应用用户证书。",
+      "descChosen": "会发送给请求证书的服务器：{{alias}}",
+      "choose": "选择",
+      "change": "更换",
+      "clear": "移除"
+    }
   },
   "data": {
     "webmcp": {
