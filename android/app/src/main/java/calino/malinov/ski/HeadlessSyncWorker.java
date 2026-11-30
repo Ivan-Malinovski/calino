@@ -275,7 +275,7 @@ public class HeadlessSyncWorker extends Worker {
             JSONObject result = new JSONObject();
             try {
                 result.put("ok", true);
-                result.put("response", DavHttp.request(new JSONObject(optionsJson)));
+                result.put("response", DavHttp.request(getApplicationContext(), new JSONObject(optionsJson)));
             } catch (Exception e) {
                 try {
                     result.put("ok", false);
