@@ -86,7 +86,7 @@ import { filterTasksByCollapsedAncestors } from '@/lib/taskTree'
 import { useTaskCollapse } from '../hooks/useTaskCollapse'
 import { useTranslation } from 'react-i18next'
 import { HomeZoneLabel } from './HomeZoneLabel'
-import i18n from '@/lib/i18n'
+import i18n, { currentLanguage } from '@/lib/i18n'
 import { setWeekWindowStart, useWeekWindowStart } from '../weekWindow'
 
 const BASE_HOUR_HEIGHT = 60
@@ -1593,8 +1593,16 @@ export function WeekView({ dayCount = 7 }: { dayCount?: number } = {}): JSX.Elem
             '--day-scale': dayScale,
             // The dual gutter needs room for two labels. On phones the day
             // columns are already only 28vw, so it gets a tighter budget than
-            // on desktop rather than eating a quarter of the screen.
-            '--time-gutter-width': isDualTz ? (isMobile ? '72px' : '90px') : '45px',
+            // on desktop rather than eating a quarter of the screen. Korean
+            // 12-hour labels ("오후 12시") also need a slightly wider gutter.
+            '--time-gutter-width': (() => {
+              const wideKorean12h = timeFormat === '12h' && currentLanguage() === 'ko'
+              if (isDualTz) {
+                if (isMobile) return wideKorean12h ? '84px' : '72px'
+                return wideKorean12h ? '104px' : '90px'
+              }
+              return wideKorean12h ? '56px' : '45px'
+            })(),
           } as React.CSSProperties
         }
         {...bind}

@@ -70,6 +70,24 @@ describe('locale-aware display formatting', () => {
     )
   })
 
+  it('orders Korean dates and 12-hour times with Korean units', async () => {
+    expect(await withLanguage('ko', () => formatMonthYear(DATE))).toBe('2024년 12월')
+    expect(await withLanguage('ko', () => formatDayMonth(DATE))).toBe('12월 31일')
+    expect(await withLanguage('ko', () => formatDisplayDate(DATE, 'EEEE, MMMM d, yyyy'))).toBe(
+      '2024년 12월 31일 화요일'
+    )
+    expect(await withLanguage('ko', () => formatDisplayDate(DATE, 'EEE MMM d'))).toBe(
+      '12월 31일 화'
+    )
+    expect(await withLanguage('ko', () => formatDisplayDate(DATE, 'd MMM yyyy'))).toBe(
+      '2024년 12월 31일'
+    )
+    expect(await withLanguage('ko', () => formatWeekdayLong(DATE))).toBe('화요일')
+    expect(await withLanguage('ko', () => formatWeekdayShort(DATE))).toBe('화')
+    expect(await withLanguage('ko', () => formatTime(DATE, '12h'))).toBe('오후 2:30')
+    expect(await withLanguage('ko', () => formatTime(DATE, '12h', 'hour'))).toBe('오후 2시')
+  })
+
   it('keeps the English word order for the same patterns', async () => {
     expect(await withLanguage('en', () => formatDisplayDate(DATE, 'EEE MMM d'))).toBe('Tue Dec 31')
     expect(await withLanguage('de', () => formatDisplayDate(DATE, 'd MMM yyyy'))).not.toContain('年')
@@ -88,14 +106,14 @@ describe('locale-aware display formatting', () => {
  * fields, URL params. If a locale ever leaks into those, stored data breaks.
  */
 describe('locale-neutral storage helpers', () => {
-  it.each(['en', 'da', 'de', 'es', 'fr', 'it', 'nl', 'zh'] as const)(
+  it.each(['en', 'da', 'de', 'es', 'fr', 'it', 'ko', 'nl', 'zh'] as const)(
     'toLocalDateString is identical under %s',
     async (lang) => {
       expect(await withLanguage(lang, () => toLocalDateString(DATE))).toBe('2024-12-31')
     }
   )
 
-  it.each(['en', 'da', 'de', 'es', 'fr', 'it', 'nl', 'zh'] as const)(
+  it.each(['en', 'da', 'de', 'es', 'fr', 'it', 'ko', 'nl', 'zh'] as const)(
     'toICalUTC is identical under %s',
     async (lang) => {
       const utc = new Date(Date.UTC(2024, 11, 31, 14, 30, 0))
@@ -103,7 +121,7 @@ describe('locale-neutral storage helpers', () => {
     }
   )
 
-  it.each(['en', 'da', 'de', 'es', 'fr', 'it', 'nl', 'zh'] as const)(
+  it.each(['en', 'da', 'de', 'es', 'fr', 'it', 'ko', 'nl', 'zh'] as const)(
     'date arithmetic is identical under %s',
     async (lang) => {
       expect(await withLanguage(lang, () => addDays('2024-12-31', 1))).toBe('2025-01-01')
@@ -111,7 +129,7 @@ describe('locale-neutral storage helpers', () => {
     }
   )
 
-  it.each(['en', 'da', 'de', 'es', 'fr', 'it', 'nl', 'zh'] as const)(
+  it.each(['en', 'da', 'de', 'es', 'fr', 'it', 'ko', 'nl', 'zh'] as const)(
     'an explicit yyyy-MM-dd pattern stays numeric under %s',
     async (lang) => {
       expect(await withLanguage(lang, () => formatDisplayDate(DATE, 'yyyy-MM-dd'))).toBe(
@@ -120,7 +138,7 @@ describe('locale-neutral storage helpers', () => {
     }
   )
 
-  it.each(['en', 'da', 'de', 'es', 'fr', 'it', 'nl', 'zh'] as const)(
+  it.each(['en', 'da', 'de', 'es', 'fr', 'it', 'ko', 'nl', 'zh'] as const)(
     '24-hour time is identical under %s',
     async (lang) => {
       expect(await withLanguage(lang, () => formatTime(DATE, '24h'))).toBe('14:30')
