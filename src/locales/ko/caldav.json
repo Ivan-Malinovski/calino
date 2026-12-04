@@ -1,0 +1,71 @@
+{
+  "progress": {
+    "checkingConnection": "연결 확인 중…",
+    "lookingForCalendars": "캘린더 찾는 중…",
+    "savingAccount": "계정 저장 중…",
+    "syncingEvents": "일정 동기화 중…",
+    "checkingForContacts": "연락처 확인 중…",
+    "importingCalendar": "{{name}} 가져오는 중…",
+    "downloadingCalendars_one": "캘린더 {{count}}개에서 일정 다운로드 중…",
+    "downloadingCalendars_other": "캘린더 {{count}}개에서 일정 다운로드 중…",
+    "savingEvent": "일정 저장 중…",
+    "savingEvents": "일정 저장 중…",
+    "deletingEvent": "일정 삭제 중…",
+    "creatingCalendar": "캘린더 만드는 중…",
+    "savingCalendar": "캘린더 저장 중…",
+    "deletingCalendar": "캘린더 삭제 중…"
+  },
+  "ui": {
+    "cleartextWarning": "암호화되지 않은 일반 HTTP로 연결해요. 비밀번호와 캘린더 데이터가 암호화 없이 전송돼요. 사설 네트워크나 VPN에서는 괜찮지만, 신뢰할 수 없는 Wi-Fi에서는 사용하지 마세요.",
+    "headers": {
+      "count_one": "사용자 지정 헤더 {{count}}개",
+      "count_other": "사용자 지정 헤더 {{count}}개",
+      "proxyOn": "프록시 사용 중",
+      "optional": "선택 사항",
+      "protectedServers": "보호된 CalDAV 서버용",
+      "connectionSettings": "연결 설정",
+      "gatewayAccess": "게이트웨이 접근",
+      "headerN": "헤더 {{n}}",
+      "removeHeader": "헤더 제거",
+      "removeHeaderN": "헤더 {{n}} 제거",
+      "name": "이름",
+      "nameAria": "헤더 {{n}} 이름",
+      "namePlaceholder": "예: P-Access-Token-Id",
+      "value": "값",
+      "valueAria": "헤더 {{n}} 값",
+      "valuePlaceholder": "비밀 값 입력",
+      "revealAria": "헤더 {{n}} 비밀 값 표시",
+      "hideAria": "헤더 {{n}} 비밀 값 숨기기",
+      "hideValue": "값 숨기기",
+      "showValue": "값 표시",
+      "addHeader": "헤더 추가",
+      "proxyUrl": "프록시 URL",
+      "proxyWarning": "인증 정보와 캘린더 데이터가 이 서버를 거쳐 전송돼요. 신뢰할 수 있는 프록시만 사용하세요.",
+      "learnMore": "자세히 보기",
+      "customHeaders": "사용자 지정 헤더",
+      "gatewayHint": "인증 게이트웨이 뒤에 있는 서버용"
+    },
+    "nudge": {
+      "checkProxyAction": "프록시 URL 확인 ↓",
+      "checkProxyLabel": "프록시 URL 확인",
+      "setUpProxyAction": "프록시 설정 ↓",
+      "proxyMayFix": "프록시를 사용하면 해결될 수 있어요",
+      "headersAction": "서버가 게이트웨이 뒤에 있나요? 헤더 추가 ↓",
+      "headerMayFix": "사용자 지정 헤더를 추가하면 해결될 수 있어요"
+    },
+    "connecting": "서버에 연결 중…",
+    "addAccountFailed": "계정을 추가하지 못했어요",
+    "syncFailed": "동기화에 실패했어요",
+    "accountNotFound": "계정을 찾을 수 없어요",
+    "credentialsNotFound": "인증 정보를 찾을 수 없어요",
+    "headerErrors": {
+      "invalid": "사용자 지정 헤더가 올바르지 않아요.",
+      "proxyConflict": "사용자 지정 헤더를 사용하려면 DAV에 직접 연결해야 해요. 프록시 URL을 제거해 주세요.",
+      "invalidName": "올바르지 않거나 예약된 사용자 지정 헤더 이름이에요: {{name}}",
+      "duplicateName": "중복된 사용자 지정 헤더 이름이에요: {{name}}",
+      "invalidValue": "사용자 지정 헤더의 값이 올바르지 않아요: {{name}}",
+      "originChanged": "DAV 요청의 출처(origin)가 변경되었어요. 최종 DAV URL을 직접 입력해 주세요.",
+      "requestFailed": "DAV 요청이 실패했거나 리디렉션되었어요. 최종 DAV URL을 직접 입력하고 사용자 지정 헤더의 CORS 설정을 확인해 주세요."
+    }
+  }
+}

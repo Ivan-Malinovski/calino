@@ -1,0 +1,16 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Calino</string>
+    <string name="title_activity_main">Calino</string>
+    <string name="package_name">calino.malinov.ski</string>
+    <string name="custom_url_scheme">calino.malinov.ski</string>
+
+    <string name="shortcut_new_event_short">새 일정</string>
+    <string name="shortcut_new_event_long">새 일정 만들기</string>
+    <string name="shortcut_new_task_short">새 할 일</string>
+    <string name="shortcut_new_task_long">새 할 일 만들기</string>
+    <string name="shortcut_search_short">검색</string>
+    <string name="shortcut_search_long">Calino 검색</string>
+    <string name="shortcut_ai_photo_short">사진 가져오기</string>
+    <string name="shortcut_ai_photo_long">사진으로 일정 만들기</string>
+</resources>

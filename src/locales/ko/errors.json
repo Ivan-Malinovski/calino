@@ -1,0 +1,225 @@
+{
+  "undo": {
+    "eventDeleted": "일정을 삭제했어요.",
+    "taskDeleted": "할 일을 삭제했어요.",
+    "journalDeleted": "일지 항목을 삭제했어요.",
+    "contactDeleted": "연락처를 삭제했어요."
+  },
+  "sync": {
+    "eventSyncRetry": "일정을 CalDAV 서버와 동기화하지 못했어요. 자동으로 다시 시도할게요.",
+    "deletionSyncRetry": "삭제 내용을 동기화하지 못했어요. 자동으로 다시 시도할게요.",
+    "eventRestoreFailed": "일정을 복원하지 못했어요.",
+    "taskRestoreFailed": "할 일을 복원하지 못했어요.",
+    "journalRestoreFailed": "일지 항목을 복원하지 못했어요.",
+    "duplicateSyncRetry": "복제한 일정을 동기화하지 못했어요. 자동으로 다시 시도할게요.",
+    "genericSyncRetry": "CalDAV 서버와 동기화하지 못했어요. 자동으로 다시 시도할게요.",
+    "deletionSyncRetryGeneric": "삭제 내용을 CalDAV 서버와 동기화하지 못했어요. 자동으로 다시 시도할게요.",
+    "occurrenceDeleteFailed": "이 반복 일정을 삭제하지 못했어요. 일정은 그대로 유지되었어요.",
+    "seriesDeleteFailed": "이 일정과 이후 일정을 삭제하지 못했어요. 반복 일정은 그대로 유지되었어요.",
+    "settingsSaved": "설정을 서버에 저장했어요.",
+    "settingsSyncEnabled": "설정 동기화를 켰어요.",
+    "settingsFoundEnabled": "Calino 설정을 찾았어요 — 동기화를 켰어요.",
+    "settingsCalendarFoundEnabled": "Calino 설정 캘린더를 찾았어요 — 동기화를 켰어요.",
+    "settingsFoundEnabledAuto": "Calino 설정을 찾았어요 — 동기화가 자동으로 켜졌어요.",
+    "shortFailure": "{{subject}}에 실패했어요: {{reason}}",
+    "subjectDefault": "동기화"
+  },
+  "syncReason": {
+    "cors": "서버에서 연결을 차단하고 있어요(CORS).",
+    "network": "서버에 연결할 수 없어요. 서버가 오프라인 상태이거나 CORS를 차단하고 있을 수 있어요.",
+    "timeout": "서버 응답 시간이 초과되었어요.",
+    "auth": "인증 오류예요. 사용자 이름과 비밀번호를 확인해 주세요.",
+    "forbidden": "서버가 변경 사항을 거부했어요. 이 캘린더에 쓰기 권한이 없거나 서버가 데이터를 거부했을 수 있어요.",
+    "quota": "서버 저장 공간이 가득 찼어요. 서버 공간을 확보한 뒤 다시 시도해 주세요.",
+    "rateLimited": "서버에서 요청 횟수를 제한하고 있어요. 잠시 후 다시 시도해 주세요.",
+    "notFound": "서버에서 해당 리소스를 찾을 수 없어요.",
+    "conflict": "이 항목이 서버에서 변경되었어요. 다시 동기화해서 최신 버전을 받아 오세요.",
+    "server": "서버에서 오류가 발생했어요. 서버 로그를 확인해 주세요."
+  },
+  "connection": {
+    "corsOrNetwork": "서버에 연결할 수 없어요. 주소를 확인해 주세요. 서버가 오프라인 상태이거나 교차 출처 요청(CORS)을 차단하고 있을 수도 있어요.",
+    "timeout": "서버 응답 시간이 초과되었어요.",
+    "auth": "서버가 입력한 인증 정보를 거부했어요.",
+    "forbidden": "서버가 요청을 거부했어요. 이 캘린더에 쓰기 권한이 있는지 확인해 주세요.",
+    "quota": "서버 저장 공간이 가득 찼어요. 서버 공간을 확보한 뒤 다시 시도해 주세요.",
+    "rateLimited": "서버에서 요청 횟수를 제한하고 있어요. 잠시 후 다시 시도해 주세요.",
+    "notFound": "서버가 응답했지만 해당 주소에 아무것도 없어요. URL 경로를 확인해 주세요.",
+    "server": "서버에서 오류가 발생했어요. 서버 로그를 확인해 주세요.",
+    "badStatus": "서버가 {{status}} 상태 코드를 반환했어요.",
+    "failedGeneric": "연결에 실패했어요: {{message}}. CORS 문제일 수 있어요 — 서버에서 교차 출처 요청을 허용해야 해요.",
+    "urlHint": "{{domain}}의 경우 다음 주소를 입력해 보세요: {{url}}",
+    "unknownError": "알 수 없는 오류예요.",
+    "fastmailAuthHint": "Fastmail이 이 인증 정보를 거부했어요. Fastmail에서 CalDAV를 사용하려면 앱 전용 비밀번호가 필요하며, 일반 로그인 비밀번호는 사용할 수 없어요. Settings → Privacy & Security → Integrations → New App Password에서 앱 비밀번호를 만들고(\"Calendars (CalDAV)\" 권한 부여), 사용자 이름에 이메일 주소를, 비밀번호에 발급받은 앱 비밀번호를 입력해 주세요.",
+    "jmapNoCalendars": "이 JMAP 계정은 캘린더를 지원하지 않아요.",
+    "jmapCors": "JMAP 서버가 교차 출처 요청(CORS)을 차단하고 있어요. 서버의 CORS 설정을 확인하거나 프록시를 사용해 주세요.",
+    "jmapNetwork": "JMAP 서버에 연결할 수 없어요. 주소와 네트워크 연결을 확인해 주세요. CORS 헤더가 누락되어도 이 오류가 발생할 수 있어요.",
+    "blockedHttp": "여기서는 일반 http:// 서버에 연결할 수 없어요. 이 페이지는 https:// 연결만 허용하기 때문에 요청이 브라우저를 떠나기 전에 차단되었어요. https:// 주소를 사용하거나, 프록시를 설정하거나, http를 허용하는 자체 호스팅 Calino(CALINO_SELF_HOSTED=true)를 실행해 주세요."
+  },
+  "broken": {
+    "foundEvents_one": "날짜가 잘못된 손상된 일정 1건을 찾았어요.",
+    "foundEvents_other": "날짜가 잘못된 손상된 일정 {{count}}건을 찾았어요.",
+    "foundDuplicateUids_one": "서버에서 중복된 ID를 공유하는 일정 묶음 1개를 찾았어요.",
+    "foundDuplicateUids_other": "서버에서 중복된 ID를 공유하는 일정 묶음 {{count}}개를 찾았어요.",
+    "unreadableResources_one": "서버의 항목 1개를 읽을 수 없어 그대로 두었어요.",
+    "unreadableResources_other": "서버의 항목 {{count}}개를 읽을 수 없어 그대로 두었어요."
+  },
+  "reminder": {
+    "allDay": "종일",
+    "startingToday": "오늘 시작",
+    "startingAt": "{{time}}에 시작",
+    "startingTomorrow": "내일 시작",
+    "startingTomorrowAt": "내일 {{time}}에 시작",
+    "startingOn": "{{date}}에 시작",
+    "startingOnAt": "{{date}} {{time}}에 시작",
+    "snooze5m": "5분 뒤 다시 알림",
+    "testNotificationTitle": "테스트 알림",
+    "testNotificationBody": "알림이 정상적으로 작동하고 있어요! (현재 시각: {{time}})",
+    "dueToday": "오늘 마감",
+    "dueTomorrow": "내일 마감",
+    "dueOn": "{{date}} 마감",
+    "dueAt": "{{time}} 마감",
+    "dueTomorrowAt": "내일 {{time}} 마감",
+    "dueOnAt": "{{date}} {{time}} 마감",
+    "overdueTasks_one": "기한이 지난 할 일 {{count}}개",
+    "overdueTasks_other": "기한이 지난 할 일 {{count}}개",
+    "overdueTasksBody": "Calino를 열어 확인해 보세요.",
+    "overdueChannelName": "기한이 지난 할 일"
+  },
+  "settingsSync": {
+    "notConfigured": "동기화가 올바르게 설정되지 않았어요.",
+    "calendarNotFound": "설정 캘린더를 찾을 수 없어요.",
+    "accountNotFound": "계정을 찾을 수 없어요.",
+    "credentialsNotFound": "인증 정보를 찾을 수 없어요.",
+    "pullFailed": "서버에서 불러오지 못했어요.",
+    "pushFailed": "서버로 보내지 못했어요.",
+    "noCalendarsFound": "캘린더를 찾을 수 없어요.",
+    "enableFailed": "동기화를 켜지 못했어요.",
+    "autoDiscoveryFailed": "자동 탐색에 실패했어요.",
+    "subject": "설정 동기화"
+  },
+  "pending": {
+    "event": "일정",
+    "thisEvent": "이 일정",
+    "staleEtagUpdateConflict": "\"{{title}}\" 저장에 실패했어요 — 수정이 대기 중일 때 서버에서 내용이 바뀌었어요. 변경한 버전은 로컬에 저장되어 있어요.",
+    "staleEtagDeleteConflict": "\"{{title}}\" 삭제에 실패했어요 — 삭제가 대기 중일 때 서버에서 내용이 바뀌었어요. 일정은 서버에 그대로 남아 있어요.",
+    "moveFailedWithCalendar": "\"{{title}}\" — {{calendar}} 캘린더로 이동하지 못했어요. 이전 캘린더에 그대로 남아 있을 수 있어요.",
+    "moveFailedNoCalendar": "\"{{title}}\" 이동에 실패했어요. 이전 캘린더에 그대로 남아 있을 수 있어요.",
+    "moveCleanupPending": "\"{{title}}\" 이동은 완료했지만 {{calendar}} 캘린더의 이전 사본을 아직 지우지 못했어요. 다시 시도하고 있어요.",
+    "staleCopyWithCalendar": "{{calendar}} 캘린더에서 이동한 일정의 이전 사본을 지우지 못했어요. 일정이 두 번 표시될 수 있으니 중복 항목을 직접 삭제해 주세요.",
+    "staleCopyNoCalendar": "이동한 일정의 이전 사본을 지우지 못했어요. 일정이 두 번 표시될 수 있으니 중복 항목을 직접 삭제해 주세요."
+  },
+  "account": {
+    "couldNotConnect": "이 설정으로 연결할 수 없어요."
+  },
+  "headless": {
+    "accountCredentialsMissing": "{{account}} 계정을 건너뛰었어요: 인증 정보가 없어요.",
+    "calendarFailed": "{{calendar}} 캘린더 동기화에 실패했어요: {{error}}",
+    "accountFailed": "{{account}} 계정 동기화에 실패했어요: {{error}}",
+    "noCalendarsFetched": "가져온 캘린더가 없어 기존 미러 데이터를 그대로 유지했어요.",
+    "syncDone": "백그라운드 동기화를 마쳤어요: 계정 {{accounts}}개, 캘린더 {{calendars}}개에서 일정 {{events}}건을 동기화했어요."
+  },
+  "toast": {
+    "history": {
+      "undo": "실행 취소",
+      "redo": "다시 실행"
+    },
+    "aiImport": {
+      "setupNeeded": "먼저 설정에서 AI 사진 가져오기를 설정해 주세요.",
+      "openSettings": "설정 열기",
+      "noDetails": "사진에서 일정 정보를 찾지 못했어요. 더 선명한 사진으로 시도하거나 직접 추가해 주세요.",
+      "addManually": "직접 추가",
+      "keyInvalid": "AI API 키가 올바르지 않거나 만료된 것 같아요.",
+      "unreachable": "AI 제공업체에 연결할 수 없어요. 네트워크 연결을 확인해 주세요.",
+      "unreadable": "사진에서 일정 정보를 읽지 못했어요.",
+      "blankFallback": "{{message}} 대신 빈 일정을 열게요.",
+      "cameraDenied": "카메라 권한이 거부되었어요. 이 기능을 사용하려면 Android 설정에서 권한을 허용해 주세요.",
+      "cameraUnavailable": "카메라 또는 사진 라이브러리에 접근할 수 없어요.",
+      "reviewEach_task": "이 사진에서 할 일 {{total}}개를 찾았어요. 하나씩 확인하고 저장해 주세요.",
+      "reviewEach_event": "이 사진에서 일정 {{total}}건을 찾았어요. 하나씩 확인하고 저장해 주세요.",
+      "reviewEach_item": "이 사진에서 항목 {{total}}개를 찾았어요. 하나씩 확인하고 저장해 주세요.",
+      "sharedFirstOnly": "공유한 사진 중 첫 번째 사진만 사용했어요. 지금은 한 번에 한 장씩 공유해 주세요.",
+      "sharedUnreadable": "공유한 사진을 읽지 못했어요."
+    },
+    "ics": {
+      "notIcs": "해당 파일은 .ics 캘린더 파일이 아니에요.",
+      "unreadable": "해당 파일을 읽을 수 없어요."
+    },
+    "attachments": {
+      "tooLarge": "\"{{name}}\" 파일이 {{limit}}MB 제한을 초과해요.",
+      "mayNotSync": "\"{{name}}\" 파일이 {{limit}}MB보다 커서 제대로 동기화되지 않을 수 있어요.",
+      "saveLocal": "첨부 파일을 로컬에 저장하지 못했어요.",
+      "readFailed": "{{name}} 파일을 읽지 못했어요.",
+      "readFailedGeneric": "파일을 읽지 못했어요.",
+      "unavailable": "첨부 파일 데이터를 사용할 수 없어요. 일정을 다시 열어 보세요."
+    },
+    "journal": {
+      "syncUpdateRetry": "수정 사항을 동기화하지 못했어요. 자동으로 다시 시도할게요.",
+      "syncEntryRetry": "일지 항목을 동기화하지 못했어요. 자동으로 다시 시도할게요."
+    },
+    "sync": {
+      "failed": "동기화에 실패했어요.",
+      "deleteSubject": "삭제",
+      "retrying": "변경 사항을 다시 시도하고 있어요…",
+      "retrySent_one": "변경 사항 {{count}}건을 전송했어요.",
+      "retrySent_other": "변경 사항 {{count}}건을 전송했어요.",
+      "retryPartial": "{{succeeded}}건 전송 완료, {{failed}}건 대기 중이에요.",
+      "offlineWaiting": "오프라인 상태예요 — 다시 연결되면 변경 사항을 전송할게요.",
+      "waiting_one": "변경 사항 {{count}}건 대기 중",
+      "waiting_other": "변경 사항 {{count}}건 대기 중",
+      "waitingOffline_one": "변경 사항 {{count}}건 대기 중 — 오프라인",
+      "waitingOffline_other": "변경 사항 {{count}}건 대기 중 — 오프라인"
+    },
+    "notifications": {
+      "blocked": "알림이 차단되어 있어요. 알림을 받으려면 브라우저 설정에서 사이트 권한을 변경해 주세요.",
+      "calendarBlocked": "캘린더 접근이 차단되어 있어요. 일정을 기기 캘린더에 동기화하려면 Android 앱 설정에서 권한을 허용해 주세요."
+    },
+    "tasks": {
+      "movedToday": "오늘로 이동했어요.",
+      "movedTomorrow": "내일로 이동했어요.",
+      "movedTo": "{{date}} 날짜로 이동했어요."
+    },
+    "contacts": {
+      "fallbackLabel": "연락처",
+      "rejected_create": "서버에 \"{{label}}\" 생성에 실패했어요: {{reason}}",
+      "rejected_update": "서버에서 \"{{label}}\" 수정에 실패했어요: {{reason}}",
+      "rejected_delete": "서버에서 \"{{label}}\" 삭제에 실패했어요: {{reason}}",
+      "conflict": "\"{{name}}\"에서 충돌이 발생했어요 — 서버 버전을 유지했어요.",
+      "syncFailed": "연락처 동기화에 실패했어요: {{message}}"
+    },
+    "storage": {
+      "full": "저장 공간이 가득 찼어요. 데이터가 저장되지 않을 수 있어요.",
+      "error": "저장소 오류가 발생했어요. 데이터가 저장되지 않을 수 있어요."
+    },
+    "pendingDrop_create": "\"{{title}}\" 생성에 실패했어요 — {{reason}}",
+    "pendingDrop_update": "\"{{title}}\" 저장에 실패했어요 — {{reason}}",
+    "pendingDrop_delete": "\"{{title}}\" 삭제에 실패했어요 — {{reason}}",
+    "pendingDrop_move": "\"{{title}}\" 이동에 실패했어요 — {{reason}}",
+    "pendingDrop_deleteHref": "\"{{title}}\"의 이전 사본 삭제에 실패했어요 — {{reason}}",
+    "pendingReason": {
+      "savedLocally": "변경 사항은 로컬에 저장되어 있어요.",
+      "staysOnServer": "일정은 서버에 그대로 남아 있어요.",
+      "maybeOldCalendar": "일정이 이전 캘린더에 그대로 남아 있을 수 있어요.",
+      "alreadyExists": "서버에 이미 존재해요 — 중복 여부를 확인해 주세요.",
+      "duplicateUid": "이 일정의 중복 항목이 이미 서버에 있어요.",
+      "invalidData": "서버가 이 캘린더에 맞지 않는 일정 데이터라며 거부했어요.",
+      "forbidden": "서버가 변경 사항을 거부했어요(403). 이 캘린더에 쓰기 권한이 없을 수 있어요.",
+      "storageFull": "서버 저장 공간이 가득 찼어요(507).",
+      "gone": "해당 캘린더나 일정이 서버에 더 이상 없어요."
+    }
+  },
+  "ui": {
+    "carddav": {
+      "conflict": "연락처가 서버에서 수정되었어요. 새로고침한 뒤 다시 시도해 주세요.",
+      "permission": "이 연락처를 수정할 권한이 없어요.",
+      "sizeLimit": "연락처 크기가 서버 제한({{max}}바이트)을 초과해요.",
+      "version": "서버가 이 클라이언트에서 생성할 수 있는 vCard 버전을 지원하지 않아요."
+    },
+    "moveLostSource": "이동 중 원본 리소스를 잃어버렸어요: {{message}}",
+    "dragSync": {
+      "event": "드래그한 일정을 동기화하지 못했어요.",
+      "task": "드래그한 할 일을 동기화하지 못했어요.",
+      "item": "드래그한 항목을 동기화하지 못했어요.",
+      "hierarchy": "할 일 계층 변경 사항을 동기화하지 못했어요."
+    }
+  }
+}
