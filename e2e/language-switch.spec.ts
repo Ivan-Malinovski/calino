@@ -257,12 +257,12 @@ test.describe('language settings', () => {
     await page.goto('/settings')
     await page.locator('[data-setting="language"]').getByRole('combobox').selectOption('zh')
 
-    // "11月2日 – 8日": the month is named once at the start, so the range end
-    // keeps its own day unit instead of the English "Nov 2 – 8".
+    // "11月2日 – 8日" (or "11月30日 – 12月6日" across a month boundary): the range
+    // end always keeps its Chinese day unit instead of the English "Nov 2 – 8".
     await page.goto('/week')
     const weekHeader = page.locator('header[data-view="week"] h1')
     await expect(weekHeader).toContainText(/月\d{1,2}日/)
-    await expect(weekHeader).toContainText(/–\s*\d{1,2}日/)
+    await expect(weekHeader).toContainText(/–\s*(?:\d{1,2}月)?\d{1,2}日/)
 
     // The week-number badge reads "第45周", not the English "W45".
     await expect(page.getByText(/^第\d{1,2}周$/).first()).toBeVisible()
@@ -290,5 +290,92 @@ test.describe('language settings', () => {
     const toolbar = page.locator('[data-component="journal-toolbar"]')
     await expect(toolbar).toContainText('篇日记')
     await expect(toolbar).not.toContainText(/entries?/i)
+  })
+
+  test('renders and persists the Korean catalog with Korean date and time units', async ({
+    page,
+  }) => {
+    await seedEventsWithGap(page)
+    await page.goto('/settings')
+
+    const language = page.locator('[data-setting="language"]')
+    await language.getByRole('combobox').selectOption('ko')
+    await expect(language).toHaveAttribute('data-value', 'ko')
+    await expect(page.locator('html')).toHaveAttribute('lang', 'ko')
+
+    // Switch to 12-hour clock so we also verify Korean hour-gutter labels ("오후 2시", "오후 12시").
+    await page.locator('[data-setting="time-format"]').getByRole('radio').first().click()
+    await expect(page.locator('[data-setting="time-format"]')).toHaveAttribute('data-value', '12h')
+
+    await page.goto('/month')
+    const desktopSwitcher = page.locator('[data-component="view-switcher"]')
+    await expect(desktopSwitcher.getByRole('button', { name: '월', exact: true })).toBeVisible()
+    await expect(desktopSwitcher.getByRole('button', { name: '주', exact: true })).toBeVisible()
+    await expect(desktopSwitcher.getByRole('button', { name: '일정', exact: true })).toBeVisible()
+
+    // Month heading carries Korean units: "YYYY년" + "M월" and renders in sans-serif (no serif/Newsreader).
+    const header = page.locator('header[data-view="month"]')
+    await expect(header.locator('h1')).toHaveText(/^\d{1,2}월$/)
+    await expect(header).toContainText(/\d{4}년/)
+    const headingFont = await header.locator('h1').evaluate((el) => getComputedStyle(el).fontFamily)
+    expect(headingFont).not.toMatch(/Newsreader|Georgia|Times New Roman|(?:^|[,\s])serif(?:$|[,\s])/i)
+
+    // Week-number header is localized ("주") rather than "W#".
+    const gridHeader = page.locator('[data-component="calendar-grid-header"]').first()
+    await expect(gridHeader.getByText('주', { exact: true })).toBeVisible()
+    await expect(gridHeader).not.toContainText('W#')
+
+    // Reload preserves Korean selection.
+    await page.reload()
+    await expect(page.locator('html')).toHaveAttribute('lang', 'ko')
+
+    // Week view shows Korean date range with day units and 12-hour "오후 2시" / "오후 12시" labels.
+    await page.goto('/week')
+    const weekHeader = page.locator('header[data-view="week"] h1')
+    await expect(weekHeader).toContainText(/월 \d{1,2}일/)
+    await expect(weekHeader).toContainText(/–\s*(?:\d{1,2}월 )?\d{1,2}일/)
+    await expect(page.getByText(/^\d{1,2}주$/).first()).toBeVisible()
+    await expect(page.getByText('오후 2시', { exact: true }).first()).toBeVisible()
+
+    // Widest Korean 12-hour label ("오후 12시") fits in the time gutter without overflowing.
+    const noonLabel = page.getByText('오후 12시', { exact: true }).first()
+    await expect(noonLabel).toBeVisible()
+    const fitsGutter = await noonLabel.evaluate((el) => el.scrollWidth <= el.clientWidth + 1)
+    expect(fitsGutter).toBe(true)
+
+    // Agenda free-range label is localized.
+    await page.goto('/agenda')
+    const freeRange = page.locator('[data-component="agenda-free-range"]').first()
+    await expect(freeRange).toContainText('일정 없음')
+    await expect(freeRange).not.toContainText('day free')
+  })
+
+  test('translates the task priority badge and journal view in Korean', async ({ page }) => {
+    await seedTaskAndJournal(page)
+    await page.goto('/settings')
+    await page.locator('[data-setting="language"]').getByRole('combobox').selectOption('ko')
+
+    await page.goto('/tasks')
+    const badge = page.locator('[data-component="task-priority-badge"]').first()
+    await expect(badge).toHaveText('높음')
+    await expect(badge).not.toHaveText(/HIGH/i)
+
+    await page.goto('/journal')
+    const desktopSwitcher = page.locator('[data-component="view-switcher"]')
+    await expect(desktopSwitcher.getByRole('button', { name: '일지', exact: true })).toBeVisible()
+    const toolbar = page.locator('[data-component="journal-toolbar"]')
+    await expect(toolbar).not.toContainText(/entries?/i)
+  })
+})
+
+test.describe('Korean browser locale defaults', () => {
+  test.use({ locale: 'ko-KR' })
+
+  test('defaults to Korean UI on first load', async ({ page }) => {
+    await clearState(page)
+    await page.goto('/settings')
+
+    await expect(page.locator('html')).toHaveAttribute('lang', 'ko')
+    await expect(page.locator('[data-setting="language"]')).toHaveAttribute('data-value', 'ko')
   })
 })
