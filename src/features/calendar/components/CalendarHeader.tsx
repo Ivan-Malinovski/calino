@@ -7,7 +7,7 @@ import { AnimatePresence, motion } from 'framer-motion'
 import { useNavigate } from 'react-router'
 import { useTranslation } from 'react-i18next'
 import { formatDisplayDate, formatMonthYear } from '@/lib/datetime'
-import { yearComesFirst, dayRangeEndPattern } from '@/lib/datePatterns'
+import { yearComesFirst, formatYearHeading, dayRangeEndPattern } from '@/lib/datePatterns'
 import { useCalendarStore } from '@/store/calendarStore'
 import { useSettingsStore } from '@/store/settingsStore'
 import { QuickSettingsPanel } from './QuickSettingsPanel'
@@ -344,7 +344,7 @@ export function CalendarHeader({
         // visually; the year also carries its own unit there.
         return {
           month: formatDisplayDate(date, 'MMMM'),
-          year: yearComesFirst() ? `${year}年` : year,
+          year: formatYearHeading(year),
         }
       case 'year':
         return year

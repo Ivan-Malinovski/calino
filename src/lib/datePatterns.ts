@@ -82,6 +82,14 @@ export function localizeDisplayPattern(pattern: string): string {
   return PATTERN_OVERRIDES[currentLanguage()]?.[pattern] ?? pattern
 }
 
+const YEAR_SUFFIXES: Partial<Record<Language, string>> = {
+  zh: '年',
+}
+
+const DAY_RANGE_END_PATTERNS: Partial<Record<Language, string>> = {
+  zh: 'd日',
+}
+
 /**
  * True when the active language writes the year before the month.
  *
@@ -89,14 +97,23 @@ export function localizeDisplayPattern(pattern: string): string {
  * they can be styled apart; in those languages the pair has to be flipped.
  */
 export function yearComesFirst(): boolean {
-  return currentLanguage() === 'zh'
+  return currentLanguage() in YEAR_SUFFIXES
+}
+
+/**
+ * Format a standalone year heading for the active language, appending its
+ * localised year unit when that language expects one (e.g. `"2026年"` in zh).
+ */
+export function formatYearHeading(year: string): string {
+  const suffix = YEAR_SUFFIXES[currentLanguage()]
+  return suffix ? `${year}${suffix}` : year
 }
 
 /**
  * The pattern for the end of a range that spans one month: "Nov 2 – 8" reads
- * fine in English, but Chinese names the month once at the start, so the day
- * needs its own unit there: "11月2日 – 8日".
+ * fine in English, but languages with a day unit keep it at the end of the
+ * range (e.g. `"11月2日 – 8日"` in zh).
  */
 export function dayRangeEndPattern(): string {
-  return yearComesFirst() ? 'd日' : 'd'
+  return DAY_RANGE_END_PATTERNS[currentLanguage()] ?? 'd'
 }
