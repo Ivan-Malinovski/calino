@@ -258,7 +258,7 @@
     },
     "defaultCalendar": {
       "label": "默认日历",
-      "desc": "新日程会添加到哪个日历",
+      "desc": "用于添加此日历支持的新日程、任务和日记条目。",
       "ariaLabel": "默认日历"
     },
     "defaultReminder": {

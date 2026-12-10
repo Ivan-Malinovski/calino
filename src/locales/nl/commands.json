@@ -116,6 +116,8 @@
     "opened": "{{title}} geopend",
     "openedCalendar": "Agenda {{name}} geopend",
     "createdTask": "Taak aangemaakt: {{title}}",
+    "createdTaskInCalendar": "Taak aangemaakt in {{calendar}}: {{title}}",
+    "chooseTaskCalendar": "De standaardagenda ondersteunt geen taken. Gebruik Taak toevoegen om een agenda te kiezen.",
     "createdEvent": "Gebeurtenis aangemaakt: {{title}}",
     "open": "Openen",
     "placeholder": {

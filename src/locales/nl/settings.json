@@ -258,7 +258,7 @@
     },
     "defaultCalendar": {
       "label": "Standaardagenda",
-      "desc": "Aan welke agenda nieuwe gebeurtenissen worden toegevoegd",
+      "desc": "Wordt gebruikt voor nieuwe afspraken, taken en dagboeknotities die de agenda ondersteunt.",
       "ariaLabel": "Standaardagenda"
     },
     "defaultReminder": {

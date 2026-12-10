@@ -116,6 +116,8 @@
     "opened": "Opened {{title}}",
     "openedCalendar": "Opened calendar {{name}}",
     "createdTask": "Created task: {{title}}",
+    "createdTaskInCalendar": "Created task in {{calendar}}: {{title}}",
+    "chooseTaskCalendar": "The default calendar can’t save tasks. Use Add task to choose a calendar.",
     "createdEvent": "Created event: {{title}}",
     "open": "Open",
     "placeholder": {

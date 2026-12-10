@@ -116,6 +116,8 @@
     "opened": "Ouverture de {{title}}",
     "openedCalendar": "Ouverture du calendrier {{name}}",
     "createdTask": "Tâche créée : {{title}}",
+    "createdTaskInCalendar": "Tâche créée dans {{calendar}} : {{title}}",
+    "chooseTaskCalendar": "Le calendrier par défaut ne prend pas en charge les tâches. Utilisez Ajouter une tâche pour choisir un calendrier.",
     "createdEvent": "Événement créé : {{title}}",
     "open": "Ouvrir",
     "placeholder": {

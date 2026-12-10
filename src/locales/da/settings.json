@@ -258,7 +258,7 @@
     },
     "defaultCalendar": {
       "label": "Standardkalender",
-      "desc": "Den kalender, som nye begivenheder tilføjes til",
+      "desc": "Bruges til nye begivenheder, opgaver og dagbogsindlæg, hvis kalenderen understøtter dem.",
       "ariaLabel": "Standardkalender"
     },
     "defaultReminder": {

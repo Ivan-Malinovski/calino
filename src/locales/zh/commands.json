@@ -116,6 +116,8 @@
     "opened": "已打开 {{title}}",
     "openedCalendar": "已打开日历 {{name}}",
     "createdTask": "已创建任务：{{title}}",
+    "createdTaskInCalendar": "已在 {{calendar}} 中创建任务：{{title}}",
+    "chooseTaskCalendar": "默认日历不支持保存任务。请通过“添加任务”选择日历。",
     "createdEvent": "已创建日程：{{title}}",
     "open": "打开",
     "placeholder": {

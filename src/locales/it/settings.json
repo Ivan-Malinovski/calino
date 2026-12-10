@@ -258,7 +258,7 @@
     },
     "defaultCalendar": {
       "label": "Calendario predefinito",
-      "desc": "Calendario in cui aggiungere i nuovi eventi",
+      "desc": "Si usa per i nuovi eventi, le attività e le voci del diario supportati dal calendario.",
       "ariaLabel": "Calendario predefinito"
     },
     "defaultReminder": {
