@@ -258,7 +258,7 @@
     },
     "defaultCalendar": {
       "label": "Default Calendar",
-      "desc": "Which calendar new events are added to",
+      "desc": "Used for new events, tasks, and journal entries the calendar supports.",
       "ariaLabel": "Default calendar"
     },
     "defaultReminder": {

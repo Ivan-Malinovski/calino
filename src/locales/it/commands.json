@@ -116,6 +116,8 @@
     "opened": "Aperto {{title}}",
     "openedCalendar": "Calendario {{name}} aperto",
     "createdTask": "Attività creata: {{title}}",
+    "createdTaskInCalendar": "Attività creata in {{calendar}}: {{title}}",
+    "chooseTaskCalendar": "Il calendario predefinito non supporta le attività. Usa Aggiungi attività per scegliere un calendario.",
     "createdEvent": "Evento creato: {{title}}",
     "open": "Apri",
     "placeholder": {

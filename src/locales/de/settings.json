@@ -258,7 +258,7 @@
     },
     "defaultCalendar": {
       "label": "Standardkalender",
-      "desc": "Kalender, zu dem neue Termine hinzugefügt werden",
+      "desc": "Wird für neue Termine, Aufgaben und Tagebucheinträge verwendet, sofern der Kalender sie unterstützt.",
       "ariaLabel": "Standardkalender"
     },
     "defaultReminder": {

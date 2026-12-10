@@ -27,6 +27,7 @@ import {
 import { indexTaskOverrides, taskOverridesFor } from '@/lib/openTasks'
 import { describeRecurrence } from '@/lib/recurrence'
 import { createUuid } from '@/lib/uuid'
+import { showToast } from '@/lib/toast'
 import {
   EMPTY_COMMAND_PALETTE_FILTER,
   getFilteredEvents,
@@ -41,7 +42,7 @@ import type {
   QuickAddResult,
   ExecuteResult,
 } from '../types'
-import type { CalendarEvent } from '@/types'
+import type { Calendar, CalendarEvent } from '@/types'
 
 // Static lookup data — moved outside component to avoid re-creation on every render
 const PURE_DATE_KEYWORDS = [
@@ -718,7 +719,7 @@ function calendarToItem(cal: CalendarResult, navigate: (path: string) => void): 
 function quickAddToItem(
   qa: QuickAddResult,
   rawInput: string,
-  calendars: { id: string; isDefault?: boolean }[],
+  calendars: Calendar[],
   addEvent: (event: CalendarEvent) => void,
   createCalDAVEvent: (calendarId: string, event: CalendarEvent) => Promise<unknown>,
   openModal: (date?: string, endDate?: string, eventId?: string) => void
@@ -729,10 +730,29 @@ function quickAddToItem(
     group: 'quick-add',
     keywords: [rawInput, qa.title, qa.location ?? ''].filter(Boolean),
     onSelect: async () => {
-      const defaultCalendar = calendars.find((c) => c.isDefault) || calendars[0]
-      const calendarId = defaultCalendar?.id || 'default'
+      const defaultCalendar = calendars.find((calendar) => calendar.isDefault) ?? calendars[0]
 
       if (qa.isTask) {
+        const writableTaskCalendars = calendars.filter(
+          (calendar) =>
+            !calendar.readOnly &&
+            (!calendar.supportedComponents || calendar.supportedComponents.includes('VTODO'))
+        )
+        const preferred = writableTaskCalendars.find(
+          (calendar) => calendar.id === defaultCalendar?.id
+        )
+        // The palette saves immediately, unlike the creation form. If the
+        // default cannot store tasks, do not silently write to another account.
+        const destination =
+          preferred ?? writableTaskCalendars.find((calendar) => calendar.id === 'default')
+        if (!destination) {
+          const message = writableTaskCalendars.length
+            ? t('palette.chooseTaskCalendar')
+            : i18n.t('calendar:views.week.noTaskCalendar')
+          showToast(message)
+          return { success: false, message }
+        }
+        const calendarId = destination.id
         const newEvent = {
           id: createUuid(),
           calendarId,
@@ -756,12 +776,15 @@ function quickAddToItem(
         }
         return {
           success: true,
-          message: t('palette.createdTask', { title: qa.title }),
+          message: preferred
+            ? t('palette.createdTask', { title: qa.title })
+            : t('palette.createdTaskInCalendar', { title: qa.title, calendar: destination.name }),
           linkText: t('palette.open'),
           onLinkClick: () => openModal(undefined, undefined, newEvent.id),
         }
       }
 
+      const calendarId = defaultCalendar?.id || 'default'
       const newEvent = {
         id: createUuid(),
         calendarId,

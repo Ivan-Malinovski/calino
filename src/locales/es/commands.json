@@ -116,6 +116,8 @@
     "opened": "Se abrió {{title}}",
     "openedCalendar": "Se abrió el calendario {{name}}",
     "createdTask": "Tarea creada: {{title}}",
+    "createdTaskInCalendar": "Tarea creada en {{calendar}}: {{title}}",
+    "chooseTaskCalendar": "El calendario predeterminado no admite tareas. Usa Añadir tarea para elegir un calendario.",
     "createdEvent": "Evento creado: {{title}}",
     "open": "Abrir",
     "placeholder": {

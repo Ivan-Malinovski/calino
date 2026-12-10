@@ -116,6 +116,8 @@
     "opened": "{{title}} geöffnet",
     "openedCalendar": "Kalender {{name}} geöffnet",
     "createdTask": "Aufgabe erstellt: {{title}}",
+    "createdTaskInCalendar": "Aufgabe in {{calendar}} erstellt: {{title}}",
+    "chooseTaskCalendar": "Der Standardkalender kann keine Aufgaben speichern. Wähle über „Aufgabe hinzufügen“ einen Kalender aus.",
     "createdEvent": "Ereignis erstellt: {{title}}",
     "open": "Öffnen",
     "placeholder": {

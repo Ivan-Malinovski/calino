@@ -116,6 +116,8 @@
     "opened": "Åbnede {{title}}",
     "openedCalendar": "Åbnede kalenderen {{name}}",
     "createdTask": "Oprettede opgave: {{title}}",
+    "createdTaskInCalendar": "Oprettede opgave i {{calendar}}: {{title}}",
+    "chooseTaskCalendar": "Standardkalenderen kan ikke gemme opgaver. Brug Tilføj opgave til at vælge en kalender.",
     "createdEvent": "Oprettede begivenhed: {{title}}",
     "open": "Åbn",
     "placeholder": {

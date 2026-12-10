@@ -258,7 +258,7 @@
     },
     "defaultCalendar": {
       "label": "Calendrier par défaut",
-      "desc": "Calendrier auquel ajouter les nouveaux événements",
+      "desc": "Utilisé pour les nouveaux événements, tâches et entrées de journal pris en charge par le calendrier.",
       "ariaLabel": "Calendrier par défaut"
     },
     "defaultReminder": {
