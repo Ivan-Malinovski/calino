@@ -208,6 +208,27 @@ When changing this path, keep these invariants intact:
   it actually needs;
 - mirror ownership must stay scoped to Calino's account name and sync ids.
 
+## Client certificates (mutual TLS)
+
+Settings → Sync → Client certificate lets a user pick a TLS client
+certificate for servers behind mutual TLS (a reverse proxy or an edge such as
+Cloudflare that rejects connections without one). The certificate is installed
+in Android settings and chosen with the system `KeyChain` picker; Calino stores
+only the alias, in SharedPreferences, because the native paths and the
+background worker need it without a page. `ClientCertificate` applies it to
+every path that can reach the server:
+
+- `DavHttp` (foreground DAV and `HeadlessSyncWorker`): an OkHttp client with a
+  KeyChain-backed key manager and the platform default trust manager;
+- CapacitorHttp (webcal/ICS feeds and other patched `fetch`/XHR calls): the
+  process-wide `HttpsURLConnection` default socket factory;
+- the WebView's own requests: `ClientCertificateWebViewClient`, a
+  `BridgeWebViewClient` that answers `onReceivedClientCertRequest`.
+
+The certificate is presented only when a server asks for one, and with no alias
+chosen none of these paths change. KeyChain calls block, so they must stay off
+the main thread.
+
 ## Common device-side gotchas
 
 - A mirrored calendar can exist in `CalendarContract` while being hidden by the

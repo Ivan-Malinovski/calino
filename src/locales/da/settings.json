@@ -583,7 +583,16 @@
     "confirmRemoveSubscription": "Vil du fjerne dette kalenderabonnement? Dets begivenheder slettes lokalt.",
     "confirmRemoveAccount": "Er du sikker på, at du vil fjerne denne konto? Kalenderdata bevares lokalt.",
     "credentialsNotFound": "Loginoplysninger blev ikke fundet",
-    "accountProtocol": "Kontoprotokol"
+    "accountProtocol": "Kontoprotokol",
+    "clientCertificate": {
+      "groupLabel": "Klientcertifikat",
+      "title": "TLS-klientcertifikat",
+      "descNone": "Intet. Vælg et, hvis din server kræver et klientcertifikat (gensidig TLS). Installér det først i Android-indstillinger under Sikkerhed → Installer et certifikat → Brugercertifikat til VPN og apps.",
+      "descChosen": "Sendes til servere, der beder om et: {{alias}}",
+      "choose": "Vælg",
+      "change": "Skift",
+      "clear": "Fjern"
+    }
   },
   "data": {
     "webmcp": {

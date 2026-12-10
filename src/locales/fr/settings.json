@@ -583,7 +583,16 @@
     "confirmRemoveSubscription": "Supprimer cet abonnement au calendrier ? Ses événements seront supprimés localement.",
     "confirmRemoveAccount": "Voulez-vous vraiment supprimer ce compte ? Les données du calendrier seront conservées localement.",
     "credentialsNotFound": "Identifiants introuvables",
-    "accountProtocol": "Protocole du compte"
+    "accountProtocol": "Protocole du compte",
+    "clientCertificate": {
+      "groupLabel": "Certificat client",
+      "title": "Certificat client TLS",
+      "descNone": "Aucun. Choisissez-en un si votre serveur exige un certificat client (TLS mutuel). Installez-le d’abord dans les paramètres Android, sous Sécurité → Installer un certificat → Certificat utilisateur VPN et applis.",
+      "descChosen": "Envoyé aux serveurs qui le demandent : {{alias}}",
+      "choose": "Choisir",
+      "change": "Changer",
+      "clear": "Retirer"
+    }
   },
   "data": {
     "webmcp": {

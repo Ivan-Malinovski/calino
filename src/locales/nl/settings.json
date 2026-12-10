@@ -583,7 +583,16 @@
     "confirmRemoveSubscription": "Dit agenda-abonnement verwijderen? De gebeurtenissen worden lokaal verwijderd.",
     "confirmRemoveAccount": "Weet je zeker dat je dit account wilt verwijderen? De agendagegevens blijven lokaal bewaard.",
     "credentialsNotFound": "Aanmeldgegevens niet gevonden",
-    "accountProtocol": "Accountprotocol"
+    "accountProtocol": "Accountprotocol",
+    "clientCertificate": {
+      "groupLabel": "Clientcertificaat",
+      "title": "TLS-clientcertificaat",
+      "descNone": "Geen. Kies er een als je server een clientcertificaat vereist (wederzijdse TLS). Installeer het eerst in de Android-instellingen, onder Beveiliging → Een certificaat installeren → VPN- en app-gebruikerscertificaat.",
+      "descChosen": "Wordt verstuurd naar servers die erom vragen: {{alias}}",
+      "choose": "Kiezen",
+      "change": "Wijzigen",
+      "clear": "Verwijderen"
+    }
   },
   "data": {
     "webmcp": {

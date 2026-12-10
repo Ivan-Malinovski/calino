@@ -583,7 +583,16 @@
     "confirmRemoveSubscription": "Remove this calendar subscription? Its events will be deleted locally.",
     "confirmRemoveAccount": "Are you sure you want to remove this account? Calendar data will be preserved locally.",
     "credentialsNotFound": "Credentials not found",
-    "accountProtocol": "Account protocol"
+    "accountProtocol": "Account protocol",
+    "clientCertificate": {
+      "groupLabel": "Client certificate",
+      "title": "TLS client certificate",
+      "descNone": "None. Choose one if your server requires a client certificate (mutual TLS). Install it first in Android settings, under Security → Install a certificate → VPN & app user certificate.",
+      "descChosen": "Sent to servers that ask for one: {{alias}}",
+      "choose": "Choose",
+      "change": "Change",
+      "clear": "Remove"
+    }
   },
   "data": {
     "webmcp": {
