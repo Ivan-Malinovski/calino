@@ -1603,11 +1603,16 @@ export function useCalDAVInstance(): UseCalDAVReturn {
           for (const serverCalendar of serverCalendars) {
             const storedCalendar = storedByUrl.get(serverCalendar.url)
             if (storedCalendar) {
-              // Collection metadata is server-authoritative. Keep UI-owned
-              // visibility and default-calendar preferences intact.
+              // Collection metadata is server-authoritative, except fields
+              // the user owns: visibility, default-calendar preference, and a
+              // color explicitly chosen in Calino (a server without
+              // calendar-color, or one that rejects the PROPPATCH, would
+              // otherwise reset it on every sync).
               const updates = {
                 name: serverCalendar.name,
-                color: serverCalendar.color,
+                ...(storedCalendar.colorCustomized
+                  ? {}
+                  : { color: serverCalendar.color }),
                 supportedComponents: serverCalendar.supportedComponents,
                 readOnly: serverCalendar.readOnly,
                 isSubscribed: serverCalendar.isSubscribed,
@@ -3419,12 +3424,17 @@ export function useCalDAVInstance(): UseCalDAVReturn {
       // Set the correct accountId before saving
       newCalendar.accountId = accountId
 
+      // A color chosen at creation is local intent: keep it through sync even
+      // if the server does not store calendar-color.
+      if (options.color !== undefined) newCalendar.colorCustomized = true
+
       // Save to local storage
       storage.saveCalendar(newCalendar)
       storeAddCalendar({
         id: newCalendar.id,
         name: newCalendar.name,
         color: newCalendar.color,
+        colorCustomized: newCalendar.colorCustomized,
         isVisible: true,
         isDefault: false,
         accountId,
@@ -3461,16 +3471,31 @@ export function useCalDAVInstance(): UseCalDAVReturn {
         account.proxyUrl,
         account.protocol
       )
+
+      // A color is user-owned: save it (and its override flag) before the
+      // network so a server that rejects calendar-color cannot reset it on the
+      // next sync. The caller still gets the error and can surface it.
+      if (options.color !== undefined) {
+        const colorUpdate: Partial<CalDAVCalendar> = {
+          color: options.color,
+          colorCustomized: true,
+        }
+        storage.updateCalendar(calendarId, colorUpdate)
+        storeUpdateCalendar(calendarId, colorUpdate)
+        setCalendars(storage.getAllCalendars())
+      }
+
       await client.updateCalendar(calendar.url, options)
 
-      // Update local storage
+      // Server-owned fields land only after the server accepted them.
       const updates: Partial<CalDAVCalendar> = {}
       if (options.name !== undefined) updates.name = options.name
       if (options.color !== undefined) updates.color = options.color
-      storage.updateCalendar(calendarId, updates)
-      storeUpdateCalendar(calendarId, updates)
-
-      setCalendars(storage.getAllCalendars())
+      if (Object.keys(updates).length > 0) {
+        storage.updateCalendar(calendarId, updates)
+        storeUpdateCalendar(calendarId, updates)
+        setCalendars(storage.getAllCalendars())
+      }
     },
     [storeUpdateCalendar]
   )
