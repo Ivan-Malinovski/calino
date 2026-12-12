@@ -72,6 +72,16 @@ describe('configLoader', () => {
     expect(config?.accounts[1].headers).toEqual({ 'CF-Access-Client-Id': encrypted })
   })
 
+  it('keeps a plain proxy URL on a preconfigured account', async () => {
+    originalGlobal.__CALINO_CONFIG__ = {
+      version: 1,
+      accounts: [{ ...validConfig.accounts[0], proxyUrl: 'https://proxy.example.com' }],
+    }
+
+    const config = await loadConfig()
+    expect(config?.accounts[0].proxyUrl).toBe('https://proxy.example.com')
+  })
+
   it('skips an account with a plaintext header value', async () => {
     originalGlobal.__CALINO_CONFIG__ = {
       version: 1,

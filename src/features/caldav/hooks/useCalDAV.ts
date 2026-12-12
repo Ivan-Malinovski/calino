@@ -2384,9 +2384,12 @@ export function useCalDAVInstance(): UseCalDAVReturn {
             const headersChanged =
               Object.keys(headers).length !== Object.keys(oldHeaders).length ||
               Object.entries(headers).some(([name, value]) => oldHeaders[name] !== value)
+            const proxyChanged =
+              Boolean(credential.proxyUrl) && credential.proxyUrl !== managed.proxyUrl
             if (
               current?.password !== credential.password ||
               headersChanged ||
+              proxyChanged ||
               managed.name !== accountName
             ) {
               await updateAccount(managed.id, {
@@ -2394,7 +2397,7 @@ export function useCalDAVInstance(): UseCalDAVReturn {
                 serverUrl: managed.serverUrl,
                 username: managed.username,
                 password: credential.password,
-                proxyUrl: managed.proxyUrl,
+                proxyUrl: credential.proxyUrl ?? managed.proxyUrl,
                 customHeaders: headers,
               })
             }
@@ -2413,7 +2416,7 @@ export function useCalDAVInstance(): UseCalDAVReturn {
             credential.username,
             credential.password,
             accountName,
-            undefined,
+            credential.proxyUrl,
             credential.customHeaders,
             { provisioned: true }
           )

@@ -11,6 +11,12 @@ export interface PreconfiguredAccount {
   username: MasterEncryptedData
   password: MasterEncryptedData
   headers?: Record<string, MasterEncryptedData>
+  /**
+   * Plain (non-secret) CORS proxy base used by browsers. Native builds ignore
+   * it. The web app must have it before provisioning, because a preconfigured
+   * account is only saved after the server answers a CORS-checked probe.
+   */
+  proxyUrl?: string
 }
 
 export interface PreconfiguredWebcal {
@@ -58,6 +64,7 @@ const PreconfiguredAccountSchema = z.object({
   username: MasterEncryptedDataSchema,
   password: MasterEncryptedDataSchema,
   headers: z.record(z.string(), MasterEncryptedDataSchema).optional(),
+  proxyUrl: z.string().trim().min(1).optional(),
 })
 
 const PreconfiguredWebcalSchema = z.object({
