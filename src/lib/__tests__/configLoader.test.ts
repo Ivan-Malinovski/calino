@@ -82,6 +82,20 @@ describe('configLoader', () => {
     expect(config?.accounts[0].proxyUrl).toBe('https://proxy.example.com')
   })
 
+  it('skips an account whose proxy URL is not http(s)', async () => {
+    originalGlobal.__CALINO_CONFIG__ = {
+      version: 1,
+      accounts: [
+        { ...validConfig.accounts[0], proxyUrl: 'javascript:alert(1)' },
+        { ...validConfig.accounts[0], name: 'Plain HTTP', proxyUrl: 'http://proxy.local:8081' },
+      ],
+    }
+
+    const config = await loadConfig()
+    expect(config?.accounts).toHaveLength(1)
+    expect(config?.accounts[0].proxyUrl).toBe('http://proxy.local:8081')
+  })
+
   it('skips an account with a plaintext header value', async () => {
     originalGlobal.__CALINO_CONFIG__ = {
       version: 1,

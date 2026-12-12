@@ -58,13 +58,21 @@ const MasterEncryptedDataSchema = z.custom<MasterEncryptedData>(
   { message: 'Expected MasterEncryptedData shape' }
 )
 
+const ProxyUrlSchema = z
+  .string()
+  .trim()
+  .min(1)
+  .refine((value) => /^https?:\/\//i.test(value), {
+    message: 'Expected an http(s) proxy URL',
+  })
+
 const PreconfiguredAccountSchema = z.object({
   name: z.string().trim().min(1),
   url: MasterEncryptedDataSchema,
   username: MasterEncryptedDataSchema,
   password: MasterEncryptedDataSchema,
   headers: z.record(z.string(), MasterEncryptedDataSchema).optional(),
-  proxyUrl: z.string().trim().min(1).optional(),
+  proxyUrl: ProxyUrlSchema.optional(),
 })
 
 const PreconfiguredWebcalSchema = z.object({

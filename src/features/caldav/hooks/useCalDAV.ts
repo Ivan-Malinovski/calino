@@ -1,4 +1,5 @@
 import { useState, useCallback, useContext, useEffect, useMemo } from 'react'
+import { Capacitor } from '@capacitor/core'
 import { addDays } from 'date-fns'
 import type { RollingWritePlan } from '@/types'
 import type { CalendarEvent } from '@/types'
@@ -38,6 +39,8 @@ import {
   type ConnectionOptions,
 } from '../client/discovery'
 import { CalDAVConnectionError } from '../client/errors'
+import { resolveProvisioningProxy } from '../client/provisioning'
+import { isHeadless } from '@/lib/headlessBridge'
 import {
   saveCredentials,
   getCredentialById,
@@ -2369,6 +2372,18 @@ export function useCalDAVInstance(): UseCalDAVReturn {
       for (let i = 0; i < decrypted.length; i++) {
         const credential = decrypted[i]
         const accountName = config.accounts[i]?.name ?? credential.username
+        const headers = credential.customHeaders ?? {}
+        const provision = resolveProvisioningProxy({
+          proxyUrl: credential.proxyUrl,
+          customHeaders: headers,
+          native: Capacitor.isNativePlatform() || isHeadless(),
+        })
+        if (provision.ignoredBecause) {
+          console.warn(
+            `[CalDAV] ${accountName}: proxyUrl ignored (${provision.ignoredBecause})`
+          )
+        }
+        const provisionProxy = provision.proxyUrl
 
         try {
           const accounts = storage.getAllAccounts()
@@ -2379,13 +2394,15 @@ export function useCalDAVInstance(): UseCalDAVReturn {
           )
           if (managed) {
             const current = await getCredentialById(managed.credentialId)
-            const headers = credential.customHeaders ?? {}
             const oldHeaders = current?.customHeaders ?? {}
             const headersChanged =
               Object.keys(headers).length !== Object.keys(oldHeaders).length ||
               Object.entries(headers).some(([name, value]) => oldHeaders[name] !== value)
+            // A configured proxy is authoritative when it applies. Omitting
+            // proxyUrl from the config cannot express "clear it", so an
+            // existing account keeps its proxy until the config sets another.
             const proxyChanged =
-              Boolean(credential.proxyUrl) && credential.proxyUrl !== managed.proxyUrl
+              Boolean(provisionProxy) && provisionProxy !== managed.proxyUrl
             if (
               current?.password !== credential.password ||
               headersChanged ||
@@ -2397,7 +2414,7 @@ export function useCalDAVInstance(): UseCalDAVReturn {
                 serverUrl: managed.serverUrl,
                 username: managed.username,
                 password: credential.password,
-                proxyUrl: credential.proxyUrl ?? managed.proxyUrl,
+                proxyUrl: provisionProxy ?? managed.proxyUrl,
                 customHeaders: headers,
               })
             }
@@ -2416,7 +2433,7 @@ export function useCalDAVInstance(): UseCalDAVReturn {
             credential.username,
             credential.password,
             accountName,
-            credential.proxyUrl,
+            provisionProxy,
             credential.customHeaders,
             { provisioned: true }
           )

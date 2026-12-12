@@ -515,6 +515,42 @@ describe('discovery', () => {
 
       expect(result).toBe('https://caldav.fastmail.com/dav/principals/user/me%40example.com')
     })
+
+    it('uses a cross-origin well-known target even when the typed path is deeper', async () => {
+      vi.spyOn(console, 'log').mockImplementation(() => {})
+
+      vi.stubGlobal(
+        'fetch',
+        vi.fn().mockResolvedValue({
+          ok: true,
+          status: 200,
+          url: 'https://caldav.example.com/dav',
+          headers: new Headers(),
+        } as unknown as Response)
+      )
+
+      const result = await discoverServerUrl('https://www.example.com/app/caldav/')
+
+      expect(result).toBe('https://caldav.example.com/dav')
+    })
+
+    it('uses the well-known target when the typed path is not under the same root', async () => {
+      vi.spyOn(console, 'log').mockImplementation(() => {})
+
+      vi.stubGlobal(
+        'fetch',
+        vi.fn().mockResolvedValue({
+          ok: true,
+          status: 200,
+          url: 'https://example.com/dav',
+          headers: new Headers(),
+        } as unknown as Response)
+      )
+
+      const result = await discoverServerUrl('https://example.com/app/caldav/extra/')
+
+      expect(result).toBe('https://example.com/dav')
+    })
   })
 
   // -----------------------------------------------------------------------

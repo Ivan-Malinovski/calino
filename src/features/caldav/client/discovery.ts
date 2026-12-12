@@ -107,6 +107,32 @@ export function suggestAuthHint(serverUrl: string): string | null {
 }
 
 /**
+ * Whether an explicitly typed DAV URL should survive a shorter well-known
+ * target. Requires the same origin (a www → caldav redirect must win), a
+ * deeper typed path, and a shared first path segment. The last test cannot be
+ * a strict prefix: Fastmail's target (/dav/calendars) is a sibling of the
+ * typed principal (/dav/principals/user/<email>/), not its ancestor.
+ */
+function keepsEnteredDavUrl(entered: string, discovered: string): boolean {
+  let enteredUrl: URL
+  let discoveredUrl: URL
+  try {
+    enteredUrl = new URL(entered)
+    discoveredUrl = new URL(discovered)
+  } catch {
+    return false
+  }
+  if (enteredUrl.origin !== discoveredUrl.origin) return false
+  const enteredSegments = enteredUrl.pathname.split('/').filter(Boolean)
+  const discoveredSegments = discoveredUrl.pathname.split('/').filter(Boolean)
+  return (
+    enteredSegments.length > discoveredSegments.length &&
+    enteredSegments.length > 0 &&
+    enteredSegments[0] === discoveredSegments[0]
+  )
+}
+
+/**
  * Discover the CalDAV base URL by probing /.well-known/caldav (RFC 6749 §3.1).
  *
  * The server responds with a redirect (301/302) to its actual CalDAV endpoint:
@@ -117,14 +143,6 @@ export function suggestAuthHint(serverUrl: string): string | null {
  * When a proxy is used, redirects are followed manually because the Location
  * header is relative to the target server, not the proxy.
  */
-function pathDepth(url: string): number {
-  try {
-    return new URL(url).pathname.split('/').filter(Boolean).length
-  } catch {
-    return 0
-  }
-}
-
 export async function discoverServerUrl(baseUrl: string, proxyUrl?: string): Promise<string> {
   const normalizedUrl = normalizeUrl(baseUrl)
 
@@ -139,11 +157,13 @@ export async function discoverServerUrl(baseUrl: string, proxyUrl?: string): Pro
         console.log(
           '[CalDAV] Discovery: probe returned .well-known/caldav as base — proxy likely followed redirect. Falling back.'
         )
-      } else if (pathDepth(normalizedUrl) > pathDepth(discovered)) {
+      } else if (keepsEnteredDavUrl(normalizedUrl, discovered)) {
         // The caller already named a deeper DAV resource (e.g. Fastmail's
         // /dav/principals/user/<email>/). Fastmail's well-known redirects to
-        // /dav/calendars, a parent collection that answers PROPFIND but lists
+        // /dav/calendars, a sibling collection that answers PROPFIND but lists
         // no calendars; shortening the user's URL would lose the account.
+        // Cross-origin redirects (www → caldav) must still win, or custom
+        // headers and the DAV origin check would break.
         console.log(
           '[CalDAV] Discovery: keeping the explicit deeper URL over well-known:',
           normalizedUrl
