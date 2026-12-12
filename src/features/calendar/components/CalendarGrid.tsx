@@ -68,6 +68,7 @@ import { WeekTasksBadge } from './WeekTasksBadge'
 import { WeekTasksPopover } from './WeekTasksPopover'
 import { ContextMenu } from '@/components/common/ContextMenu'
 import { useGestures } from '@/hooks/useGestures'
+import { usePinchScale } from '@/hooks/usePinchScale'
 import { eventCardVariants } from '../lib/eventAnimations'
 import { hapticIfEnabled } from '@/lib/haptics'
 import { useIsTallWindow, useIsWideWindow } from '@/hooks/useWindowHeight'
@@ -292,6 +293,19 @@ export function CalendarGrid(): JSX.Element {
   // top half, and the roving-focus/keyboard and auto-capacity hooks that read
   // cells off it.
   const gridScrollRef = useRef<HTMLDivElement>(null)
+  const pinchScaleStart = useRef(1)
+  // Touch pinch scales month rows, the same way WeekView's own touch hook sizes
+  // its day columns: @use-gesture's pinch binding does not fire on touch, so
+  // the month grid went unzoomed on phones while desktop ctrl+wheel worked.
+  usePinchScale(gridScrollRef, {
+    onPinchStart: () => {
+      pinchScaleStart.current = scale
+    },
+    onPinch: (ratio) => {
+      setScale(Math.min(1.5, Math.max(1, pinchScaleStart.current * ratio)))
+    },
+    enabled: isMobile,
+  })
 
   // Arrow-key roving focus across day cells: ←/→ move one day, ↑/↓ move one
   // week (handled by useRovingGrid, which also owns the roving tab stop). The
