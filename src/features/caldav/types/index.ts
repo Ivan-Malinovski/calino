@@ -46,6 +46,8 @@ export interface CalDAVCalendar {
   url: string
   name: string
   color: string
+  /** A color chosen in Calino; sync must not replace it with the server's. */
+  colorCustomized?: boolean
   ctag: string | null
   syncToken: string | null
   isVisible: boolean

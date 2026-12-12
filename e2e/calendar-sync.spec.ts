@@ -117,6 +117,54 @@ test.describe('calendar discovery sync', () => {
     )
   })
 
+  test('a color chosen in Calino survives the next sync and reload', async ({ page, baseURL }) => {
+    await clearState(page)
+    await seedAccount(page, {
+      id: 'mock-account',
+      name: 'Mock Radicale',
+      serverUrl: `${baseURL}/mock-caldav/dav/`,
+      username: 'user',
+      password: 'pass',
+    })
+
+    await page.goto('/month')
+    const syncAll = page.locator('[data-component="sync-all-calendars"]')
+    await expect(syncAll).toBeEnabled({ timeout: 10_000 })
+    await syncAll.click()
+    await expect(page.getByText(/All calendars synced\.|Calendars are already syncing\./)).toBeVisible({
+      timeout: 10_000,
+    })
+
+    const openSidebar = async (): Promise<void> => {
+      const toggle = page.locator('[data-component="calendar-section-toggle"]')
+      if ((await toggle.getAttribute('aria-expanded')) !== 'true') await toggle.click()
+    }
+    await openSidebar()
+    const calendar = page.getByText('Personal', { exact: true }).locator('..')
+    await expect(calendar).toBeVisible()
+
+    await page.getByRole('button', { name: 'Change Personal color' }).click()
+    await page.getByRole('button', { name: 'Use #EA4335 for Personal' }).click()
+    await expect(calendar.locator('[data-component="calendar-color-dot"]')).toHaveCSS(
+      'background-color',
+      'rgb(234, 67, 53)'
+    )
+
+    // The mock server does not store calendar-color; a sync must not replace
+    // the user's choice with the server's default.
+    await syncAll.click()
+    await expect(page.getByText(/All calendars synced\.|Calendars are already syncing\./)).toBeVisible({
+      timeout: 10_000,
+    })
+    await page.reload()
+    await openSidebar()
+    const reloaded = page.getByText('Personal', { exact: true }).locator('..')
+    await expect(reloaded.locator('[data-component="calendar-color-dot"]')).toHaveCSS(
+      'background-color',
+      'rgb(234, 67, 53)'
+    )
+  })
+
   test('imports Planify PRIORITY:0 as no priority', async ({ page, baseURL }) => {
     await clearState(page)
     await seedAccount(page, {
