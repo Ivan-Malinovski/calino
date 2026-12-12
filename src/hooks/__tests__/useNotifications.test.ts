@@ -19,7 +19,8 @@ vi.mock('@/lib/notifications', async (importOriginal) => {
   return {
     ...actual,
     showNotification: (...args: unknown[]) => mockShowNotification(...args),
-    createNotificationId: (eventId: string, reminderId: string) => `calino-${eventId}-${reminderId}`,
+    createNotificationId: (eventId: string, reminderId: string) =>
+      `calino-${eventId}-${reminderId}`,
     getDueSnoozedReminders: () => [],
     snoozeReminder: vi.fn(),
     getEffectiveReminders: (event: CalendarEvent) => event.reminders ?? [],
@@ -80,6 +81,10 @@ function makeEvent(id: string, start: Date, overrides: Partial<CalendarEvent> = 
 }
 
 // ── Tests ──────────────────────────────────────────────────────────────────
+
+beforeEach(() => {
+  localStorage.removeItem('calino-shown-reminders')
+})
 
 describe('useNotifications - Bug #81+90: shownReminders behavior', () => {
   beforeEach(() => {
@@ -477,9 +482,7 @@ describe('useNotifications - TZID events resolve wall clocks through the event z
     // true instant.
     const body = mockShowNotification.mock.calls[0][1] as string
     expect(body).toContain(formatTime(instant, '24h'))
-    expect(body).toContain(
-      new Intl.DateTimeFormat('en', { dateStyle: 'medium' }).format(instant)
-    )
+    expect(body).toContain(new Intl.DateTimeFormat('en', { dateStyle: 'medium' }).format(instant))
   })
 
   it('keeps calendar-date behavior for all-day events (no conversion)', () => {
