@@ -33,6 +33,8 @@ import { safeCalDAVUpdate } from '@/lib/caldavHelpers'
 import { EventCard } from './EventCard'
 import { ContextMenu } from '@/components/common/ContextMenu'
 import { useGestures } from '@/hooks/useGestures'
+import { usePinchScale } from '@/hooks/usePinchScale'
+import { useIsMobile } from '@/hooks/useIsMobile'
 import { useRovingGrid } from '@/hooks/useRovingGrid'
 import { useContextMenuStore } from '@/store/contextMenuStore'
 import { useWindowHeight } from '@/hooks/useWindowHeight'
@@ -213,6 +215,19 @@ export function DayView({
   const containerRef = useRef<HTMLDivElement>(null)
   const eventsOverlayRef = useRef<HTMLDivElement>(null)
   const [scale, setScale] = useState(1)
+  const isMobile = useIsMobile()
+  const pinchScaleStart = useRef(1)
+  // See CalendarGrid: the shared pinch binding does not fire on touch, so the
+  // day grid needs the same native touch hook WeekView uses.
+  usePinchScale(containerRef, {
+    onPinchStart: () => {
+      pinchScaleStart.current = scale
+    },
+    onPinch: (ratio) => {
+      setScale(Math.min(1.5, Math.max(1, pinchScaleStart.current * ratio)))
+    },
+    enabled: isMobile,
+  })
   const windowHeight = useWindowHeight()
   const stretchFactor = windowHeight > 1570 ? windowHeight / 1570 : 1
   const effectiveScale = scale * stretchFactor
