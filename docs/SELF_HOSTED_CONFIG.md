@@ -121,6 +121,7 @@ Each command outputs a JSON blob. Keep the master password safe — you'll share
       "url": { "ciphertext": "...", "iv": "...", "salt": "..." },
       "username": { "ciphertext": "...", "iv": "...", "salt": "..." },
       "password": { "ciphertext": "...", "iv": "...", "salt": "..." },
+      "proxyUrl": "https://proxy.example.com",
       "headers": {
         "P-Access-Token-Id": { "ciphertext": "...", "iv": "...", "salt": "..." },
         "P-Access-Token": { "ciphertext": "...", "iv": "...", "salt": "..." }
@@ -138,6 +139,9 @@ Each command outputs a JSON blob. Keep the master password safe — you'll share
 ```
 
 Both `accounts` and `webcalSubscriptions` are optional — omit either array (or leave it empty) if you don't need it.
+`proxyUrl` is optional, **plaintext**, unauthenticated, and must be an `http(s)` URL. On the web it is required for any server that does not send CORS headers — a preconfigured account is saved only after the browser successfully probes it, and that probe uses this proxy. Native clients (Android/iOS) ignore it, and the web app drops it for an account that also sets `headers` (a gateway and a proxy cannot be combined; the account is still provisioned, with a warning in the console).
+
+Treat the runtime config as a credential: anyone who can edit it can point `proxyUrl` at a server they control and observe the account credentials while the proxy forwards them after unlock. That is the same exposure webcal `proxyUrl` already has. Unknown keys are tolerated, so one file can serve the web and mobile clients.
 The optional `headers` map can be omitted for accounts without a gateway. It works only for direct DAV connections. Configure the gateway to answer CORS preflight `OPTIONS` without requiring the secret headers; see the [gateway setup notes](../README.md#dav-behind-an-authentication-gateway).
 
 ### Links into other apps
@@ -194,7 +198,7 @@ The master password prompt limits attempts to 5 before blocking for 1 minute. Th
 
 | What | Where | Contains |
 |------|-------|----------|
-| Runtime config file | Server | Encrypted credentials and URLs, plus readable metadata such as account names |
+| Runtime config file | Server | Encrypted credentials and URLs, plus readable metadata such as account names and the plain proxy URL |
 | Build-time config | Public JavaScript bundle | The same encrypted config, available to anyone who can load the app |
 | localStorage | User's browser | Saved CalDAV credentials and, for the separate JSON flow, the remembered master password |
 
