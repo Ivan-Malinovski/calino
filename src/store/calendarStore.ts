@@ -30,6 +30,7 @@ import {
   buildRecurrenceSet,
   expandZonedOccurrences,
   parseOccurrenceInstant,
+  occurrenceDueOffsetMs,
 } from '@/lib/occurrenceExpansion'
 import { deleteAttachments } from '@/lib/attachmentStore'
 import { deleteRawIcs, deleteRawIcsForCalendar } from '@/lib/rawIcsStore'
@@ -385,27 +386,43 @@ export function getTasksForDay(events: CalendarEvent[], dayKey: string): Calenda
 
   // The rule generates occurrence STARTS, but a task is filed under its DUE
   // day — and those are not always the same local day. A task starting 09:00Z
-  // and due 17:00Z is due the next local day in UTC+13, so a window covering
-  // only the target day would never produce the occurrence that belongs to it.
-  // Over-scan by a day on each side and let the exact day-key check below
-  // decide; the alternative is threading each master's start→due offset
-  // through the window, which is the same thing with more arithmetic.
+  // and due 17:00Z is due the next local day in UTC+13, and a task that spans
+  // several days is due days after it starts. Scan a window shifted back by
+  // the master's own DTSTART→DUE offset so the occurrences that can be due on
+  // this day are actually generated; the exact day-key check below discards
+  // the rest. The extra day of slack on a timed master covers the skew between
+  // the browser day the window is built from and the zone the due day is read
+  // in. Without this, a daily repeating task whose DUE is a day after its
+  // DTSTART vanished from every day cell west of its zone (#off-by-one).
   const [y, m, d] = dayKey.split('-').map(Number)
-  const dayStart = new Date(y, m - 1, d - 1, 0, 0, 0, 0)
-  const dayEnd = new Date(y, m - 1, d + 1, 23, 59, 59, 999)
 
   const expanded: CalendarEvent[] = []
   for (const indexed of index.recurringTasks) {
     const master = indexed.event
     const rruleString = resolveRRuleString(master)
     if (!rruleString) continue
+    // A timed task's occurrences are due `occurrenceDueOffsetMs` after they
+    // start. Shift the window by that much so the occurrences that can be due
+    // on `dayKey` are generated; all-day occurrences are filed by the date
+    // itself, so the offset is zero there.
+    const dueOffsetMs = occurrenceDueOffsetMs(master)
+    // Two days of slack for a timed master: the window is built from the
+    // browser day while the due day is read in the task's or home zone, and
+    // two time zones can be up to 26 hours apart.
+    const slackDays = master.isAllDay ? 1 : 2
+    const scanStart = new Date(
+      new Date(y, m - 1, d - slackDays, 0, 0, 0, 0).getTime() - dueOffsetMs
+    )
+    const scanEnd = new Date(
+      new Date(y, m - 1, d + slackDays, 23, 59, 59, 999).getTime() - dueOffsetMs
+    )
     let occurrences: Date[]
     try {
       // TZID timed series expand in their own zone (wall clock held across DST).
       occurrences =
-        expandZonedOccurrences(master, dayStart, dayEnd) ??
+        expandZonedOccurrences(master, scanStart, scanEnd) ??
         getOrCreateRRule(rruleString, rruleAnchor(master, indexed.start)).between(
-          ...rruleWindow(master.isAllDay, dayStart, dayEnd),
+          ...rruleWindow(master.isAllDay, scanStart, scanEnd),
           true
         )
     } catch {
