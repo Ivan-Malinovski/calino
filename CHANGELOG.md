@@ -6,6 +6,8 @@ All notable changes to Calino will be documented in this file.
 
 ### Fixed
 
+- **The browser favicon and the SVG icon now use the current Calino icon** ([#309](https://github.com/Ivan-Malinovski/calino/issues/309)). `calino-icon.svg` (the tab-icon fallback, and the icon other builds such as desktop wrappers take from the repository) and `favicon-96x96.png` still showed the original design. Installed web apps refresh their cached icons on the next update. Thanks to [@haykh](https://github.com/haykh) for spotting it.
+
 - **Docker images identify themselves as Calino** ([#301](https://github.com/Ivan-Malinovski/calino/issues/301)). The image inherited the OCI labels of its Caddy base image, so container managers listed it as Caddy and could not find Calino’s release notes. Both the app and proxy images now carry their own title, source, version and licence. Thanks to [@budbay](https://github.com/budbay) for the report.
 
 ## [0.43.0] - 2026-11-26
