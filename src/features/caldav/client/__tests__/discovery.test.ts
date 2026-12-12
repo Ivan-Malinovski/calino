@@ -496,6 +496,25 @@ describe('discovery', () => {
       // Must use caldav.fastmail.com's origin, NOT www.fastmail.com's origin
       expect(result).toBe('https://caldav.fastmail.com/dav/calendars')
     })
+    it('keeps a deeper explicit DAV URL over a shorter well-known target', async () => {
+      vi.spyOn(console, 'log').mockImplementation(() => {})
+
+      vi.stubGlobal(
+        'fetch',
+        vi.fn().mockResolvedValue({
+          ok: true,
+          status: 200,
+          url: 'https://caldav.fastmail.com/dav/calendars',
+          headers: new Headers(),
+        } as unknown as Response)
+      )
+
+      const result = await discoverServerUrl(
+        'https://caldav.fastmail.com/dav/principals/user/me%40example.com/'
+      )
+
+      expect(result).toBe('https://caldav.fastmail.com/dav/principals/user/me%40example.com')
+    })
   })
 
   // -----------------------------------------------------------------------

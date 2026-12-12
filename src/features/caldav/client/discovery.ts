@@ -117,6 +117,14 @@ export function suggestAuthHint(serverUrl: string): string | null {
  * When a proxy is used, redirects are followed manually because the Location
  * header is relative to the target server, not the proxy.
  */
+function pathDepth(url: string): number {
+  try {
+    return new URL(url).pathname.split('/').filter(Boolean).length
+  } catch {
+    return 0
+  }
+}
+
 export async function discoverServerUrl(baseUrl: string, proxyUrl?: string): Promise<string> {
   const normalizedUrl = normalizeUrl(baseUrl)
 
@@ -131,6 +139,16 @@ export async function discoverServerUrl(baseUrl: string, proxyUrl?: string): Pro
         console.log(
           '[CalDAV] Discovery: probe returned .well-known/caldav as base — proxy likely followed redirect. Falling back.'
         )
+      } else if (pathDepth(normalizedUrl) > pathDepth(discovered)) {
+        // The caller already named a deeper DAV resource (e.g. Fastmail's
+        // /dav/principals/user/<email>/). Fastmail's well-known redirects to
+        // /dav/calendars, a parent collection that answers PROPFIND but lists
+        // no calendars; shortening the user's URL would lose the account.
+        console.log(
+          '[CalDAV] Discovery: keeping the explicit deeper URL over well-known:',
+          normalizedUrl
+        )
+        return normalizedUrl.replace(/\/$/, '')
       } else {
         console.log('[CalDAV] Discovery: well-known probe succeeded:', discovered)
         return discovered
