@@ -228,6 +228,24 @@ export function normalizeColor(color: string | null | undefined): string {
   return DEFAULT_CALENDAR_COLOR
 }
 
+/**
+ * Property names rejected in a PROPPATCH 207. A 207 is a bulk answer: each
+ * propstat carries its own status, and treating the overall status as success
+ * hides a refused `calendar-color` behind an otherwise applied displayname.
+ */
+function rejectedCalendarProps(xml: string): string[] {
+  const doc = new DOMParser().parseFromString(xml, 'application/xml')
+  const rejected: string[] = []
+  for (const propstat of Array.from(doc.getElementsByTagNameNS('DAV:', 'propstat'))) {
+    const status = propstat.getElementsByTagNameNS('DAV:', 'status')[0]?.textContent?.trim() ?? ''
+    if (/^HTTP\/\d\.\d 2\d\d\b/.test(status)) continue
+    const prop = propstat.getElementsByTagNameNS('DAV:', 'prop')[0]
+    if (!prop) continue
+    for (const child of Array.from(prop.children)) rejected.push(child.localName)
+  }
+  return rejected
+}
+
 export function buildProxyUrl(proxyBase: string, targetUrl: string): string {
   // The proxy expects the server origin encoded as the first path segment,
   // with the rest of the path as unencoded segments.
@@ -1351,7 +1369,12 @@ export class CalDAVClient implements CalendarBackend {
       body: xmlBody,
     })
 
-    if (!response.ok && response.status !== 207) {
+    if (response.status === 207) {
+      const rejected = rejectedCalendarProps(await response.text())
+      if (rejected.length > 0) {
+        throw new Error(`Failed to update calendar: server rejected ${rejected.join(', ')}`)
+      }
+    } else if (!response.ok) {
       const errorText = await response.text()
       throw new Error(`Failed to update calendar: ${response.status} ${errorText}`)
     }

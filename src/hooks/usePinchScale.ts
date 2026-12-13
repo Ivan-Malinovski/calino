@@ -11,6 +11,8 @@ interface UsePinchScaleOptions {
   /** Spread change (px) required before the gesture is treated as a pinch, so
    *  a two-finger swipe doesn't register as one. */
   threshold?: number
+  /** Change this when `ref` moves to a different element, to rebind. */
+  bindKey?: unknown
 }
 
 /**
@@ -28,7 +30,7 @@ interface UsePinchScaleOptions {
  */
 export function usePinchScale(
   ref: React.RefObject<HTMLElement | null>,
-  { onPinchStart, onPinch, enabled = true, threshold = 12 }: UsePinchScaleOptions
+  { onPinchStart, onPinch, enabled = true, threshold = 12, bindKey }: UsePinchScaleOptions
 ): void {
   // Latest-ref pattern, as in useTwoFingerSwipe — keeps the listeners bound
   // across the re-renders that scaling itself causes.
@@ -92,5 +94,5 @@ export function usePinchScale(
     }
     // Callbacks are read through the refs above, so they are deliberately not
     // dependencies — re-binding on every render would drop in-flight gestures.
-  }, [ref, enabled, threshold])
+  }, [ref, enabled, threshold, bindKey])
 }

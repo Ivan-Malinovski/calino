@@ -58,6 +58,7 @@ import { useGestures } from '@/hooks/useGestures'
 import { useIsMobile } from '@/hooks/useIsMobile'
 import { usePinchScale } from '@/hooks/usePinchScale'
 import { useRovingGrid } from '@/hooks/useRovingGrid'
+import { useViewZoom } from '@/hooks/useViewZoom'
 import { useContextMenuStore } from '@/store/contextMenuStore'
 import { useWindowHeight } from '@/hooks/useWindowHeight'
 import { useDragDuplicateModifier } from '@/hooks/useDragDuplicateModifier'
@@ -290,12 +291,12 @@ export function WeekView({ dayCount = 7 }: { dayCount?: number } = {}): JSX.Elem
   const [dragStart, setDragStart] = useState<string | null>(null)
   const [dragEnd, setDragEnd] = useState<string | null>(null)
   const [isScrolled, setIsScrolled] = useState(false)
-  const [scale, setScale] = useState(1)
   const [dayScale, setDayScale] = useState(1)
   const windowHeight = useWindowHeight()
   const stretchFactor = windowHeight > 1570 ? windowHeight / 1570 : 1
-  const effectiveScale = scale * stretchFactor
   const containerRef = useRef<HTMLDivElement>(null)
+  const scale = useViewZoom(containerRef)
+  const effectiveScale = scale * stretchFactor
   const headerScrollRef = useRef<HTMLDivElement>(null)
   const bodyScrollRef = useRef<HTMLDivElement>(null)
   const mobileScrollRef = useRef<HTMLDivElement>(null)
@@ -509,10 +510,6 @@ export function WeekView({ dayCount = 7 }: { dayCount?: number } = {}): JSX.Elem
     [currentDate, setCurrentDate, dayCount, visibleWindowDate]
   )
 
-  const handlePinch = useCallback((scaleValue: number) => {
-    setScale(scaleValue)
-  }, [])
-
   // On mobile a pinch compresses the days horizontally so more of the week
   // fits, rather than scaling the hour height. Vertical zoom stays a desktop
   // gesture (ctrl+wheel): on a phone the useful axis is how many days you can
@@ -535,9 +532,7 @@ export function WeekView({ dayCount = 7 }: { dayCount?: number } = {}): JSX.Elem
 
   const { bind } = useGestures({
     onSwipe: handleSwipe,
-    onPinch: handlePinch,
     swipeThreshold: 50,
-    pinchScaleRange: { min: 1, max: 1.5 },
   })
 
   // Latest pointer height, for drops that snap to the slot under the pointer
@@ -616,27 +611,6 @@ export function WeekView({ dayCount = 7 }: { dayCount?: number } = {}): JSX.Elem
     )
     setDropPreview((prev) => (isSameDropPreview(prev, next) ? prev : next))
   }
-
-  useEffect(() => {
-    const handleWheelZoom = (e: WheelEvent): void => {
-      if (e.ctrlKey) {
-        e.preventDefault()
-        const delta = e.deltaY > 0 ? -0.1 : 0.1
-        setScale((s) => Math.min(Math.max(s + delta, 1), 1.5))
-      }
-    }
-
-    const container = containerRef.current
-    if (container) {
-      container.addEventListener('wheel', handleWheelZoom, { passive: false })
-    }
-
-    return () => {
-      if (container) {
-        container.removeEventListener('wheel', handleWheelZoom)
-      }
-    }
-  }, [])
 
   useEffect(() => {
     if (!isMobile) return

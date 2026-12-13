@@ -286,6 +286,14 @@ const ACCOUNTS: MockAccount[] = [
         rejectMixedUids: true,
       },
       {
+        // Owned by `task-time-frames.spec.ts`, which resets it before each test
+        // and reads back the exact DUE it wrote.
+        path: '/dav/calendars/user/task-frames/',
+        displayName: 'Task Frames',
+        color: '#8B5CF6',
+        components: ['VEVENT', 'VTODO'],
+      },
+      {
         // Owned by `rolling-task-completion.spec.ts` (issue #244), which asserts
         // the exact resource count and bytes after a rolling completion — a
         // parallel spec writing here would change the dump it reads back.
