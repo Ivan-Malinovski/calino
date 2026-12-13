@@ -16,6 +16,10 @@ share the implementation in `src/`; Android-specific code lives under
 - CalDAV and CardDAV traffic goes directly from the browser to the configured
   server unless an account proxy is configured. Webcal feeds and optional AI
   photo extraction are additional user-configured network integrations.
+- `desktop/` holds a Tauri v2 shell that packages the same web build as a
+  Windows/Linux desktop app; see [`desktop/README.md`](desktop/README.md). It
+  injects scripts from `desktop/shim/` and relies on cross-origin requests
+  going through the global `fetch`.
 - `vite.config.ts` builds both the main app (`index.html`) and the Android
   background-sync entry (`headless.html`). Do not assume the build has only one
   HTML entry.

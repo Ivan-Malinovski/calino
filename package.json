@@ -22,6 +22,8 @@
     "cap:sync": "cap sync android",
     "cap:open": "cap open android",
     "cap:run": "cap run android",
+    "desktop:dev": "pnpm --dir desktop install && pnpm --dir desktop dev",
+    "desktop:build": "pnpm --dir desktop install --frozen-lockfile && pnpm --dir desktop build",
     "check": "pnpm typecheck && pnpm lint && pnpm test:run && pnpm build",
     "check:docker": "pnpm check && docker build -t calino:test . && docker run --rm -d --name calino-test -p 8080:8080 calino:test && sleep 3 && curl -sf http://localhost:8080/ > /dev/null && echo '✅ Docker build and healthcheck passed' && docker stop calino-test || (docker stop calino-test 2>/dev/null; echo '❌ Docker check failed'; exit 1)"
   },

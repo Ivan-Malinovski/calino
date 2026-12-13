@@ -62,6 +62,13 @@ const devHost = process.env.CALINO_DEV_HOST
 const hmr = devHost ? true : { host: 'localhost', port: 8080 }
 const devConnectSources = typeof hmr === 'object' ? [`ws://${hmr.host}:${hmr.port}`] : []
 
+// The Tauri CLI sets TAURI_ENV_* while it runs the desktop build (desktop/).
+// The desktop shell's IPC channel is `ipc:` on Linux and http://ipc.localhost
+// on Windows; without them in connect-src it falls back to a slower path.
+const desktopConnectSources = process.env.TAURI_ENV_PLATFORM
+  ? ['ipc:', 'http://ipc.localhost']
+  : []
+
 const appConfig = {
   // The app reads these non-VITE_ build-time values from import.meta.env.
   // Keep the allowlist narrow: CALINO_DEV_* and other server-only settings
@@ -80,7 +87,10 @@ const appConfig = {
       transformIndexHtml: (html, ctx) =>
         html.replace(
           '__CALINO_CONTENT_SECURITY_POLICY__',
-          contentSecurityPolicy(allowHttpConnections, ctx.server ? devConnectSources : [])
+          contentSecurityPolicy(allowHttpConnections, [
+            ...(ctx.server ? devConnectSources : []),
+            ...desktopConnectSources,
+          ])
         ),
     },
     react(),

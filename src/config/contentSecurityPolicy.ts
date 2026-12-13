@@ -8,7 +8,8 @@ const BASE_DIRECTIVES = [
 
 /**
  * Build the meta CSP baked into the main HTML entry. `extraConnectSources` is
- * for the dev server only (its HMR socket); builds pass nothing.
+ * for the dev server's HMR socket and the desktop shell's IPC channel; web
+ * builds pass nothing.
  */
 export function contentSecurityPolicy(
   selfHosted: boolean,
