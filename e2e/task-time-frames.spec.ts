@@ -2,9 +2,8 @@ import { test, expect, type Page } from '@playwright/test'
 import ICAL from 'ical.js'
 import { clearState, seedAccount } from './fixtures/localstorage'
 
-// A task due time is a wall clock, like Google Tasks: 21:00 means 21:00 in
-// every client (Nextcloud, Tasks.org, Fossify), not an instant that another
-// zone reads as 5:00 AM. Inspect the resource the server actually stored.
+// Saving a task must not change the frame it is stored in: floating stays
+// floating and a zoned task keeps its TZID. Inspect the stored resource.
 test.use({ timezoneId: 'America/Los_Angeles' })
 
 async function seed(
@@ -44,10 +43,12 @@ async function fetchTodo(page: Page, responseUrl: string): Promise<ICAL.Componen
   return new ICAL.Component(ICAL.parse(await saved.text())).getFirstSubcomponent('vtodo')!
 }
 
-test('editing a UTC task converts its time to the home wall clock', async ({ page, baseURL }) => {
+test('editing a task from another zone keeps its zone and its instant', async ({
+  page,
+  baseURL,
+}) => {
   await seed(page, baseURL!, 'edit')
-  // The shape Calino's rolling completion used to write: a 9 PM Los Angeles
-  // task stored as 05:00 the next day in Etc/UTC.
+  // A 9 PM Los Angeles task stored as 05:00 the next day in Etc/UTC.
   const put = await page.request.put(`${baseURL}/mock-caldav/dav/calendars/user/personal/bc.ics`, {
     data: [
       'BEGIN:VCALENDAR',
@@ -72,7 +73,7 @@ test('editing a UTC task converts its time to the home wall clock', async ({ pag
   await row.click()
 
   const modal = page.locator('[data-component="modal-card"]')
-  // The form shows the home day, not the UTC date Calino used to write.
+  // The form shows the home day and time.
   await expect(modal.locator('#due-date')).toHaveValue('2026-12-12')
   await expect(modal.locator('#due-time')).toHaveValue('21:00')
   await modal.locator('[data-component="event-title-input"]').fill('BC 2')
@@ -86,11 +87,42 @@ test('editing a UTC task converts its time to the home wall clock', async ({ pag
   const todo = await fetchTodo(page, (await written).url())
   const due = todo.getFirstProperty('due')!
 
-  expect(due.toICALString()).toBe('DUE:20261212T210000')
-  expect(due.getFirstValue().zone.tzid).toBe('floating')
-  expect(todo.toString()).not.toMatch(/TZID=/)
+  // Written back in the task's own zone: not moved to 21:00 UTC.
+  expect(due.toICALString()).toBe('DUE;TZID=Etc/UTC:20261213T050000')
 })
 
+test('editing a floating task leaves it floating', async ({ page, baseURL }) => {
+  await seed(page, baseURL!, 'floating')
+  const put = await page.request.put(`${baseURL}/mock-caldav/dav/calendars/user/personal/fl.ics`, {
+    data: [
+      'BEGIN:VCALENDAR',
+      'VERSION:2.0',
+      'PRODID:-//Other Client//EN',
+      'BEGIN:VTODO',
+      'UID:fl',
+      'SUMMARY:Floating',
+      'DUE:20261212T210000',
+      'END:VTODO',
+      'END:VCALENDAR',
+      '',
+    ].join('\r\n'),
+  })
+  expect(put.ok()).toBeTruthy()
+
+  await page.goto('/tasks')
+  const row = page.locator('[data-component="task-row"]').filter({ hasText: 'Floating' }).first()
+  await expect(row).toBeVisible({ timeout: 15_000 })
+  await row.click()
+  const modal = page.locator('[data-component="modal-card"]')
+  await modal.locator('[data-component="event-title-input"]').fill('Floating edited')
+  const written = page.waitForResponse(
+    (r) => r.request().method() === 'PUT' && r.url().includes('/personal/') && r.ok()
+  )
+  await modal.locator('[data-component="modal-save"]').click()
+  const due = (await fetchTodo(page, (await written).url())).getFirstProperty('due')!
+
+  expect(due.toICALString()).toBe('DUE:20261212T210000')
+})
 
 test.describe('single occurrence of a zoned series', () => {
   test.use({ timezoneId: 'Europe/Copenhagen' })

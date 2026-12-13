@@ -6,6 +6,8 @@ interface Options {
   /** The scrolling month grid; its height minus the weekday header is what the rows share. */
   gridRef: RefObject<HTMLElement | null>
   headerSelector: string
+  /** Multiplies the height the rows lay out into, so a zoom can overflow the grid and scroll. */
+  heightScale?: number
   /** Per-week height needed to show every item (see `weekNeed`). */
   needs: readonly number[]
   /** Index of the focused week. */
@@ -24,6 +26,7 @@ export function useMonthRowLayout({
   enabled,
   gridRef,
   headerSelector,
+  heightScale = 1,
   needs,
   focus,
 }: Options): MonthRowLayout | null {
@@ -48,7 +51,10 @@ export function useMonthRowLayout({
   }, [enabled, gridRef, measure])
 
   return useMemo(
-    () => (enabled && bodyHeight > 0 ? layoutMonthRows(bodyHeight, needs, focus) : null),
-    [enabled, bodyHeight, needs, focus]
+    () =>
+      enabled && bodyHeight > 0
+        ? layoutMonthRows(bodyHeight * heightScale, needs, focus)
+        : null,
+    [enabled, bodyHeight, heightScale, needs, focus]
   )
 }

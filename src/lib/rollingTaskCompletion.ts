@@ -1,4 +1,4 @@
-import { format, parseISO } from 'date-fns'
+import { parseISO } from 'date-fns'
 import {
   isOccurrenceExcluded,
   materializeOccurrence,
@@ -10,7 +10,8 @@ import {
   shapeOccurrence,
   type OccurrenceShape,
 } from '@/lib/occurrenceExpansion'
-import { isInstantString } from '@/lib/datetime'
+import { formatInZone, isInstantString, toEventInstant } from '@/lib/datetime'
+import { homeTimezone } from '@/lib/homeTimezone'
 import type { CalendarEvent, RollingTaskCompletionPlan, RollingWritePlan } from '@/types'
 
 /**
@@ -58,8 +59,11 @@ function wallClockRestamper(master: CalendarEvent): ((iso: string) => string) | 
   const anchor = master.start || master.dueDate
   if (!anchor || isInstantString(anchor)) return null
   return (iso) => {
-    const instant = parseISO(iso)
-    return Number.isNaN(instant.getTime()) ? iso : format(instant, "yyyy-MM-dd'T'HH:mm:ss")
+    // Floating times are read in the home zone, so they are written back in it.
+    const instant = toEventInstant(iso)
+    return Number.isNaN(instant.getTime())
+      ? iso
+      : formatInZone(instant, homeTimezone(), "yyyy-MM-dd'T'HH:mm:ss")
   }
 }
 
@@ -195,7 +199,8 @@ export function planRollingTaskCompletion(
 
   // The copy inherits the override's content when one exists, so edits made to
   // that occurrence before the mode was switched on survive the conversion.
-  const occurrence = existingOverride ?? keepWallClock(materializeOccurrenceAt(master, occurrenceStart))
+  const occurrence =
+    existingOverride ?? keepWallClock(materializeOccurrenceAt(master, occurrenceStart))
   const completedCopy: CalendarEvent = {
     ...standalone(occurrence, newUid, now),
     completed: true,

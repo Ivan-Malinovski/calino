@@ -6,7 +6,17 @@ All notable changes to Calino will be documented in this file.
 
 ### Fixed
 
-- **Task times are wall clocks, like Google Tasks.** A timed task is now stored as a floating local time (`DUE:…T210000`, no `Z` or `TZID`), so Nextcloud, Tasks.org, Fossify and Calino all read 9:00 PM as 9:00 PM. Completing an occurrence of a floating series used to re-stamp the rolled master as UTC: a 9 PM task in Los Angeles came back as 5:00 AM in Nextcloud. Rolling now keeps the wall clock, and creating or editing a task writes one.
+- **Saving or completing a task no longer changes its time or time zone.** Completing an occurrence of a task stored without a time zone rewrote it as UTC, so a 9 PM task in Los Angeles showed as 5 AM elsewhere. Editing a task stored in another time zone could move it by the difference. Calino now keeps each task in the format it was stored in, and the editor shows the day you see it due.
+
+- **A calendar color picked in Calino no longer reverts on the next sync.** Servers that reject or never store a calendar color used to reset it every time. A color changed by another client on the server is still picked up.
+
+- **Pinch zooms the month and day views on phones.** A two-finger pinch on a touchscreen only worked in week view; it now scales month rows and day hours too.
+
+- **Trackpad pinch zooms the calendar.** Pinching with two fingers on a Mac trackpad now zooms the month, week, and day views in Safari, which reports the gesture as WebKit gesture events instead of the ctrl+wheel that Chrome, Edge, and Firefox send. Month view scales its rows and scrolls once they no longer fit, including the adaptive Auto layout.
+
+- **Preloaded accounts work with servers that do not allow cross-origin requests.** A CalDAV account in `calino.config.json` can now carry a `proxyUrl`, which the web app uses to check and sync it; without one, servers such as Fastmail or Nextcloud never appeared. The `/setup` page now writes the proxy you tested into the generated config, and an explicit Fastmail principal URL is no longer shortened to a collection that lists no calendars.
+
+- **Resync accounts actually re-fetches every calendar.** Clicking Settings → Data → Resync accounts while a sync was already running cleared the change cursors, but that sync wrote the same cursors straight back, so the next pass logged `skipped, ctag unchanged` and anything it had missed stayed missing. The reset now waits for the in-flight sync to finish before clearing the cursors.
 
 - **The browser favicon and the SVG icon now use the current Calino icon** ([#309](https://github.com/Ivan-Malinovski/calino/issues/309)). `calino-icon.svg` (the tab-icon fallback, and the icon other builds such as desktop wrappers take from the repository) and `favicon-96x96.png` still showed the original design. Installed web apps refresh their cached icons on the next update. Thanks to [@haykh](https://github.com/haykh) for spotting it.
 

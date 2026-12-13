@@ -1,3 +1,4 @@
+import { useSettingsStore } from '@/store/settingsStore'
 import { describe, it, expect, beforeEach } from 'vitest'
 import { useCalendarStore } from '@/store/calendarStore'
 import { planRollingTaskCompletion } from '@/lib/rollingTaskCompletion'
@@ -146,6 +147,25 @@ describe('R2.8 rolling task completion', () => {
       expect(result.completedCopy.dueDate).toBe('2026-03-03T21:00:00')
       expect(eventToICAL(result.master)).not.toMatch(/DUE[^\n]*Z/)
       expect(eventToICAL(result.completedCopy)).not.toMatch(/DUE[^\n]*Z/)
+    })
+
+    it('keeps the wall clock of a floating series when home is not the device zone', () => {
+      useSettingsStore.getState().updateSettings({ homeTimezone: 'Pacific/Auckland' })
+      try {
+        const floating = weekly({
+          isAllDay: false,
+          timezone: undefined,
+          rruleString: 'FREQ=DAILY',
+          recurrence: { frequency: 'daily', interval: 1 },
+          start: '2026-03-03T21:00:00',
+          end: '2026-03-03T21:00:00',
+          dueDate: '2026-03-03T21:00:00',
+        })
+
+        expect(roll(floating, '2026-03-03T21:00:00').master.dueDate).toBe('2026-03-04T21:00:00')
+      } finally {
+        useSettingsStore.getState().updateSettings({ homeTimezone: null })
+      }
     })
 
     it('rolls a timed TZID series onto the next wall-clock occurrence', () => {

@@ -5,6 +5,7 @@ import { useSettingsStore } from '@/store/settingsStore'
 import { showToast } from '@/lib/toast'
 import type { CalendarEvent } from '@/types'
 import type { CalDAVCalendar } from '../../types'
+import type { CalDAVClient } from '../../client/CalDAVClient'
 
 // ---------------------------------------------------------------------------
 // Mock every module that useCalDAV imports from
@@ -1723,6 +1724,69 @@ describe('useCalDAV', () => {
   // syncAccount
   // -----------------------------------------------------------------------
   describe('syncAccount', () => {
+    it('resyncAll waits out an in-flight sync before clearing the cursors', async () => {
+      // A sync that started before the reset re-commits the cursors it read,
+      // which made "Resync accounts" a silent no-op ("skipped, ctag unchanged")
+      // and left resources it never fetched missing. The reset must happen
+      // only once no sync is running.
+      // The project's TS lib predates Promise.withResolvers.
+      let resolveFirstFetch: (calendars: unknown[]) => void = () => {}
+      const firstFetch = new Promise<unknown[]>((resolve) => {
+        resolveFirstFetch = resolve
+      })
+      const fetchCalendars = vi
+        .fn()
+        .mockImplementationOnce(() => firstFetch)
+        .mockResolvedValue([mockCalendar])
+
+      mockAccountStorage.getAllAccounts.mockReturnValue([mockAccount])
+      mockAccountStorage.getAllCalendars.mockReturnValue([mockCalendar])
+      mockAccountStorage.getAccountById.mockReturnValue(mockAccount)
+      mockAccountStorage.getCalendarsByAccountId.mockReturnValue([mockCalendar])
+      mockCalDAVClient.createCalDAVClient.mockResolvedValue({
+        fetchCalendars,
+        fetchEvents: vi.fn().mockResolvedValue([]),
+        createEvent: vi.fn(),
+        updateEvent: vi.fn(),
+        deleteEvent: vi.fn(),
+      } as unknown as CalDAVClient)
+
+      const { result } = renderHook(() => useCalDAV())
+      await waitFor(() => expect(result.current.accounts).toHaveLength(1))
+
+      let inFlight: Promise<void> | undefined
+      act(() => {
+        inFlight = result.current.syncAccount('acc-1')
+      })
+      await waitFor(() => expect(fetchCalendars).toHaveBeenCalledTimes(1))
+
+      let resync: Promise<void> | undefined
+      act(() => {
+        resync = result.current.resyncAll()
+      })
+      // Let the resync reach its wait. Clearing here would be the bug.
+      await Promise.resolve()
+      expect(mockAccountStorage.updateCalendar).not.toHaveBeenCalledWith('cal-1', {
+        syncToken: null,
+        ctag: null,
+      })
+
+      await act(async () => {
+        resolveFirstFetch([mockCalendar])
+        await inFlight
+        await resync
+      })
+
+      const cursorReset = mockAccountStorage.updateCalendar.mock.calls.findIndex(
+        ([, updates]) => updates.syncToken === null && updates.ctag === null
+      )
+      expect(cursorReset).toBeGreaterThanOrEqual(0)
+      expect(fetchCalendars).toHaveBeenCalledTimes(2)
+      expect(mockAccountStorage.updateCalendar.mock.invocationCallOrder[cursorReset]).toBeLessThan(
+        fetchCalendars.mock.invocationCallOrder[1]
+      )
+    })
+
     it('skips sync when account is not found in storage', async () => {
       mockAccountStorage.getAccountById.mockReturnValue(undefined)
 
@@ -1796,6 +1860,36 @@ describe('useCalDAV', () => {
       )
     })
 
+    it.each([
+      ['keeps a local color while the server color is unchanged', '#4285F4', false],
+      ['takes a color that another client set on the server', '#FF5722', true],
+    ])('%s', async (_name, serverColor, adopted) => {
+      const storedCalendar = { ...mockCalendar, color: '#EA4335', serverColor: '#4285F4' }
+
+      mockAccountStorage.getAllAccounts.mockReturnValue([mockAccount])
+      mockAccountStorage.getAllCalendars.mockReturnValue([storedCalendar])
+      mockAccountStorage.getAccountById.mockReturnValue(mockAccount)
+      mockAccountStorage.getCalendarsByAccountId.mockReturnValue([storedCalendar])
+      mockCalDAVClient.createCalDAVClient.mockResolvedValue({
+        fetchCalendars: vi.fn().mockResolvedValue([{ ...mockCalendar, color: serverColor }]),
+        fetchEvents: vi.fn().mockResolvedValue([]),
+        createEvent: vi.fn(),
+        updateEvent: vi.fn(),
+        deleteEvent: vi.fn(),
+      } as unknown as CalDAVClient)
+
+      const { result } = renderHook(() => useCalDAV())
+      await act(async () => {
+        await result.current.syncAccount('acc-1')
+      })
+
+      const written = mockAccountStorage.updateCalendar.mock.calls
+        .map(([, updates]) => updates)
+        .find((updates) => updates.serverColor !== undefined)
+      expect(written?.serverColor).toBe(serverColor)
+      expect(written?.color).toBe(adopted ? serverColor : undefined)
+    })
+
     it('refreshes remote calendar metadata while preserving local preferences', async () => {
       const storedCalendar = {
         ...mockCalendar,
@@ -1839,7 +1933,10 @@ describe('useCalDAV', () => {
         color: '#FF5722',
         supportedComponents: ['VEVENT', 'VTODO'],
       }
-      expect(mockAccountStorage.updateCalendar).toHaveBeenCalledWith('cal-1', updates)
+      expect(mockAccountStorage.updateCalendar).toHaveBeenCalledWith('cal-1', {
+        ...updates,
+        serverColor: '#FF5722',
+      })
       expect(useCalendarStore.getState().calendars).toContainEqual(
         expect.objectContaining({ ...updates, id: 'cal-1', isVisible: false, isDefault: true })
       )

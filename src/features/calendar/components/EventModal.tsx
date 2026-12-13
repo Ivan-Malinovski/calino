@@ -60,15 +60,14 @@ import { completeTaskAndSync } from '@/lib/taskCompletion'
 import { useTaskCollapse } from '../hooks/useTaskCollapse'
 
 import styles from './EventModal.module.css'
-/** A home-zone wall clock written in the frame the series master uses. */
-function homeWallInMasterFrame(master: CalendarEvent, wall: string): string {
+
+/** A home-zone wall clock written in the frame a stored item uses. */
+function homeWallInFrame(master: CalendarEvent, wall: string): string {
   const instant = toEventInstant(wall, undefined)
   if (master.timezone) {
     return formatInZone(instant, master.timezone, "yyyy-MM-dd'T'HH:mm:ss")
   }
-  return isInstantString(master.dueDate ?? master.start)
-    ? instant.toISOString()
-    : wall
+  return isInstantString(master.dueDate ?? master.start) ? instant.toISOString() : wall
 }
 
 /** A stored occurrence value (Z, TZID wall clock, or floating) in the master's frame. */
@@ -81,7 +80,6 @@ function storedInMasterFrame(master: CalendarEvent, value: string): string {
     ? instant.toISOString()
     : formatInZone(instant, homeTimezone(), "yyyy-MM-dd'T'HH:mm:ss")
 }
-
 
 /**
  * Run the server writes a save left behind, after the modal has closed.
@@ -127,7 +125,9 @@ export function EventModal(): JSX.Element | null {
   const updateEvent = useCalendarStore((state) => state.updateEvent)
   const completeTask = useCalendarStore((state) => state.completeTask)
   const completeTaskOccurrence = useCalendarStore((state) => state.completeTaskOccurrence)
-  const completeTaskOccurrenceRolling = useCalendarStore((state) => state.completeTaskOccurrenceRolling)
+  const completeTaskOccurrenceRolling = useCalendarStore(
+    (state) => state.completeTaskOccurrenceRolling
+  )
   const getCalendar = useCalendarStore((state) => state.getCalendar)
   const closeModal = useCalendarStore((state) => state.closeModal)
   const openModal = useCalendarStore((state) => state.openModal)
@@ -1222,18 +1222,28 @@ export function EventModal(): JSX.Element | null {
       // written `isAllDay` resolves to below.
       const effectiveAllDay = isTaskMode ? dueAllDay : isAllDay
       const pickedZone = isTaskMode ? null : formTimezone
-      // Tasks are wall clocks, like Google Tasks (RFC 5545 floating time): a
-      // task typed as 21:00 must read 21:00 in every client, not become an
-      // instant that shifts with the device zone. Events keep the event-zone
-      // behavior above.
-      const floatingTask = isTaskMode && !effectiveAllDay
-      const stampDeviceZone =
-        !effectiveAllDay && (floatingTask || !!pickedZone || !editedStoredEvent?.timezone)
-      const eventTimezone = floatingTask
-        ? undefined
-        : stampDeviceZone
-          ? (pickedZone ?? homeTimezone())
-          : editedStoredEvent?.timezone
+      const stampDeviceZone = !effectiveAllDay && (!!pickedZone || !editedStoredEvent?.timezone)
+      // An existing timed task keeps the frame it is stored in (floating, UTC
+      // or a TZID), so saving it never changes what other clients are told.
+      // The due editor works in home wall clocks, converted on the way out; a
+      // new task is stamped with the home zone.
+      const storedTask =
+        (originalEventId ? events.find((event) => event.id === originalEventId) : undefined) ??
+        editedStoredEvent
+      const timedTask = isTaskMode && !effectiveAllDay
+      const taskFrame =
+        timedTask && storedTask && !storedTask.isAllDay && storedTask.dueDate
+          ? storedTask
+          : undefined
+      const inTaskFrame = (wall: string): string =>
+        taskFrame ? homeWallInFrame(taskFrame, wall) : wall
+      const eventTimezone = taskFrame
+        ? taskFrame.timezone
+        : timedTask
+          ? homeTimezone()
+          : stampDeviceZone
+            ? (pickedZone ?? homeTimezone())
+            : editedStoredEvent?.timezone
       /** A timed wall clock in the form's zone, stored in the item's own frame. */
       const storeTimed = (localWall: string): string =>
         stampDeviceZone ? localWall : parseFormWall(localWall).toISOString()
@@ -1360,24 +1370,17 @@ export function EventModal(): JSX.Element | null {
             return
           }
 
-          // A single occurrence must stay in the master's frame: a floating
-          // RECURRENCE-ID beside a TZID DTSTART cannot be matched by other
-          // clients (RFC 5545 §3.8.4.4). Whole-series edits may convert a task
-          // to floating; this one may not.
-          const timedTask = isTaskMode && !dueAllDay
-          const exceptionStart = timedTask
-            ? homeWallInMasterFrame(masterEvent, occStartDateTime)
-            : occStartDateTime
-          const exceptionEnd = timedTask
-            ? homeWallInMasterFrame(masterEvent, occEndDateTime)
-            : occEndDateTime
-          const exceptionDue = timedTask
-            ? homeWallInMasterFrame(masterEvent, `${occDateStr}T${taskTime}`)
-            : isTaskMode
+          // A single occurrence takes the master's frame: a RECURRENCE-ID that
+          // does not match the DTSTART cannot be matched by other clients
+          // (RFC 5545 §3.8.4.4).
+          const exceptionStart = inTaskFrame(occStartDateTime)
+          const exceptionEnd = inTaskFrame(occEndDateTime)
+          const exceptionDue = isTaskMode
+            ? dueAllDay
               ? occDateStr
-              : undefined
-          const exceptionTimezone = timedTask ? masterEvent.timezone : eventTimezone
-          const exceptionRecurrenceId = timedTask
+              : inTaskFrame(`${occDateStr}T${taskTime}`)
+            : undefined
+          const exceptionRecurrenceId = taskFrame
             ? storedInMasterFrame(masterEvent, originalOccurrenceDate)
             : originalOccurrenceDate
 
@@ -1392,7 +1395,7 @@ export function EventModal(): JSX.Element | null {
             start: exceptionStart,
             end: exceptionEnd,
             isAllDay: isTaskMode ? dueAllDay : isAllDay,
-            timezone: exceptionTimezone,
+            timezone: eventTimezone,
             recurrence: undefined,
             rruleString: undefined,
             recurrenceId: exceptionRecurrenceId,
@@ -1499,8 +1502,8 @@ export function EventModal(): JSX.Element | null {
             title,
             description: description || undefined,
             location: location || undefined,
-            start: occStartDateTime,
-            end: occEndDateTime,
+            start: inTaskFrame(occStartDateTime),
+            end: inTaskFrame(occEndDateTime),
             isAllDay: isTaskMode ? dueAllDay : isAllDay,
             timezone: eventTimezone,
             recurrence: effectiveRecurrence,
@@ -1509,7 +1512,7 @@ export function EventModal(): JSX.Element | null {
             dueDate: isTaskMode
               ? dueAllDay
                 ? occDateStr
-                : `${occDateStr}T${taskTime}`
+                : inTaskFrame(`${occDateStr}T${taskTime}`)
               : undefined,
             completed: isTaskMode ? completed : undefined,
             priority: isTaskMode ? priority : undefined,
@@ -1561,16 +1564,22 @@ export function EventModal(): JSX.Element | null {
               : dueDate
           const eventStart =
             isTaskMode && seriesDueDate
-              ? `${effectiveTaskStart || seriesDueDate}T${taskTime}`
+              ? dueAllDay
+                ? `${effectiveTaskStart || seriesDueDate}T${taskTime}`
+                : inTaskFrame(`${effectiveTaskStart || seriesDueDate}T${taskTime}`)
               : startDateTime
           const eventEnd =
-            isTaskMode && seriesDueDate ? `${seriesDueDate}T${taskEndTime}` : endDateTime
+            isTaskMode && seriesDueDate
+              ? dueAllDay
+                ? `${seriesDueDate}T${taskEndTime}`
+                : inTaskFrame(`${seriesDueDate}T${taskEndTime}`)
+              : endDateTime
           // Include time in dueDate for non-all-day tasks so we can display it
           const taskDueDate =
             isTaskMode && seriesDueDate
               ? dueAllDay
                 ? seriesDueDate
-                : `${seriesDueDate}T${taskTime}`
+                : inTaskFrame(`${seriesDueDate}T${taskTime}`)
               : undefined
           updateEvent(eventId!, {
             title,

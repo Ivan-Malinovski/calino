@@ -1,4 +1,5 @@
 import { useState, useCallback, useContext, useEffect, useMemo } from 'react'
+import { Capacitor } from '@capacitor/core'
 import { addDays } from 'date-fns'
 import type { RollingWritePlan } from '@/types'
 import type { CalendarEvent } from '@/types'
@@ -24,6 +25,7 @@ import type {
   ServerSubscription,
 } from '../types'
 import { davUrlKey, unwrapFetchEvents } from '../client/CalDAVClient'
+import { DEFAULT_CALENDAR_COLOR } from '@/config'
 import { createCalendarBackend } from '../client/createBackend'
 import type { CalendarBackend } from '../client/CalendarBackend'
 import {
@@ -38,6 +40,8 @@ import {
   type ConnectionOptions,
 } from '../client/discovery'
 import { CalDAVConnectionError } from '../client/errors'
+import { resolveProvisioningProxy } from '../client/provisioning'
+import { isHeadless } from '@/lib/headlessBridge'
 import {
   saveCredentials,
   getCredentialById,
@@ -120,7 +124,6 @@ function enqueueRollingWrite<T>(key: string, task: () => Promise<T>): Promise<T>
   })
   return result
 }
-
 
 /**
  * Resources already reported as unreadable, as `calendarId|hrefKey`. They are
@@ -438,6 +441,9 @@ export interface UseCalDAVReturn {
   testAccount: (accountId: string) => Promise<ProbeResult>
   syncAccount: (accountId: string) => Promise<void>
   syncAll: () => Promise<void>
+  /** Clear every CalDAV change cursor, then sync everything from scratch. Waits
+   *  out an in-flight sync first so it cannot re-commit the old cursors. */
+  resyncAll: () => Promise<void>
   createEvent: (calendarId: string, event: CalendarEvent) => Promise<void>
   updateEvent: (calendarId: string, event: CalendarEvent) => Promise<void>
   createEventGroup: (calendarId: string, events: CalendarEvent[]) => Promise<void>
@@ -1604,10 +1610,15 @@ export function useCalDAVInstance(): UseCalDAVReturn {
             const storedCalendar = storedByUrl.get(serverCalendar.url)
             if (storedCalendar) {
               // Collection metadata is server-authoritative. Keep UI-owned
-              // visibility and default-calendar preferences intact.
+              // visibility and default-calendar preferences intact. Color is
+              // applied only when the server's value has moved since we last
+              // saw it, so a color chosen here survives a server that rejects
+              // or never stores calendar-color, while a later change made by
+              // another client still arrives.
+              const serverColorChanged = serverCalendar.color !== storedCalendar.serverColor
               const updates = {
                 name: serverCalendar.name,
-                color: serverCalendar.color,
+                ...(serverColorChanged ? { color: serverCalendar.color } : {}),
                 supportedComponents: serverCalendar.supportedComponents,
                 readOnly: serverCalendar.readOnly,
                 isSubscribed: serverCalendar.isSubscribed,
@@ -1615,6 +1626,7 @@ export function useCalDAVInstance(): UseCalDAVReturn {
               }
               storage.updateCalendar(storedCalendar.id, {
                 ...updates,
+                serverColor: serverCalendar.color,
                 ...ownerOf(serverCalendar.url),
               })
               storeUpdateCalendar(storedCalendar.id, updates)
@@ -2369,6 +2381,16 @@ export function useCalDAVInstance(): UseCalDAVReturn {
       for (let i = 0; i < decrypted.length; i++) {
         const credential = decrypted[i]
         const accountName = config.accounts[i]?.name ?? credential.username
+        const headers = credential.customHeaders ?? {}
+        const provision = resolveProvisioningProxy({
+          proxyUrl: credential.proxyUrl,
+          customHeaders: headers,
+          native: Capacitor.isNativePlatform() || isHeadless(),
+        })
+        if (provision.ignoredBecause) {
+          console.warn(`[CalDAV] ${accountName}: proxyUrl ignored (${provision.ignoredBecause})`)
+        }
+        const provisionProxy = provision.proxyUrl
 
         try {
           const accounts = storage.getAllAccounts()
@@ -2379,14 +2401,18 @@ export function useCalDAVInstance(): UseCalDAVReturn {
           )
           if (managed) {
             const current = await getCredentialById(managed.credentialId)
-            const headers = credential.customHeaders ?? {}
             const oldHeaders = current?.customHeaders ?? {}
             const headersChanged =
               Object.keys(headers).length !== Object.keys(oldHeaders).length ||
               Object.entries(headers).some(([name, value]) => oldHeaders[name] !== value)
+            // A configured proxy is authoritative when it applies. Omitting
+            // proxyUrl from the config cannot express "clear it", so an
+            // existing account keeps its proxy until the config sets another.
+            const proxyChanged = Boolean(provisionProxy) && provisionProxy !== managed.proxyUrl
             if (
               current?.password !== credential.password ||
               headersChanged ||
+              proxyChanged ||
               managed.name !== accountName
             ) {
               await updateAccount(managed.id, {
@@ -2394,7 +2420,7 @@ export function useCalDAVInstance(): UseCalDAVReturn {
                 serverUrl: managed.serverUrl,
                 username: managed.username,
                 password: credential.password,
-                proxyUrl: managed.proxyUrl,
+                proxyUrl: provisionProxy ?? managed.proxyUrl,
                 customHeaders: headers,
               })
             }
@@ -2413,7 +2439,7 @@ export function useCalDAVInstance(): UseCalDAVReturn {
             credential.username,
             credential.password,
             accountName,
-            undefined,
+            provisionProxy,
             credential.customHeaders,
             { provisioned: true }
           )
@@ -2452,6 +2478,22 @@ export function useCalDAVInstance(): UseCalDAVReturn {
       throw new Error(`Sync finished with errors: ${errors.join('; ')}`)
     }
   }, [accounts, syncAccount])
+
+  const resyncAll = useCallback(async (): Promise<void> => {
+    // A sync already in flight read the calendars (and their cursors) before
+    // the reset and commits those same cursors again when it finishes, which
+    // makes the resync a no-op: the next pass logs "skipped, ctag unchanged"
+    // and the resources it missed stay missing. Let every in-flight sync settle
+    // first, then clear the cursors and take the full-listing path. A sync that
+    // starts during the wait is picked up by the next loop.
+    while (inFlightSyncs.size > 0) {
+      await Promise.allSettled([...inFlightSyncs.values()])
+    }
+    for (const calendar of storage.getAllCalendars()) {
+      storage.updateCalendar(calendar.id, { syncToken: null, ctag: null })
+    }
+    await syncAll()
+  }, [syncAll])
 
   const createEvent = useCallback(
     async (calendarId: string, event: CalendarEvent): Promise<void> => {
@@ -2743,7 +2785,6 @@ export function useCalDAVInstance(): UseCalDAVReturn {
     [storeAddEvent, storeDeleteEvent, storeUpdateEvent]
   )
 
-
   const saveRollingTaskCompletionFn = useCallback(
     (calendarId: string, plan: RollingWritePlan): Promise<void> => {
       const allCalendars = storage.getAllCalendars()
@@ -2779,7 +2820,8 @@ export function useCalDAVInstance(): UseCalDAVReturn {
       storeUpdateEvent(plan.master.id, { ...masterWithSequence, syncStatus: 'pending' })
       for (const eventId of plan.removedOverrideIds) storeDeleteEvent(eventId)
       if (copy) storeAddEvent({ ...copy, syncStatus: 'pending' })
-      for (const converted of convertedOverrides) storeAddEvent({ ...converted, syncStatus: 'pending' })
+      for (const converted of convertedOverrides)
+        storeAddEvent({ ...converted, syncStatus: 'pending' })
 
       return enqueueRollingWrite(`${calendarId}|${plan.master.id}`, async () => {
         const credential = await getCredentialById(account.credentialId)
@@ -2882,7 +2924,6 @@ export function useCalDAVInstance(): UseCalDAVReturn {
     },
     [storeAddEvent, storeDeleteEvent, storeUpdateEvent]
   )
-
 
   const updateEventFn = useCallback(
     async (calendarId: string, event: CalendarEvent): Promise<void> => {
@@ -3419,6 +3460,10 @@ export function useCalDAVInstance(): UseCalDAVReturn {
       // Set the correct accountId before saving
       newCalendar.accountId = accountId
 
+      // A color chosen at creation is local intent. A server that does not store
+      // calendar-color will report the default, which must not replace it.
+      if (options.color !== undefined) newCalendar.serverColor = DEFAULT_CALENDAR_COLOR
+
       // Save to local storage
       storage.saveCalendar(newCalendar)
       storeAddCalendar({
@@ -3461,16 +3506,31 @@ export function useCalDAVInstance(): UseCalDAVReturn {
         account.proxyUrl,
         account.protocol
       )
+
+      // Save a chosen color before the network, so a server that rejects
+      // calendar-color cannot lose it. `serverColor` remembers what the server
+      // holds; the caller still gets the error and can surface it.
+      if (options.color !== undefined) {
+        const colorUpdate = { color: options.color }
+        storage.updateCalendar(calendarId, {
+          ...colorUpdate,
+          serverColor: calendar.serverColor ?? calendar.color,
+        })
+        storeUpdateCalendar(calendarId, colorUpdate)
+        setCalendars(storage.getAllCalendars())
+      }
+
       await client.updateCalendar(calendar.url, options)
 
-      // Update local storage
+      // Server-owned fields land only after the server accepted them.
       const updates: Partial<CalDAVCalendar> = {}
       if (options.name !== undefined) updates.name = options.name
       if (options.color !== undefined) updates.color = options.color
-      storage.updateCalendar(calendarId, updates)
-      storeUpdateCalendar(calendarId, updates)
-
-      setCalendars(storage.getAllCalendars())
+      if (Object.keys(updates).length > 0) {
+        storage.updateCalendar(calendarId, updates)
+        storeUpdateCalendar(calendarId, updates)
+        setCalendars(storage.getAllCalendars())
+      }
     },
     [storeUpdateCalendar]
   )
@@ -3561,6 +3621,7 @@ export function useCalDAVInstance(): UseCalDAVReturn {
     testAccount,
     syncAccount,
     syncAll,
+    resyncAll,
     createEvent: trackedCreateEvent,
     createEventGroup: trackedCreateEventGroup,
     updateEvent: trackedUpdateEvent,
