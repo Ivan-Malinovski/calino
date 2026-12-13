@@ -5,6 +5,8 @@ import { clearState, seedAccount } from './fixtures/localstorage'
 // Saving a task must not change the frame it is stored in: floating stays
 // floating and a zoned task keeps its TZID. Inspect the stored resource.
 test.use({ timezoneId: 'America/Los_Angeles' })
+// The tests share one collection and each resets it, so they take turns.
+test.describe.configure({ mode: 'default' })
 
 async function seed(
   page: Page,
@@ -13,7 +15,7 @@ async function seed(
   home = 'America/Los_Angeles'
 ): Promise<string> {
   await page.request.post(
-    `${baseURL}/mock-caldav/__test__/reset?prefix=${encodeURIComponent('/dav/calendars/user/personal/')}`
+    `${baseURL}/mock-caldav/__test__/reset?prefix=${encodeURIComponent('/dav/calendars/user/task-frames/')}`
   )
   await clearState(page)
   const accountId = await seedAccount(page, {
@@ -22,6 +24,7 @@ async function seed(
     serverUrl: `${baseURL}/mock-caldav/dav/`,
     username: 'user',
     password: 'pass',
+    calendars: [{ name: 'Task Frames', path: 'calendars/user/task-frames/', isDefault: true }],
   })
   await page.addInitScript((home) => {
     if (sessionStorage.getItem('floating-settings')) return
@@ -49,22 +52,25 @@ test('editing a task from another zone keeps its zone and its instant', async ({
 }) => {
   await seed(page, baseURL!, 'edit')
   // A 9 PM Los Angeles task stored as 05:00 the next day in Etc/UTC.
-  const put = await page.request.put(`${baseURL}/mock-caldav/dav/calendars/user/personal/bc.ics`, {
-    data: [
-      'BEGIN:VCALENDAR',
-      'VERSION:2.0',
-      'PRODID:-//Other Client//EN',
-      'BEGIN:VTODO',
-      'UID:bc',
-      'SUMMARY:BC',
-      'DTSTART;TZID=Etc/UTC:20261213T045959',
-      'DUE;TZID=Etc/UTC:20261213T050000',
-      'RRULE:FREQ=DAILY',
-      'END:VTODO',
-      'END:VCALENDAR',
-      '',
-    ].join('\r\n'),
-  })
+  const put = await page.request.put(
+    `${baseURL}/mock-caldav/dav/calendars/user/task-frames/bc.ics`,
+    {
+      data: [
+        'BEGIN:VCALENDAR',
+        'VERSION:2.0',
+        'PRODID:-//Other Client//EN',
+        'BEGIN:VTODO',
+        'UID:bc',
+        'SUMMARY:BC',
+        'DTSTART;TZID=Etc/UTC:20261213T045959',
+        'DUE;TZID=Etc/UTC:20261213T050000',
+        'RRULE:FREQ=DAILY',
+        'END:VTODO',
+        'END:VCALENDAR',
+        '',
+      ].join('\r\n'),
+    }
+  )
   expect(put.ok()).toBeTruthy()
 
   await page.goto('/tasks')
@@ -79,7 +85,7 @@ test('editing a task from another zone keeps its zone and its instant', async ({
   await modal.locator('[data-component="event-title-input"]').fill('BC 2')
 
   const written = page.waitForResponse(
-    (r) => r.request().method() === 'PUT' && r.url().includes('/personal/') && r.ok()
+    (r) => r.request().method() === 'PUT' && r.url().includes('/task-frames/') && r.ok()
   )
   await modal.locator('[data-component="modal-save"]').click()
   // Editing a series asks for a scope; the master only changes with "All tasks".
@@ -93,20 +99,23 @@ test('editing a task from another zone keeps its zone and its instant', async ({
 
 test('editing a floating task leaves it floating', async ({ page, baseURL }) => {
   await seed(page, baseURL!, 'floating')
-  const put = await page.request.put(`${baseURL}/mock-caldav/dav/calendars/user/personal/fl.ics`, {
-    data: [
-      'BEGIN:VCALENDAR',
-      'VERSION:2.0',
-      'PRODID:-//Other Client//EN',
-      'BEGIN:VTODO',
-      'UID:fl',
-      'SUMMARY:Floating',
-      'DUE:20261212T210000',
-      'END:VTODO',
-      'END:VCALENDAR',
-      '',
-    ].join('\r\n'),
-  })
+  const put = await page.request.put(
+    `${baseURL}/mock-caldav/dav/calendars/user/task-frames/fl.ics`,
+    {
+      data: [
+        'BEGIN:VCALENDAR',
+        'VERSION:2.0',
+        'PRODID:-//Other Client//EN',
+        'BEGIN:VTODO',
+        'UID:fl',
+        'SUMMARY:Floating',
+        'DUE:20261212T210000',
+        'END:VTODO',
+        'END:VCALENDAR',
+        '',
+      ].join('\r\n'),
+    }
+  )
   expect(put.ok()).toBeTruthy()
 
   await page.goto('/tasks')
@@ -116,7 +125,7 @@ test('editing a floating task leaves it floating', async ({ page, baseURL }) => 
   const modal = page.locator('[data-component="modal-card"]')
   await modal.locator('[data-component="event-title-input"]').fill('Floating edited')
   const written = page.waitForResponse(
-    (r) => r.request().method() === 'PUT' && r.url().includes('/personal/') && r.ok()
+    (r) => r.request().method() === 'PUT' && r.url().includes('/task-frames/') && r.ok()
   )
   await modal.locator('[data-component="modal-save"]').click()
   const due = (await fetchTodo(page, (await written).url())).getFirstProperty('due')!
@@ -130,7 +139,7 @@ test.describe('single occurrence of a zoned series', () => {
   test('keeps the master TZID on DTSTART, DUE and RECURRENCE-ID', async ({ page, baseURL }) => {
     await seed(page, baseURL!, 'zoned', 'Europe/Copenhagen')
     const put = await page.request.put(
-      `${baseURL}/mock-caldav/dav/calendars/user/personal/zoned.ics`,
+      `${baseURL}/mock-caldav/dav/calendars/user/task-frames/zoned.ics`,
       {
         data: [
           'BEGIN:VCALENDAR',
@@ -158,7 +167,7 @@ test.describe('single occurrence of a zoned series', () => {
     const modal = page.locator('[data-component="modal-card"]')
     await modal.locator('[data-component="event-title-input"]').fill('Zoned edited')
     const written = page.waitForResponse(
-      (r) => r.request().method() === 'PUT' && r.url().includes('/personal/') && r.ok()
+      (r) => r.request().method() === 'PUT' && r.url().includes('/task-frames/') && r.ok()
     )
     await modal.locator('[data-component="modal-save"]').click()
     await page.getByRole('button', { name: 'This task only' }).click()
