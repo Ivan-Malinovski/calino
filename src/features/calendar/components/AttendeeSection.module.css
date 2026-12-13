@@ -44,7 +44,9 @@
   display: flex;
   flex-direction: column;
   gap: var(--space-1);
-  margin-bottom: 8px;
+  margin-top: 8px;
+  max-height: min(16rem, 35vh);
+  overflow-y: auto;
 }
 
 .attendeeRow {

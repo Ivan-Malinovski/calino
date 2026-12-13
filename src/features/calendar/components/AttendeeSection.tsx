@@ -330,50 +330,6 @@ export function AttendeeSection({
         </div>
       )}
 
-      {attendees.length > 0 && (
-        <div className={styles.attendeeList}>
-          {attendees.map((att) => (
-            <div key={att.email} className={styles.attendeeRow}>
-              <div className={styles.attendeeAvatar}>{getInitials(att.email, att.name)}</div>
-              <div className={styles.attendeeInfo}>
-                <span className={styles.attendeeName}>{getDisplayName(att.email, att.name)}</span>
-                <span className={styles.attendeeEmail}>{att.email}</span>
-              </div>
-              {availability.has(att.email) && (
-                <span
-                  className={`${styles.availabilityBadge} ${AVAILABILITY_CLASSES[availability.get(att.email)!]}`}
-                  data-component="attendee-availability"
-                  data-availability={availability.get(att.email)}
-                  aria-label={t('modals.attendees.availabilityAt', {
-                    name: att.name || att.email,
-                    status: availabilityLabels[availability.get(att.email)!],
-                  })}
-                >
-                  <span className={styles.availabilityDot} aria-hidden="true" />
-                  {availabilityLabels[availability.get(att.email)!]}
-                </span>
-              )}
-              {att.partstat && (
-                <span
-                  className={`${styles.partstatBadge} ${PARTSTAT_CLASSES[att.partstat]}`}
-                  data-testid={`partstat-${att.partstat}`}
-                >
-                  {partstatLabels[att.partstat]}
-                </span>
-              )}
-              <button
-                type="button"
-                className={styles.removeAttendeeButton}
-                onClick={() => handleRemove(att.email)}
-                aria-label={t('modals.attendees.removeAttendee', { name: att.name || att.email })}
-              >
-                ×
-              </button>
-            </div>
-          ))}
-        </div>
-      )}
-
       <div className={styles.addAttendeeRow}>
         <div className={styles.addAttendeeField}>
           <input
@@ -449,6 +405,50 @@ export function AttendeeSection({
       {inputError && (
         <div style={{ color: 'var(--color-error)', fontSize: '12px', marginTop: '4px' }}>
           {inputError}
+        </div>
+      )}
+
+      {attendees.length > 0 && (
+        <div className={styles.attendeeList} data-component="attendee-list">
+          {attendees.map((att) => (
+            <div key={att.email} className={styles.attendeeRow}>
+              <div className={styles.attendeeAvatar}>{getInitials(att.email, att.name)}</div>
+              <div className={styles.attendeeInfo}>
+                <span className={styles.attendeeName}>{getDisplayName(att.email, att.name)}</span>
+                <span className={styles.attendeeEmail}>{att.email}</span>
+              </div>
+              {availability.has(att.email) && (
+                <span
+                  className={`${styles.availabilityBadge} ${AVAILABILITY_CLASSES[availability.get(att.email)!]}`}
+                  data-component="attendee-availability"
+                  data-availability={availability.get(att.email)}
+                  aria-label={t('modals.attendees.availabilityAt', {
+                    name: att.name || att.email,
+                    status: availabilityLabels[availability.get(att.email)!],
+                  })}
+                >
+                  <span className={styles.availabilityDot} aria-hidden="true" />
+                  {availabilityLabels[availability.get(att.email)!]}
+                </span>
+              )}
+              {att.partstat && (
+                <span
+                  className={`${styles.partstatBadge} ${PARTSTAT_CLASSES[att.partstat]}`}
+                  data-testid={`partstat-${att.partstat}`}
+                >
+                  {partstatLabels[att.partstat]}
+                </span>
+              )}
+              <button
+                type="button"
+                className={styles.removeAttendeeButton}
+                onClick={() => handleRemove(att.email)}
+                aria-label={t('modals.attendees.removeAttendee', { name: att.name || att.email })}
+              >
+                ×
+              </button>
+            </div>
+          ))}
         </div>
       )}
 
