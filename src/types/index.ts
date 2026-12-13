@@ -168,8 +168,6 @@ export interface Calendar {
   id: string
   name: string
   color: string
-  /** A color chosen in Calino; the server's color must not replace it. */
-  colorCustomized?: boolean
   isVisible: boolean
   isDefault: boolean
   accountId?: string

@@ -25,6 +25,7 @@ import type {
   ServerSubscription,
 } from '../types'
 import { davUrlKey, unwrapFetchEvents } from '../client/CalDAVClient'
+import { DEFAULT_CALENDAR_COLOR } from '@/config'
 import { createCalendarBackend } from '../client/createBackend'
 import type { CalendarBackend } from '../client/CalendarBackend'
 import {
@@ -123,7 +124,6 @@ function enqueueRollingWrite<T>(key: string, task: () => Promise<T>): Promise<T>
   })
   return result
 }
-
 
 /**
  * Resources already reported as unreadable, as `calendarId|hrefKey`. They are
@@ -1609,16 +1609,16 @@ export function useCalDAVInstance(): UseCalDAVReturn {
           for (const serverCalendar of serverCalendars) {
             const storedCalendar = storedByUrl.get(serverCalendar.url)
             if (storedCalendar) {
-              // Collection metadata is server-authoritative, except fields
-              // the user owns: visibility, default-calendar preference, and a
-              // color explicitly chosen in Calino (a server without
-              // calendar-color, or one that rejects the PROPPATCH, would
-              // otherwise reset it on every sync).
+              // Collection metadata is server-authoritative. Keep UI-owned
+              // visibility and default-calendar preferences intact. Color is
+              // applied only when the server's value has moved since we last
+              // saw it, so a color chosen here survives a server that rejects
+              // or never stores calendar-color, while a later change made by
+              // another client still arrives.
+              const serverColorChanged = serverCalendar.color !== storedCalendar.serverColor
               const updates = {
                 name: serverCalendar.name,
-                ...(storedCalendar.colorCustomized
-                  ? {}
-                  : { color: serverCalendar.color }),
+                ...(serverColorChanged ? { color: serverCalendar.color } : {}),
                 supportedComponents: serverCalendar.supportedComponents,
                 readOnly: serverCalendar.readOnly,
                 isSubscribed: serverCalendar.isSubscribed,
@@ -1626,6 +1626,7 @@ export function useCalDAVInstance(): UseCalDAVReturn {
               }
               storage.updateCalendar(storedCalendar.id, {
                 ...updates,
+                serverColor: serverCalendar.color,
                 ...ownerOf(serverCalendar.url),
               })
               storeUpdateCalendar(storedCalendar.id, updates)
@@ -2387,9 +2388,7 @@ export function useCalDAVInstance(): UseCalDAVReturn {
           native: Capacitor.isNativePlatform() || isHeadless(),
         })
         if (provision.ignoredBecause) {
-          console.warn(
-            `[CalDAV] ${accountName}: proxyUrl ignored (${provision.ignoredBecause})`
-          )
+          console.warn(`[CalDAV] ${accountName}: proxyUrl ignored (${provision.ignoredBecause})`)
         }
         const provisionProxy = provision.proxyUrl
 
@@ -2409,8 +2408,7 @@ export function useCalDAVInstance(): UseCalDAVReturn {
             // A configured proxy is authoritative when it applies. Omitting
             // proxyUrl from the config cannot express "clear it", so an
             // existing account keeps its proxy until the config sets another.
-            const proxyChanged =
-              Boolean(provisionProxy) && provisionProxy !== managed.proxyUrl
+            const proxyChanged = Boolean(provisionProxy) && provisionProxy !== managed.proxyUrl
             if (
               current?.password !== credential.password ||
               headersChanged ||
@@ -2787,7 +2785,6 @@ export function useCalDAVInstance(): UseCalDAVReturn {
     [storeAddEvent, storeDeleteEvent, storeUpdateEvent]
   )
 
-
   const saveRollingTaskCompletionFn = useCallback(
     (calendarId: string, plan: RollingWritePlan): Promise<void> => {
       const allCalendars = storage.getAllCalendars()
@@ -2823,7 +2820,8 @@ export function useCalDAVInstance(): UseCalDAVReturn {
       storeUpdateEvent(plan.master.id, { ...masterWithSequence, syncStatus: 'pending' })
       for (const eventId of plan.removedOverrideIds) storeDeleteEvent(eventId)
       if (copy) storeAddEvent({ ...copy, syncStatus: 'pending' })
-      for (const converted of convertedOverrides) storeAddEvent({ ...converted, syncStatus: 'pending' })
+      for (const converted of convertedOverrides)
+        storeAddEvent({ ...converted, syncStatus: 'pending' })
 
       return enqueueRollingWrite(`${calendarId}|${plan.master.id}`, async () => {
         const credential = await getCredentialById(account.credentialId)
@@ -2926,7 +2924,6 @@ export function useCalDAVInstance(): UseCalDAVReturn {
     },
     [storeAddEvent, storeDeleteEvent, storeUpdateEvent]
   )
-
 
   const updateEventFn = useCallback(
     async (calendarId: string, event: CalendarEvent): Promise<void> => {
@@ -3463,9 +3460,9 @@ export function useCalDAVInstance(): UseCalDAVReturn {
       // Set the correct accountId before saving
       newCalendar.accountId = accountId
 
-      // A color chosen at creation is local intent: keep it through sync even
-      // if the server does not store calendar-color.
-      if (options.color !== undefined) newCalendar.colorCustomized = true
+      // A color chosen at creation is local intent. A server that does not store
+      // calendar-color will report the default, which must not replace it.
+      if (options.color !== undefined) newCalendar.serverColor = DEFAULT_CALENDAR_COLOR
 
       // Save to local storage
       storage.saveCalendar(newCalendar)
@@ -3473,7 +3470,6 @@ export function useCalDAVInstance(): UseCalDAVReturn {
         id: newCalendar.id,
         name: newCalendar.name,
         color: newCalendar.color,
-        colorCustomized: newCalendar.colorCustomized,
         isVisible: true,
         isDefault: false,
         accountId,
@@ -3511,15 +3507,15 @@ export function useCalDAVInstance(): UseCalDAVReturn {
         account.protocol
       )
 
-      // A color is user-owned: save it (and its override flag) before the
-      // network so a server that rejects calendar-color cannot reset it on the
-      // next sync. The caller still gets the error and can surface it.
+      // Save a chosen color before the network, so a server that rejects
+      // calendar-color cannot lose it. `serverColor` remembers what the server
+      // holds; the caller still gets the error and can surface it.
       if (options.color !== undefined) {
-        const colorUpdate: Partial<CalDAVCalendar> = {
-          color: options.color,
-          colorCustomized: true,
-        }
-        storage.updateCalendar(calendarId, colorUpdate)
+        const colorUpdate = { color: options.color }
+        storage.updateCalendar(calendarId, {
+          ...colorUpdate,
+          serverColor: calendar.serverColor ?? calendar.color,
+        })
         storeUpdateCalendar(calendarId, colorUpdate)
         setCalendars(storage.getAllCalendars())
       }
