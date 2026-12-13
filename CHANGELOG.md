@@ -6,6 +6,8 @@ All notable changes to Calino will be documented in this file.
 
 ### Fixed
 
+- **Pinch zooms the month and day views on phones.** A two-finger pinch on a touchscreen only worked in week view; it now scales month rows and day hours too.
+
 - **Trackpad pinch zooms the calendar.** Pinching with two fingers on a Mac trackpad now zooms the month, week, and day views in Safari, which reports the gesture as WebKit gesture events instead of the ctrl+wheel that Chrome, Edge, and Firefox send. Month view scales its rows and scrolls once they no longer fit, including the adaptive Auto layout.
 
 - **Preloaded accounts work with servers that do not allow cross-origin requests.** A CalDAV account in `calino.config.json` can now carry a `proxyUrl`, which the web app uses to check and sync it; without one, servers such as Fastmail or Nextcloud never appeared. The `/setup` page now writes the proxy you tested into the generated config, and an explicit Fastmail principal URL is no longer shortened to a collection that lists no calendars.

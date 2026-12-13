@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { usePinchScale } from '@/hooks/usePinchScale'
 
 interface UseViewZoomOptions {
   /** Smallest allowed scale. Defaults to 1: views never zoom out past their base. */
@@ -9,6 +10,10 @@ interface UseViewZoomOptions {
   step?: number
   /** Gate the listeners. */
   enabled?: boolean
+  /** Also scale on a two-finger touchscreen pinch. */
+  touch?: boolean
+  /** Change this when `ref` moves to a different element, to rebind. */
+  bindKey?: unknown
 }
 
 /** The Safari-only gesture event; WebKit sends these instead of `wheel`. */
@@ -17,7 +22,7 @@ interface WebKitGestureEvent extends Event {
 }
 
 /**
- * Two-finger trackpad zoom for the element under `ref`, returning the scale to
+ * Two-finger pinch zoom for the element under `ref`, returning the scale to
  * apply. Browsers report a trackpad pinch in two different ways:
  *
  * - Chrome, Edge and Firefox synthesize `wheel` with `ctrlKey` set — the same
@@ -30,13 +35,20 @@ interface WebKitGestureEvent extends Event {
  * fell through to Safari's page zoom), and handling the wheel also covers
  * ctrl+scroll on every desktop browser.
  *
- * Touch devices are deliberately left alone: their pinch means page zoom, so
- * the gesture listeners are only bound where WebKit trackpad gestures exist
- * (macOS reports no touch points).
+ * The WebKit gesture listeners are only bound where trackpad gestures exist
+ * (macOS reports no touch points). Touchscreen pinch is separate and opt-in
+ * through `touch`, because @use-gesture's pinch binding does not fire on touch.
  */
 export function useViewZoom(
   ref: React.RefObject<HTMLElement | null>,
-  { min = 1, max = 1.5, step = 0.1, enabled = true }: UseViewZoomOptions = {}
+  {
+    min = 1,
+    max = 1.5,
+    step = 0.1,
+    enabled = true,
+    touch = false,
+    bindKey,
+  }: UseViewZoomOptions = {}
 ): number {
   const [scale, setScale] = useState(1)
   // Latest scale for gesture math, so the gesture listeners never need
@@ -45,6 +57,18 @@ export function useViewZoom(
   useLayoutEffect(() => {
     scaleRef.current = scale
   }, [scale])
+
+  const touchStartScale = useRef(1)
+  usePinchScale(ref, {
+    onPinchStart: () => {
+      touchStartScale.current = scaleRef.current
+    },
+    onPinch: (ratio) => {
+      setScale(Math.min(max, Math.max(min, touchStartScale.current * ratio)))
+    },
+    enabled: enabled && touch,
+    bindKey,
+  })
 
   useEffect(() => {
     const el = ref.current
@@ -76,9 +100,7 @@ export function useViewZoom(
 
     const handleGestureChange = (e: Event): void => {
       e.preventDefault()
-      setScale(
-        Math.min(max, Math.max(min, gestureStartScale * (e as WebKitGestureEvent).scale))
-      )
+      setScale(Math.min(max, Math.max(min, gestureStartScale * (e as WebKitGestureEvent).scale)))
     }
 
     el.addEventListener('gesturestart', handleGestureStart, { passive: false })
@@ -91,7 +113,7 @@ export function useViewZoom(
     }
     // Callbacks read scale through refs/functional updates, so the listeners
     // stay bound across the re-renders scaling itself causes.
-  }, [ref, enabled, min, max, step])
+  }, [ref, enabled, min, max, step, bindKey])
 
   return scale
 }
