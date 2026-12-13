@@ -665,14 +665,20 @@ export function EventModal(): JSX.Element | null {
           masterId && selectedEventId?.startsWith(`${masterId}-`)
             ? selectedEventId.slice(masterId.length + 1)
             : undefined
-        const taskDueDate =
-          occurrenceKey?.split('T')[0] ||
-          existingEvent.dueDate?.split('T')[0] ||
-          homeDayKey(toEventInstant(existingEvent.start, existingEvent.timezone))
+        // The due date is shown on the user's home day, the same frame as the
+        // time above. Reading the stored zone-wall date instead (a UTC task
+        // due 05:00 is 21:00 the day before in Los Angeles) put the modal a
+        // day ahead of the calendar and wrote that date back on save.
+        const dueInstant = occurrenceKey ?? existingEvent.dueDate ?? existingEvent.start
+        const taskDueDate = existingEvent.isAllDay
+          ? dueInstant.split('T')[0]
+          : homeDayKey(toEventInstant(dueInstant, existingEvent.timezone))
         setDueDate(taskDueDate)
         seededDueDateRef.current = taskDueDate
+        // Seed from DUE, not DTSTART: clients such as Nextcloud write a start
+        // one second before the due, and the form's time field is the due.
         const taskTime = formatHome(
-          toEventInstant(existingEvent.start, existingEvent.timezone),
+          toEventInstant(existingEvent.dueDate ?? existingEvent.start, existingEvent.timezone),
           'HH:mm'
         )
         setDueTime(taskTime !== '00:00' ? taskTime : '09:00')
@@ -1510,8 +1516,15 @@ export function EventModal(): JSX.Element | null {
             : undefined
           const seriesDueDate =
             isTaskMode && masterForSeries && dueDate === seededDueDateRef.current
-              ? masterForSeries.dueDate?.split('T')[0] ||
-                format(parseISO(masterForSeries.start), 'yyyy-MM-dd')
+              ? masterForSeries.isAllDay
+                ? masterForSeries.dueDate?.split('T')[0] ||
+                  format(parseISO(masterForSeries.start), 'yyyy-MM-dd')
+                : homeDayKey(
+                    toEventInstant(
+                      masterForSeries.dueDate ?? masterForSeries.start,
+                      masterForSeries.timezone
+                    )
+                  )
               : dueDate
           const eventStart =
             isTaskMode && seriesDueDate

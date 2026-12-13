@@ -1281,9 +1281,12 @@ function writeDateProp(
     return
   }
   comp.updatePropertyWithValue(name, createIcalDateTime(iso, tzid))
-  if (tzid) {
-    comp.getFirstProperty(name)?.setParameter('tzid', tzid)
-  }
+  // `updatePropertyWithValue` keeps the old property's parameters, so a value
+  // converted from a TZID task to a floating one would still be read as being
+  // in the old zone. Clearing it is what makes the write genuinely floating.
+  const prop = comp.getFirstProperty(name)
+  if (tzid) prop?.setParameter('tzid', tzid)
+  else prop?.removeParameter('tzid')
 }
 
 /**

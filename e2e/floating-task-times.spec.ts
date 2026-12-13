@@ -5,69 +5,83 @@ import { clearState, seedAccount } from './fixtures/localstorage'
 // A task due time is a wall clock, like Google Tasks: 21:00 means 21:00 in
 // every client (Nextcloud, Tasks.org, Fossify), not an instant that another
 // zone reads as 5:00 AM. Inspect the resource the server actually stored.
-test.describe('floating task times', () => {
-  test.describe.configure({ mode: 'serial' })
-  test.use({ timezoneId: 'America/Los_Angeles' })
+test.use({ timezoneId: 'America/Los_Angeles' })
 
-  test.beforeEach(async ({ page, baseURL }) => {
-    await page.request.post(
-      `${baseURL}/mock-caldav/__test__/reset?prefix=${encodeURIComponent('/dav/calendars/user/personal/')}`
-    )
-    await clearState(page)
-    await seedAccount(page, {
-      id: 'floating-account',
-      name: 'Mock CalDAV',
-      serverUrl: `${baseURL}/mock-caldav/dav/`,
-      username: 'user',
-      password: 'pass',
-    })
-    await page.addInitScript(() => {
-      if (sessionStorage.getItem('floating-settings')) return
-      sessionStorage.setItem('floating-settings', '1')
-      const settings = JSON.parse(localStorage.getItem('calino-settings')!)
-      Object.assign(settings.state, {
-        homeTimezone: 'America/Los_Angeles',
-        dateFormat: 'yyyy-MM-dd',
-        timeFormat: '24h',
-      })
-      localStorage.setItem('calino-settings', JSON.stringify(settings))
-    })
+async function seed(page: Page, baseURL: string, name: string): Promise<string> {
+  await page.request.post(
+    `${baseURL}/mock-caldav/__test__/reset?prefix=${encodeURIComponent('/dav/calendars/user/personal/')}`
+  )
+  await clearState(page)
+  const accountId = await seedAccount(page, {
+    id: `floating-${name}`,
+    name: 'Mock CalDAV',
+    serverUrl: `${baseURL}/mock-caldav/dav/`,
+    username: 'user',
+    password: 'pass',
   })
-
-  async function createTask(page: Page, title: string, time: string): Promise<ICAL.Component> {
-    await page.goto('/tasks')
-    await page.locator('[data-component="sync-all-calendars"]').click()
-    await page.locator('[data-component="add-task-button"]').click()
-    const composer = page.getByPlaceholder('What needs doing?')
-    await composer.fill(title)
-    await composer.press('Enter')
-    const modal = page.locator('[data-component="modal-card"]')
-    await modal.locator('[data-component="event-calendar-select"]').selectOption({ label: 'Personal' })
-    await modal.locator('[data-component="due-mode-datetime"]').click()
-    await modal.locator('#due-date').fill('2027-03-27')
-    await modal.locator('#due-date').press('Tab')
-    await modal.locator('#due-time').fill(time)
-    await modal.locator('#due-time').press('Tab')
-
-    const written = page.waitForResponse(
-      (r) => r.request().method() === 'PUT' && r.url().includes('/personal/') && r.ok()
-    )
-    await page.locator('[data-component="modal-save"]').click()
-    const response = await written
-    const saved = await page.request.get(response.url())
-    expect(saved.ok()).toBeTruthy()
-    return new ICAL.Component(ICAL.parse(await saved.text())).getFirstSubcomponent('vtodo')!
-  }
-
-  test('stores a 21:00 task as 21:00 with no zone or UTC marker', async ({ page }) => {
-    const todo = await createTask(page, 'Floating task', '21:00')
-    const due = todo.getFirstProperty('due')!
-
-    expect(due.toICALString()).toBe('DUE:20270327T210000')
-    expect(due.getParameter('tzid')).toBeUndefined()
-    expect(due.getFirstValue().zone.tzid).toBe('floating')
-    // Nothing else stamped a zone onto the task.
-    expect(todo.toString()).not.toMatch(/TZID=/)
-    expect(todo.toString()).not.toMatch(/DUE:20270327T210000Z/)
+  await page.addInitScript(() => {
+    if (sessionStorage.getItem('floating-settings')) return
+    sessionStorage.setItem('floating-settings', '1')
+    const settings = JSON.parse(localStorage.getItem('calino-settings')!)
+    Object.assign(settings.state, {
+      homeTimezone: 'America/Los_Angeles',
+      dateFormat: 'yyyy-MM-dd',
+      timeFormat: '24h',
+    })
+    localStorage.setItem('calino-settings', JSON.stringify(settings))
   })
+  return accountId
+}
+
+async function fetchTodo(page: Page, responseUrl: string): Promise<ICAL.Component> {
+  const saved = await page.request.get(responseUrl)
+  expect(saved.ok()).toBeTruthy()
+  return new ICAL.Component(ICAL.parse(await saved.text())).getFirstSubcomponent('vtodo')!
+}
+
+test('editing a UTC task converts its time to the home wall clock', async ({ page, baseURL }) => {
+  await seed(page, baseURL!, 'edit')
+  // The shape Calino's rolling completion used to write: a 9 PM Los Angeles
+  // task stored as 05:00 the next day in Etc/UTC.
+  const put = await page.request.put(`${baseURL}/mock-caldav/dav/calendars/user/personal/bc.ics`, {
+    data: [
+      'BEGIN:VCALENDAR',
+      'VERSION:2.0',
+      'PRODID:-//Other Client//EN',
+      'BEGIN:VTODO',
+      'UID:bc',
+      'SUMMARY:BC',
+      'DTSTART;TZID=Etc/UTC:20261213T045959',
+      'DUE;TZID=Etc/UTC:20261213T050000',
+      'RRULE:FREQ=DAILY',
+      'END:VTODO',
+      'END:VCALENDAR',
+      '',
+    ].join('\r\n'),
+  })
+  expect(put.ok()).toBeTruthy()
+
+  await page.goto('/tasks')
+  const row = page.locator('[data-component="task-row"]').filter({ hasText: 'BC' }).first()
+  await expect(row).toBeVisible({ timeout: 15_000 })
+  await row.click()
+
+  const modal = page.locator('[data-component="modal-card"]')
+  // The form shows the home day, not the UTC date Calino used to write.
+  await expect(modal.locator('#due-date')).toHaveValue('2026-12-12')
+  await expect(modal.locator('#due-time')).toHaveValue('21:00')
+  await modal.locator('[data-component="event-title-input"]').fill('BC 2')
+
+  const written = page.waitForResponse(
+    (r) => r.request().method() === 'PUT' && r.url().includes('/personal/') && r.ok()
+  )
+  await modal.locator('[data-component="modal-save"]').click()
+  // Editing a series asks for a scope; the master only changes with "All tasks".
+  await page.getByRole('button', { name: 'All tasks' }).click()
+  const todo = await fetchTodo(page, (await written).url())
+  const due = todo.getFirstProperty('due')!
+
+  expect(due.toICALString()).toBe('DUE:20261212T210000')
+  expect(due.getFirstValue().zone.tzid).toBe('floating')
+  expect(todo.toString()).not.toMatch(/TZID=/)
 })
