@@ -12,6 +12,8 @@ All notable changes to Calino will be documented in this file.
 
 - **Daily repeating tasks show on the day they are due.** A repeating task is filed under its due day, but its occurrences are generated from their start days. When a task’s start date was a day or more before its due date, the day lookup never reached the occurrence that belongs to that day, so today’s task went missing from month, week and day views. The lookup now accounts for the whole start-to-due span.
 
+- **A timed task lands on the day you see it due.** A daily task stored in `Etc/UTC` due 05:00 is due 21:00 the previous day in Los Angeles, but Calino filed it under its UTC day: the Tasks list said “Tomorrow” while showing today’s 9 pm time, and today’s cell in the calendar had no occurrence. Timed tasks are now bucketed by the home day; all-day dates stay literal.
+
 ## [0.43.0] - 2026-11-26
 
 Set an event’s time zone, choose how each calendar completes repeating tasks, and reorder or isolate calendars in the sidebar. Calino also adds attendee suggestions and Simplified Chinese. Self-hosted installs gain runtime configuration and subpath support, and this release improves interoperability with CalDAV, CardDAV, and JMAP servers.

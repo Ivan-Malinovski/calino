@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeEach } from 'vitest'
 import { format, parseISO } from 'date-fns'
 import { useCalendarStore, getTasksForDay } from '../calendarStore'
+import { useSettingsStore } from '@/store/settingsStore'
 import { nextOpenOccurrence } from '@/lib/occurrenceExpansion'
 import { makeTask, makeRecurringTask } from '@/lib/__tests__/fixtures'
 import type { CalendarEvent } from '@/types'
@@ -110,6 +111,29 @@ describe('R2.7 recurring task occurrences', () => {
         const due = getTasksForDay(events(), day)
         expect(due, day).toHaveLength(1)
         expect(due[0].dueDate?.slice(0, 10)).toBe(day)
+      }
+    })
+
+    it('files a timed task on the home day it is due, not its own zone day', () => {
+      // A task stored in Etc/UTC and due 05:00 is due 21:00 the previous day
+      // in Los Angeles. Filing it by its UTC day hid today's occurrence.
+      useSettingsStore.getState().updateSettings({ homeTimezone: 'America/Los_Angeles' })
+      try {
+        addRecurring({
+          isAllDay: false,
+          timezone: 'Etc/UTC',
+          rruleString: 'FREQ=DAILY',
+          recurrence: { frequency: 'daily', interval: 1 },
+          start: '2026-12-13T05:00:00',
+          end: '2026-12-13T05:00:00',
+          dueDate: '2026-12-13T05:00:00',
+        })
+
+        const [occurrence] = getTasksForDay(events(), '2026-12-12')
+        expect(occurrence.dueDate).toBe('2026-12-13T05:00:00.000Z')
+        expect(getTasksForDay(events(), '2026-12-11')).toEqual([])
+      } finally {
+        useSettingsStore.getState().updateSettings({ homeTimezone: null })
       }
     })
 
