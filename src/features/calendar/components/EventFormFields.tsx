@@ -1,3 +1,5 @@
+import { TravelDurationSelect } from './TravelDurationSelect'
+import { RelatedItemsPicker } from './RelatedItemsPicker'
 import type { JSX } from 'react'
 import { useId, useState, useRef, useEffect, useLayoutEffect } from 'react'
 import { createPortal } from 'react-dom'
@@ -524,25 +526,22 @@ export function EventFormFields({
             firstDayOfWeek={firstDayOfWeek}
           />
 
-          <div className={`${styles.row} ${recurring && moreOpen ? styles.divider : ''}`}>
+          <div
+            className={`${styles.row} ${styles.detailRows} ${recurring && moreOpen ? styles.divider : ''}`}
+          >
             <div className={styles.field}>
               <label className={styles.label} htmlFor="travel-duration-select">
                 {t('modals.eventForm.travelTime')}
               </label>
-              <select
-                id="travel-duration-select"
-                value={travelDuration ?? ''}
-                onChange={(e) =>
-                  onTravelDurationChange(e.target.value ? Number(e.target.value) : undefined)
-                }
-                className={styles.select}
-              >
-                {TRAVEL_DURATION_VALUES.map((value) => (
-                  <option key={value ?? 'none'} value={value ?? ''}>
-                    {travelDurationLabel(value, t)}
-                  </option>
-                ))}
-              </select>
+              <TravelDurationSelect
+                options={TRAVEL_DURATION_VALUES.map((v) => ({
+                  v,
+                  text: travelDurationLabel(v, t),
+                }))}
+                value={travelDuration}
+                change={onTravelDurationChange}
+                label={t('modals.eventForm.travelTime')}
+              />
             </div>
 
             <div className={styles.field}>
@@ -712,40 +711,23 @@ export function EventFormFields({
             </div>
           </div>
 
-          {/* Related to */}
-          {candidateEvents.length > 0 && (
-            <div className={styles.categoriesContainer}>
-              <div className={styles.categoriesLabel}>{t('modals.eventForm.relatedTo')}</div>
-              <div className={styles.categoriesList}>
-                {candidateEvents.map((ev) => (
-                  <button
-                    key={ev.id}
-                    type="button"
-                    className={`${styles.categoryChip} ${
-                      relatedTo.includes(ev.id) ? styles.categoryChipSelected : ''
-                    }`}
-                    onClick={() => {
-                      if (relatedTo.includes(ev.id)) {
-                        onRelatedToChange(relatedTo.filter((id) => id !== ev.id))
-                      } else {
-                        onRelatedToChange([...relatedTo, ev.id])
-                      }
-                    }}
-                  >
-                    {ev.title}
-                  </button>
-                ))}
-              </div>
-            </div>
-          )}
+          <div className="event-detail-extras">
+            {(candidateEvents.length > 0 || relatedTo.length > 0) && (
+              <RelatedItemsPicker
+                candidates={candidateEvents}
+                ids={relatedTo}
+                change={onRelatedToChange}
+              />
+            )}
 
-          <AttachmentSection
-            attachments={attachments}
-            onAttachmentsChange={onAttachmentsChange}
-            eventId={attachmentEventId}
-            compact
-            showLabel={false}
-          />
+            <AttachmentSection
+              attachments={attachments}
+              onAttachmentsChange={onAttachmentsChange}
+              eventId={attachmentEventId}
+              compact
+              showLabel={false}
+            />
+          </div>
 
           <AttendeeSection
             attendees={attendees}

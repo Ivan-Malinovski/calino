@@ -1,3 +1,4 @@
+import { RelatedItemsPicker } from './RelatedItemsPicker'
 import type { JSX } from 'react'
 import React, { useState, useEffect, useRef, useCallback, useMemo } from 'react'
 import { motion } from 'framer-motion'
@@ -680,50 +681,13 @@ export function JournalDayModal({
                         (e) =>
                           e.type !== 'journal' && e.id !== editingId && e.start.startsWith(date)
                       )
-                      if (sameDayEvents.length === 0) return null
+                      if (!sameDayEvents.length && !relatedTo.length) return null
                       return (
-                        <div className={styles.addSection}>
-                          <div className={styles.addSectionHeader}>
-                            <span className={styles.addSectionLabel}>
-                              {t('surface.journalRelatedTo')}
-                            </span>
-                            {relatedTo.length > 0 && (
-                              <button
-                                type="button"
-                                className={styles.removeFieldButton}
-                                onClick={() => setRelatedTo([])}
-                              >
-                                ×
-                              </button>
-                            )}
-                          </div>
-                          <div className={styles.relatedList}>
-                            {sameDayEvents.map((ev) => {
-                              const isSelected = relatedTo.includes(ev.id)
-                              return (
-                                <button
-                                  key={ev.id}
-                                  type="button"
-                                  className={`${styles.relatedChip} ${isSelected ? styles.relatedChipActive : ''}`}
-                                  onClick={() => {
-                                    if (isSelected) {
-                                      setRelatedTo(relatedTo.filter((id) => id !== ev.id))
-                                    } else {
-                                      setRelatedTo([...relatedTo, ev.id])
-                                    }
-                                  }}
-                                >
-                                  <span className={styles.relatedChipTitle}>
-                                    {ev.title || t('ui.journal.untitledParen')}
-                                  </span>
-                                  <span className={styles.relatedChipDate}>
-                                    {ev.start.split('T')[1]?.slice(0, 5) || ''}
-                                  </span>
-                                </button>
-                              )
-                            })}
-                          </div>
-                        </div>
+                        <RelatedItemsPicker
+                          candidates={sameDayEvents}
+                          ids={relatedTo}
+                          change={setRelatedTo}
+                        />
                       )
                     })()}
                   </div>

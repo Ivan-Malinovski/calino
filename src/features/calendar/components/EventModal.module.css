@@ -340,24 +340,24 @@
 }
 
 .addAttachmentButtonCompact {
+  position: relative;
   display: inline-flex;
+  align-self: flex-start;
   align-items: center;
   gap: var(--space-1);
-  padding: 4px 8px;
-  background: none;
-  border: 1px dashed var(--color-border-visible, #dadce0);
-  border-radius: 6px;
-  color: var(--color-text-secondary, #5f6368);
-  font-size: 12px;
+  min-height: 24px;
+  font-size: 13px;
+  color: var(--ink-2);
   cursor: pointer;
-  transition: all var(--dur-fast) var(--ease-out);
-  align-self: flex-start;
 }
-
 .addAttachmentButtonCompact:hover {
-  border-color: var(--color-accent, #1a73e8);
-  color: var(--accent-strong, var(--color-accent, #1a73e8));
-  background: var(--color-accent-light, rgba(26, 115, 232, 0.04));
+  color: var(--ink);
+  text-decoration: underline;
+}
+@media (pointer: coarse) {
+  .addAttachmentButtonCompact {
+    min-height: 44px;
+  }
 }
 
 .modalBody {
@@ -2118,4 +2118,52 @@
 
 .eventTimezonePicker [data-component='event-timezone-select'] input {
   min-width: 0;
+}
+
+:global([data-theme='light']) .moreOptionsSection {
+  background: transparent;
+  border-radius: 0;
+  border-top: 1px solid var(--color-border-subtle);
+  padding-inline: 0;
+}
+.row.detailRows {
+  display: grid;
+  grid-template-columns: minmax(6rem, 0.65fr) minmax(0, 1.35fr);
+  align-items: start;
+  gap: var(--space-3);
+}
+.detailRows > .field {
+  align-items: flex-start;
+}
+.detailRows .reminderList {
+  min-width: 0;
+  flex-wrap: wrap;
+}
+.modalScroll,
+.reminderDropdown,
+.locationSuggestions {
+  overscroll-behavior-y: contain;
+}
+.addAttachmentButtonCompact:focus-within {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}
+.addAttachmentButtonCompact .hiddenFileInput {
+  display: block;
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  clip-path: inset(50%);
+  overflow: hidden;
+}
+
+.detailRows .reminderAddBtn {
+  border: 0;
+  background: transparent;
+  color: var(--color-text-secondary);
+  padding-inline: 4px;
+}
+.detailRows .reminderAddBtn:hover {
+  color: var(--color-text-primary);
+  text-decoration: underline;
 }
