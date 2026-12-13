@@ -438,6 +438,9 @@ export interface UseCalDAVReturn {
   testAccount: (accountId: string) => Promise<ProbeResult>
   syncAccount: (accountId: string) => Promise<void>
   syncAll: () => Promise<void>
+  /** Clear every CalDAV change cursor, then sync everything from scratch. Waits
+   *  out an in-flight sync first so it cannot re-commit the old cursors. */
+  resyncAll: () => Promise<void>
   createEvent: (calendarId: string, event: CalendarEvent) => Promise<void>
   updateEvent: (calendarId: string, event: CalendarEvent) => Promise<void>
   createEventGroup: (calendarId: string, events: CalendarEvent[]) => Promise<void>
@@ -2453,6 +2456,22 @@ export function useCalDAVInstance(): UseCalDAVReturn {
     }
   }, [accounts, syncAccount])
 
+  const resyncAll = useCallback(async (): Promise<void> => {
+    // A sync already in flight read the calendars (and their cursors) before
+    // the reset and commits those same cursors again when it finishes, which
+    // makes the resync a no-op: the next pass logs "skipped, ctag unchanged"
+    // and the resources it missed stay missing. Let every in-flight sync settle
+    // first, then clear the cursors and take the full-listing path. A sync that
+    // starts during the wait is picked up by the next loop.
+    while (inFlightSyncs.size > 0) {
+      await Promise.allSettled([...inFlightSyncs.values()])
+    }
+    for (const calendar of storage.getAllCalendars()) {
+      storage.updateCalendar(calendar.id, { syncToken: null, ctag: null })
+    }
+    await syncAll()
+  }, [syncAll])
+
   const createEvent = useCallback(
     async (calendarId: string, event: CalendarEvent): Promise<void> => {
       if (caldavDebugMode) {
@@ -3561,6 +3580,7 @@ export function useCalDAVInstance(): UseCalDAVReturn {
     testAccount,
     syncAccount,
     syncAll,
+    resyncAll,
     createEvent: trackedCreateEvent,
     createEventGroup: trackedCreateEventGroup,
     updateEvent: trackedUpdateEvent,
