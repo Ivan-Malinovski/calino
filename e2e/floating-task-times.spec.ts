@@ -7,7 +7,12 @@ import { clearState, seedAccount } from './fixtures/localstorage'
 // zone reads as 5:00 AM. Inspect the resource the server actually stored.
 test.use({ timezoneId: 'America/Los_Angeles' })
 
-async function seed(page: Page, baseURL: string, name: string): Promise<string> {
+async function seed(
+  page: Page,
+  baseURL: string,
+  name: string,
+  home = 'America/Los_Angeles'
+): Promise<string> {
   await page.request.post(
     `${baseURL}/mock-caldav/__test__/reset?prefix=${encodeURIComponent('/dav/calendars/user/personal/')}`
   )
@@ -19,17 +24,17 @@ async function seed(page: Page, baseURL: string, name: string): Promise<string> 
     username: 'user',
     password: 'pass',
   })
-  await page.addInitScript(() => {
+  await page.addInitScript((home) => {
     if (sessionStorage.getItem('floating-settings')) return
     sessionStorage.setItem('floating-settings', '1')
     const settings = JSON.parse(localStorage.getItem('calino-settings')!)
     Object.assign(settings.state, {
-      homeTimezone: 'America/Los_Angeles',
+      homeTimezone: home,
       dateFormat: 'yyyy-MM-dd',
       timeFormat: '24h',
     })
     localStorage.setItem('calino-settings', JSON.stringify(settings))
-  })
+  }, home)
   return accountId
 }
 
@@ -84,4 +89,60 @@ test('editing a UTC task converts its time to the home wall clock', async ({ pag
   expect(due.toICALString()).toBe('DUE:20261212T210000')
   expect(due.getFirstValue().zone.tzid).toBe('floating')
   expect(todo.toString()).not.toMatch(/TZID=/)
+})
+
+
+test.describe('single occurrence of a zoned series', () => {
+  test.use({ timezoneId: 'Europe/Copenhagen' })
+
+  test('keeps the master TZID on DTSTART, DUE and RECURRENCE-ID', async ({ page, baseURL }) => {
+    await seed(page, baseURL!, 'zoned', 'Europe/Copenhagen')
+    const put = await page.request.put(
+      `${baseURL}/mock-caldav/dav/calendars/user/personal/zoned.ics`,
+      {
+        data: [
+          'BEGIN:VCALENDAR',
+          'VERSION:2.0',
+          'PRODID:-//Other Client//EN',
+          'BEGIN:VTODO',
+          'UID:zoned',
+          'SUMMARY:Zoned',
+          'DTSTART;TZID=Europe/Copenhagen:20261213T210000',
+          'DUE;TZID=Europe/Copenhagen:20261213T210000',
+          'RRULE:FREQ=DAILY',
+          'END:VTODO',
+          'END:VCALENDAR',
+          '',
+        ].join('\r\n'),
+      }
+    )
+    expect(put.ok()).toBeTruthy()
+
+    await page.goto('/tasks')
+    const row = page.locator('[data-component="task-row"]').filter({ hasText: 'Zoned' }).first()
+    await expect(row).toBeVisible({ timeout: 15_000 })
+    await row.click()
+
+    const modal = page.locator('[data-component="modal-card"]')
+    await modal.locator('[data-component="event-title-input"]').fill('Zoned edited')
+    const written = page.waitForResponse(
+      (r) => r.request().method() === 'PUT' && r.url().includes('/personal/') && r.ok()
+    )
+    await modal.locator('[data-component="modal-save"]').click()
+    await page.getByRole('button', { name: 'This task only' }).click()
+
+    const saved = await page.request.get((await written).url())
+    const comp = new ICAL.Component(ICAL.parse(await saved.text()))
+    const exception = comp.getAllSubcomponents('vtodo').find((t) => t.hasProperty('recurrence-id'))
+    expect(exception).toBeDefined()
+    expect(exception!.getFirstProperty('dtstart')!.toICALString()).toBe(
+      'DTSTART;TZID=Europe/Copenhagen:20261213T210000'
+    )
+    expect(exception!.getFirstProperty('due')!.toICALString()).toBe(
+      'DUE;TZID=Europe/Copenhagen:20261213T210000'
+    )
+    expect(exception!.getFirstProperty('recurrence-id')!.toICALString()).toBe(
+      'RECURRENCE-ID;TZID=Europe/Copenhagen:20261213T210000'
+    )
+  })
 })

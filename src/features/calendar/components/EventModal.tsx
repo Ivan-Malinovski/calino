@@ -5,6 +5,7 @@ import { format, parseISO } from 'date-fns'
 import { useTranslation } from 'react-i18next'
 import {
   pad2,
+  isInstantString,
   toEventInstant,
   formatDisplayDate,
   formatInZone,
@@ -59,6 +60,28 @@ import { completeTaskAndSync } from '@/lib/taskCompletion'
 import { useTaskCollapse } from '../hooks/useTaskCollapse'
 
 import styles from './EventModal.module.css'
+/** A home-zone wall clock written in the frame the series master uses. */
+function homeWallInMasterFrame(master: CalendarEvent, wall: string): string {
+  const instant = toEventInstant(wall, undefined)
+  if (master.timezone) {
+    return formatInZone(instant, master.timezone, "yyyy-MM-dd'T'HH:mm:ss")
+  }
+  return isInstantString(master.dueDate ?? master.start)
+    ? instant.toISOString()
+    : wall
+}
+
+/** A stored occurrence value (Z, TZID wall clock, or floating) in the master's frame. */
+function storedInMasterFrame(master: CalendarEvent, value: string): string {
+  const instant = toEventInstant(value, master.timezone)
+  if (master.timezone) {
+    return formatInZone(instant, master.timezone, "yyyy-MM-dd'T'HH:mm:ss")
+  }
+  return isInstantString(master.dueDate ?? master.start)
+    ? instant.toISOString()
+    : formatInZone(instant, homeTimezone(), "yyyy-MM-dd'T'HH:mm:ss")
+}
+
 
 /**
  * Run the server writes a save left behind, after the modal has closed.
@@ -1277,7 +1300,10 @@ export function EventModal(): JSX.Element | null {
         const occurrenceKey = originalEventId
           ? getOccurrenceStart(selectedStoredEvent, selectedEventId, originalEventId)
           : undefined
-        let occDateStr = occurrenceKey?.split('T')[0] || startDate
+        // Tasks use the form's due day: it is already the home day of the
+        // clicked occurrence, while a raw occurrence key carries the zone date.
+        let occDateStr =
+          (isTaskMode && dueDate ? dueDate : occurrenceKey?.split('T')[0]) || startDate
         if (occurrenceKey && !isTaskMode && !isAllDay) {
           // Expanded ids carry UTC instants, while the editor uses the event's
           // local date. Existing overrides already have their own form date.
@@ -1334,6 +1360,27 @@ export function EventModal(): JSX.Element | null {
             return
           }
 
+          // A single occurrence must stay in the master's frame: a floating
+          // RECURRENCE-ID beside a TZID DTSTART cannot be matched by other
+          // clients (RFC 5545 §3.8.4.4). Whole-series edits may convert a task
+          // to floating; this one may not.
+          const timedTask = isTaskMode && !dueAllDay
+          const exceptionStart = timedTask
+            ? homeWallInMasterFrame(masterEvent, occStartDateTime)
+            : occStartDateTime
+          const exceptionEnd = timedTask
+            ? homeWallInMasterFrame(masterEvent, occEndDateTime)
+            : occEndDateTime
+          const exceptionDue = timedTask
+            ? homeWallInMasterFrame(masterEvent, `${occDateStr}T${taskTime}`)
+            : isTaskMode
+              ? occDateStr
+              : undefined
+          const exceptionTimezone = timedTask ? masterEvent.timezone : eventTimezone
+          const exceptionRecurrenceId = timedTask
+            ? storedInMasterFrame(masterEvent, originalOccurrenceDate)
+            : originalOccurrenceDate
+
           const exceptionEvent: CalendarEvent = {
             ...(selectedStoredEvent?.recurrenceId ? selectedStoredEvent : masterEvent),
             id: `${originalEventId}-${originalOccurrenceDate}`,
@@ -1342,33 +1389,19 @@ export function EventModal(): JSX.Element | null {
             title,
             description: description || undefined,
             location: location || undefined,
-            start: occStartDateTime,
-            end: occEndDateTime,
+            start: exceptionStart,
+            end: exceptionEnd,
             isAllDay: isTaskMode ? dueAllDay : isAllDay,
-            timezone: eventTimezone,
+            timezone: exceptionTimezone,
             recurrence: undefined,
             rruleString: undefined,
-            // A floating task's override carries the same value type as its
-            // DTSTART, so RECURRENCE-ID is the home wall clock too (a `Z` id
-            // beside a floating date is invalid RFC 5545).
-            recurrenceId:
-              isTaskMode && !dueAllDay
-                ? formatInZone(
-                    toEventInstant(originalOccurrenceDate, masterEvent.timezone),
-                    homeTimezone(),
-                    "yyyy-MM-dd'T'HH:mm:ss"
-                  )
-                : originalOccurrenceDate,
+            recurrenceId: exceptionRecurrenceId,
             recurrenceMasterId: originalEventId,
             categories: selectedCategories,
             // A VTODO override keeps its task identity and its own DUE; the
             // event-only fields below have no VTODO meaning (see R2.7).
             type: isTaskMode ? 'task' : 'event',
-            dueDate: isTaskMode
-              ? dueAllDay
-                ? occDateStr
-                : `${occDateStr}T${taskTime}`
-              : undefined,
+            dueDate: exceptionDue,
             completed: isTaskMode ? completed : undefined,
             priority: isTaskMode ? priority : undefined,
             parentTaskId: isTaskMode ? parentTaskId : undefined,
