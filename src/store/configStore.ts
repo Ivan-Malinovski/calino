@@ -21,6 +21,7 @@ interface DecryptedCredential {
   username: string
   password: string
   customHeaders?: Record<string, string>
+  proxyUrl?: string
 }
 
 interface DecryptedWebcalSubscription {
@@ -184,6 +185,7 @@ export const useConfigStore = create<ConfigState>((set, get) => ({
           username,
           password,
           customHeaders: validateCustomHeaders(customHeaders),
+          proxyUrl: account.proxyUrl,
         })
       }
 
