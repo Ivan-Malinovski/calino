@@ -6,6 +6,8 @@ All notable changes to Calino will be documented in this file.
 
 ### Fixed
 
+- **A long guest list no longer pushes the field for adding guests out of reach.** The field now sits above the list, the list scrolls on its own, and a guest you add is scrolled into view. Thanks to [@nrydanov](https://github.com/nrydanov).
+
 - **Reloading the web app no longer repeats reminders you have already seen.** The browser forgot which reminders had fired, so every reload could show the last 12 hours of them again. Calino now remembers them, and a reminder you missed still arrives. Thanks to [@nrydanov](https://github.com/nrydanov).
 
 - **Saving or completing a task no longer changes its time or time zone.** Completing an occurrence of a task stored without a time zone rewrote it as UTC, so a 9 PM task in Los Angeles showed as 5 AM elsewhere. Editing a task stored in another time zone could move it by the difference. Calino now keeps each task in the format it was stored in, and the editor shows the day you see it due.
