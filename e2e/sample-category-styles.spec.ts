@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs'
 import { test, expect } from '@playwright/test'
 import { clearState, STORAGE_KEYS } from './fixtures/localstorage'
 
@@ -5,6 +6,11 @@ test('loading the sample calendar demonstrates category styles and their combina
   page,
 }) => {
   await clearState(page)
+  // `pnpm build` moves the sample events into the current month; the dev server
+  // serves the committed file, so put the clock in the month it is dated.
+  const sample = readFileSync('public/sample-events.ics', 'utf-8')
+  const [, year, month] = sample.match(/DTSTART[^:\n]*:(\d{4})(\d{2})/)!
+  await page.clock.setFixedTime(new Date(Number(year), Number(month) - 1, 15, 12))
   await page.addInitScript(
     ({ key }) => {
       if (sessionStorage.getItem('__calino_sample_styles_onboarding')) return
