@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeEach } from 'vitest'
 import { format, parseISO } from 'date-fns'
 import { useCalendarStore, getTasksForDay } from '../calendarStore'
+import { useSettingsStore } from '@/store/settingsStore'
 import { nextOpenOccurrence } from '@/lib/occurrenceExpansion'
 import { makeTask, makeRecurringTask } from '@/lib/__tests__/fixtures'
 import type { CalendarEvent } from '@/types'
@@ -89,6 +90,70 @@ describe('R2.7 recurring task occurrences', () => {
       const dayKey = format(parseISO('2026-03-10T17:00:00.000Z'), 'yyyy-MM-dd')
       const [occurrence] = getTasksForDay(events(), dayKey)
       expect(occurrence.dueDate).toBe('2026-03-10T17:00:00.000Z')
+    })
+
+    it('finds the occurrence for a day when the task spans several days', () => {
+      // A task is filed under its DUE day, but the rule generates occurrence
+      // STARTS. A fixed one-day over-scan never reached the start of an
+      // occurrence whose DUE is two days later, so a daily task like this was
+      // missing from every day cell (not just today's).
+      addRecurring({
+        isAllDay: false,
+        timezone: 'UTC',
+        rruleString: 'FREQ=DAILY',
+        recurrence: { frequency: 'daily', interval: 1 },
+        start: '2026-03-01T09:00:00.000Z',
+        end: '2026-03-03T09:00:00.000Z',
+        dueDate: '2026-03-03T09:00:00.000Z',
+      })
+
+      for (const day of ['2026-03-03', '2026-03-04', '2026-03-05']) {
+        const due = getTasksForDay(events(), day)
+        expect(due, day).toHaveLength(1)
+        expect(due[0].dueDate?.slice(0, 10)).toBe(day)
+      }
+    })
+
+    it('files a timed task on the home day it is due, not its own zone day', () => {
+      // A task stored in Etc/UTC and due 05:00 is due 21:00 the previous day
+      // in Los Angeles. Filing it by its UTC day hid today's occurrence.
+      useSettingsStore.getState().updateSettings({ homeTimezone: 'America/Los_Angeles' })
+      try {
+        addRecurring({
+          isAllDay: false,
+          timezone: 'Etc/UTC',
+          rruleString: 'FREQ=DAILY',
+          recurrence: { frequency: 'daily', interval: 1 },
+          start: '2026-12-13T05:00:00',
+          end: '2026-12-13T05:00:00',
+          dueDate: '2026-12-13T05:00:00',
+        })
+
+        const [occurrence] = getTasksForDay(events(), '2026-12-12')
+        expect(occurrence.dueDate).toBe('2026-12-13T05:00:00.000Z')
+        expect(getTasksForDay(events(), '2026-12-11')).toEqual([])
+      } finally {
+        useSettingsStore.getState().updateSettings({ homeTimezone: null })
+      }
+    })
+
+    it('finds a one-day-span occurrence when its zone is ahead of the device', () => {
+      // The scan window is built from the browser day, but a TZID task's due
+      // day is read in its own zone. West of that zone the occurrence for a
+      // day starts before the old window opened, so the series vanished.
+      addRecurring({
+        isAllDay: false,
+        timezone: 'Europe/Amsterdam',
+        rruleString: 'FREQ=DAILY',
+        recurrence: { frequency: 'daily', interval: 1 },
+        start: '2026-03-03T00:00:00',
+        end: '2026-03-04T00:00:00',
+        dueDate: '2026-03-04T00:00:00',
+      })
+
+      for (const day of ['2026-03-04', '2026-03-05', '2026-03-06']) {
+        expect(getTasksForDay(events(), day), day).toHaveLength(1)
+      }
     })
 
     it('keeps the recurring master out of the plain due-date index', () => {

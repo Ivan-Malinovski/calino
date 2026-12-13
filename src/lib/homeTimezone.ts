@@ -1,4 +1,4 @@
-import { format, parseISO } from 'date-fns'
+import { format } from 'date-fns'
 import { useSettingsStore } from '@/store/settingsStore'
 import {
   clockPattern,
@@ -97,15 +97,13 @@ export function parseHomeWall(naive: string): Date {
   return parseWallClock(naive, homeTimezone())
 }
 
-/** Day a stored due belongs to. A TZID task (naive or `Z`) is filed in its own zone. Floating is the date in the string. */
+/** Day a stored due belongs to. An all-day date is literal; a timed task
+ *  belongs to the home day the user sees it due on, not the day it has in the
+ *  task's own zone. A UTC task due 05:00 is 21:00 the previous day in Los
+ *  Angeles, and filing it by its UTC day left that day's occurrence missing. */
 export function storedDayKey(iso: string, timezone?: string, isAllDay?: boolean): string {
   if (isAllDay || !iso.includes('T')) return iso.split('T')[0]
-  if (timezone) {
-    const instant = isInstantString(iso) ? parseISO(iso) : toEventInstant(iso, timezone)
-    return zonedDayKey(instant, timezone)
-  }
-  if (!isInstantString(iso)) return iso.split('T')[0]
-  return homeDayKey(parseISO(iso))
+  return homeDayKey(toEventInstant(iso, timezone))
 }
 
 /** Due string after a drag. Keeps TZID wall-clock, `Z`, or floating shape so the next sync does not relabel it. */

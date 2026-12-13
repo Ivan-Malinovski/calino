@@ -48,14 +48,18 @@ describe('homeTimezone', () => {
     )
   })
 
-  it('files a floating due on the date in the string and a Z due on the home day', () => {
+  it('files a timed due on the home day and an all-day date literally', () => {
     useSettingsStore.getState().updateSettings({ homeTimezone: 'Pacific/Auckland' })
     expect(storedDayKey('2026-10-25T15:00:00')).toBe('2026-10-25')
     expect(storedDayKey('2026-10-25T15:00:00.000Z')).toBe('2026-10-26')
-    expect(storedDayKey('2026-10-25T23:30:00', 'America/New_York')).toBe('2026-10-25')
+    // 23:30 in New York is 16:30 the next day in Auckland: the user's day.
+    expect(storedDayKey('2026-10-25T23:30:00', 'America/New_York')).toBe('2026-10-26')
     expect(storedDayKey('2026-10-25T00:00:00.000Z', undefined, true)).toBe('2026-10-25')
-    // Issue #126: a TZID task is filed in its own zone, whatever shape its due takes.
-    expect(storedDayKey('2026-10-26T03:30:00.000Z', 'America/New_York')).toBe('2026-10-25')
+    // A task stored in Etc/UTC is due on the previous home day west of UTC —
+    // the day the user sees it on, which is what the grid buckets by.
+    useSettingsStore.getState().updateSettings({ homeTimezone: 'America/Los_Angeles' })
+    expect(storedDayKey('2026-12-13T05:00:00', 'Etc/UTC')).toBe('2026-12-12')
+    expect(storedDayKey('2026-12-13T05:00:00.000Z')).toBe('2026-12-12')
   })
 
   it('preserves due shape when a task moves', () => {
