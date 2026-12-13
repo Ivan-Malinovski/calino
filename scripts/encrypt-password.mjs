@@ -49,7 +49,7 @@ function parseArgs() {
     } else if (args[i] === '--help' || args[i] === '-h') {
       console.log(`
 Usage (CalDAV account):
-  encrypt-password --master <master> --url <url> --username <user> --password <pass>
+  encrypt-password --master <master> --url <url> --username <user> --password <pass> [--proxy-url <url>]
 
 Usage (webcal subscription):
   encrypt-password --master <master> --webcal-url <url> --name <name> [--refresh-minutes <n>] [--proxy-url <url>]
@@ -62,7 +62,9 @@ Options:
   --webcal-url <url>           Webcal/.ics subscription URL (mutually exclusive with --url/--username/--password)
   --name <name>                Display name for the webcal subscription
   --refresh-minutes <n>        Refresh interval in minutes (default 60, not encrypted)
-  --proxy-url <url>            Optional CORS proxy URL (not encrypted)
+  --proxy-url <url>            Optional CORS proxy URL (not encrypted). Required for a
+                               browser to provision a preconfigured account when the
+                               DAV server does not send CORS headers.
   --help, -h                   Show this help
 
 Examples:
@@ -95,7 +97,7 @@ Examples:
     process.exit(1)
   }
 
-  return { mode: 'caldav', master, url, username, password }
+  return { mode: 'caldav', master, url, username, password, proxyUrl }
 }
 
 function toBase64(buffer) {
@@ -171,7 +173,7 @@ async function main() {
     return
   }
 
-  const { master, url, username, password } = parsed
+  const { master, url, username, password, proxyUrl } = parsed
 
   console.log('\nEncrypting CalDAV credentials...')
   console.log(`Master password: ${'*'.repeat(master.length)}`)
@@ -190,6 +192,7 @@ async function main() {
     url: encryptedUrl,
     username: encryptedUsername,
     password: encryptedPassword,
+    ...(proxyUrl ? { proxyUrl } : {}),
   }, null, 2))
   console.log('─'.repeat(50))
 }

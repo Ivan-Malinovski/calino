@@ -1,4 +1,5 @@
 import { useState, useCallback, useContext, useEffect, useMemo } from 'react'
+import { Capacitor } from '@capacitor/core'
 import { addDays } from 'date-fns'
 import type { RollingWritePlan } from '@/types'
 import type { CalendarEvent } from '@/types'
@@ -38,6 +39,8 @@ import {
   type ConnectionOptions,
 } from '../client/discovery'
 import { CalDAVConnectionError } from '../client/errors'
+import { resolveProvisioningProxy } from '../client/provisioning'
+import { isHeadless } from '@/lib/headlessBridge'
 import {
   saveCredentials,
   getCredentialById,
@@ -438,6 +441,9 @@ export interface UseCalDAVReturn {
   testAccount: (accountId: string) => Promise<ProbeResult>
   syncAccount: (accountId: string) => Promise<void>
   syncAll: () => Promise<void>
+  /** Clear every CalDAV change cursor, then sync everything from scratch. Waits
+   *  out an in-flight sync first so it cannot re-commit the old cursors. */
+  resyncAll: () => Promise<void>
   createEvent: (calendarId: string, event: CalendarEvent) => Promise<void>
   updateEvent: (calendarId: string, event: CalendarEvent) => Promise<void>
   createEventGroup: (calendarId: string, events: CalendarEvent[]) => Promise<void>
@@ -2369,6 +2375,18 @@ export function useCalDAVInstance(): UseCalDAVReturn {
       for (let i = 0; i < decrypted.length; i++) {
         const credential = decrypted[i]
         const accountName = config.accounts[i]?.name ?? credential.username
+        const headers = credential.customHeaders ?? {}
+        const provision = resolveProvisioningProxy({
+          proxyUrl: credential.proxyUrl,
+          customHeaders: headers,
+          native: Capacitor.isNativePlatform() || isHeadless(),
+        })
+        if (provision.ignoredBecause) {
+          console.warn(
+            `[CalDAV] ${accountName}: proxyUrl ignored (${provision.ignoredBecause})`
+          )
+        }
+        const provisionProxy = provision.proxyUrl
 
         try {
           const accounts = storage.getAllAccounts()
@@ -2379,14 +2397,19 @@ export function useCalDAVInstance(): UseCalDAVReturn {
           )
           if (managed) {
             const current = await getCredentialById(managed.credentialId)
-            const headers = credential.customHeaders ?? {}
             const oldHeaders = current?.customHeaders ?? {}
             const headersChanged =
               Object.keys(headers).length !== Object.keys(oldHeaders).length ||
               Object.entries(headers).some(([name, value]) => oldHeaders[name] !== value)
+            // A configured proxy is authoritative when it applies. Omitting
+            // proxyUrl from the config cannot express "clear it", so an
+            // existing account keeps its proxy until the config sets another.
+            const proxyChanged =
+              Boolean(provisionProxy) && provisionProxy !== managed.proxyUrl
             if (
               current?.password !== credential.password ||
               headersChanged ||
+              proxyChanged ||
               managed.name !== accountName
             ) {
               await updateAccount(managed.id, {
@@ -2394,7 +2417,7 @@ export function useCalDAVInstance(): UseCalDAVReturn {
                 serverUrl: managed.serverUrl,
                 username: managed.username,
                 password: credential.password,
-                proxyUrl: managed.proxyUrl,
+                proxyUrl: provisionProxy ?? managed.proxyUrl,
                 customHeaders: headers,
               })
             }
@@ -2413,7 +2436,7 @@ export function useCalDAVInstance(): UseCalDAVReturn {
             credential.username,
             credential.password,
             accountName,
-            undefined,
+            provisionProxy,
             credential.customHeaders,
             { provisioned: true }
           )
@@ -2452,6 +2475,22 @@ export function useCalDAVInstance(): UseCalDAVReturn {
       throw new Error(`Sync finished with errors: ${errors.join('; ')}`)
     }
   }, [accounts, syncAccount])
+
+  const resyncAll = useCallback(async (): Promise<void> => {
+    // A sync already in flight read the calendars (and their cursors) before
+    // the reset and commits those same cursors again when it finishes, which
+    // makes the resync a no-op: the next pass logs "skipped, ctag unchanged"
+    // and the resources it missed stay missing. Let every in-flight sync settle
+    // first, then clear the cursors and take the full-listing path. A sync that
+    // starts during the wait is picked up by the next loop.
+    while (inFlightSyncs.size > 0) {
+      await Promise.allSettled([...inFlightSyncs.values()])
+    }
+    for (const calendar of storage.getAllCalendars()) {
+      storage.updateCalendar(calendar.id, { syncToken: null, ctag: null })
+    }
+    await syncAll()
+  }, [syncAll])
 
   const createEvent = useCallback(
     async (calendarId: string, event: CalendarEvent): Promise<void> => {
@@ -3561,6 +3600,7 @@ export function useCalDAVInstance(): UseCalDAVReturn {
     testAccount,
     syncAccount,
     syncAll,
+    resyncAll,
     createEvent: trackedCreateEvent,
     createEventGroup: trackedCreateEventGroup,
     updateEvent: trackedUpdateEvent,
