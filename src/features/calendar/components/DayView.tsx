@@ -33,6 +33,7 @@ import { safeCalDAVUpdate } from '@/lib/caldavHelpers'
 import { EventCard } from './EventCard'
 import { ContextMenu } from '@/components/common/ContextMenu'
 import { useGestures } from '@/hooks/useGestures'
+import { useIsMobile } from '@/hooks/useIsMobile'
 import { useRovingGrid } from '@/hooks/useRovingGrid'
 import { useViewZoom } from '@/hooks/useViewZoom'
 import { useContextMenuStore } from '@/store/contextMenuStore'
@@ -213,7 +214,8 @@ export function DayView({
   const bodyRef = useRef<HTMLDivElement>(null)
   const containerRef = useRef<HTMLDivElement>(null)
   const eventsOverlayRef = useRef<HTMLDivElement>(null)
-  const scale = useViewZoom(containerRef)
+  const isMobile = useIsMobile()
+  const scale = useViewZoom(containerRef, { touch: isMobile })
   const windowHeight = useWindowHeight()
   const stretchFactor = windowHeight > 1570 ? windowHeight / 1570 : 1
   const effectiveScale = scale * stretchFactor

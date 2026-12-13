@@ -284,7 +284,9 @@ export function CalendarGrid(): JSX.Element {
   const lastConsumedScrollRef = useRef(0)
   const currentDateRef = useRef(currentDate)
   const containerRef = useRef<HTMLDivElement>(null)
-  const scale = useViewZoom(containerRef)
+  // The split and standalone layouts render different containers, so the zoom
+  // listeners have to follow a switch between them.
+  const scale = useViewZoom(containerRef, { touch: isMobile, bindKey: showAgendaSplit })
   // The scrolling month grid. Shared by the standalone view, the split view's
   // top half, and the roving-focus/keyboard and auto-capacity hooks that read
   // cells off it.
@@ -1216,8 +1218,7 @@ export function CalendarGrid(): JSX.Element {
 
   // Zoom scales the fitted row height; past the fit the grid scrolls, the way
   // hour rows behave in week and day view.
-  const zoomedRowHeight =
-    scale > 1 && fitRowShare > 0 ? Math.round(fitRowShare * scale) : null
+  const zoomedRowHeight = scale > 1 && fitRowShare > 0 ? Math.round(fitRowShare * scale) : null
   const rowFloor = zoomedRowHeight ?? adaptiveRowFloor
 
   // What each past week's days will draw, so the week can be sized to it.
