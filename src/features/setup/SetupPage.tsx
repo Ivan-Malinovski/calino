@@ -284,6 +284,7 @@ export function SetupPage(): JSX.Element {
             username: encryptedUsername,
             password: encryptedPassword,
             headers,
+            proxyUrl: account.proxyUrl,
           })
         }
 

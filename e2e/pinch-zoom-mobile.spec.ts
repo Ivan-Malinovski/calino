@@ -39,8 +39,12 @@ test('pinch scales the month rows on touch', async ({ page }) => {
   await page.goto('/month')
   const grid = page.locator('[data-component="calendar-grid"]')
   await expect(grid).toBeVisible()
+  // The last cell is in a future week; past weeks stay compact by design.
   const read = () =>
-    grid.evaluate((el) => parseFloat(getComputedStyle(el).getPropertyValue('--day-cell-height')))
+    page
+      .locator('[data-date]')
+      .last()
+      .evaluate((el) => el.getBoundingClientRect().height)
   const before = await read()
 
   await pinchOut(page, '[data-component="calendar-grid"]')

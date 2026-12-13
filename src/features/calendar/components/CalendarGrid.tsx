@@ -68,7 +68,7 @@ import { WeekTasksBadge } from './WeekTasksBadge'
 import { WeekTasksPopover } from './WeekTasksPopover'
 import { ContextMenu } from '@/components/common/ContextMenu'
 import { useGestures } from '@/hooks/useGestures'
-import { usePinchScale } from '@/hooks/usePinchScale'
+import { useViewZoom } from '@/hooks/useViewZoom'
 import { eventCardVariants } from '../lib/eventAnimations'
 import { hapticIfEnabled } from '@/lib/haptics'
 import { useIsTallWindow, useIsWideWindow } from '@/hooks/useWindowHeight'
@@ -227,11 +227,7 @@ export function CalendarGrid(): JSX.Element {
         changeMonth('up')
       }
     },
-    onPinch: (scaleValue) => {
-      setScale(scaleValue)
-    },
     swipeThreshold: 50,
-    pinchScaleRange: { min: 1, max: 1.5 },
   })
 
   // Arrow-key roving focus across day cells: ←/→ move one day, ↑/↓ move one
@@ -247,7 +243,6 @@ export function CalendarGrid(): JSX.Element {
     isMobileMonth: boolean
   }>({ compact: false, monthView: false, dotMode: false, isMobileMonth: false })
   const draggedEventRef = useRef<CalendarEvent | null>(null)
-  const [scale, setScale] = useState(1)
   const isMobile = useIsMobile()
   const isCompactMobile = useIsCompactMobile()
   const isTallWindow = useIsTallWindow()
@@ -289,23 +284,13 @@ export function CalendarGrid(): JSX.Element {
   const lastConsumedScrollRef = useRef(0)
   const currentDateRef = useRef(currentDate)
   const containerRef = useRef<HTMLDivElement>(null)
+  // The split and standalone layouts render different containers, so the zoom
+  // listeners have to follow a switch between them.
+  const scale = useViewZoom(containerRef, { touch: isMobile, bindKey: showAgendaSplit })
   // The scrolling month grid. Shared by the standalone view, the split view's
   // top half, and the roving-focus/keyboard and auto-capacity hooks that read
   // cells off it.
   const gridScrollRef = useRef<HTMLDivElement>(null)
-  const pinchScaleStart = useRef(1)
-  // Touch pinch scales month rows, the same way WeekView's own touch hook sizes
-  // its day columns: @use-gesture's pinch binding does not fire on touch, so
-  // the month grid went unzoomed on phones while desktop ctrl+wheel worked.
-  usePinchScale(gridScrollRef, {
-    onPinchStart: () => {
-      pinchScaleStart.current = scale
-    },
-    onPinch: (ratio) => {
-      setScale(Math.min(1.5, Math.max(1, pinchScaleStart.current * ratio)))
-    },
-    enabled: isMobile,
-  })
 
   // Arrow-key roving focus across day cells: ←/→ move one day, ↑/↓ move one
   // week (handled by useRovingGrid, which also owns the roving tab stop). The
@@ -373,13 +358,8 @@ export function CalendarGrid(): JSX.Element {
     if (!container) return
 
     const handleWheel = (e: WheelEvent): void => {
-      if (e.ctrlKey) {
-        // Zoom: Ctrl+scroll on the calendar grid
-        e.preventDefault()
-        const delta = e.deltaY > 0 ? -0.1 : 0.1
-        setScale((s) => Math.min(Math.max(s + delta, 1), 1.5))
-        return
-      }
+      // Ctrl+scroll is zoom, owned by useViewZoom on the same element.
+      if (e.ctrlKey) return
 
       // Month navigation: scroll on the calendar grid (not window, to avoid blocking page scroll)
       if (isOverlayOpen) return
@@ -1204,6 +1184,10 @@ export function CalendarGrid(): JSX.Element {
   // matching their flex weight; their day cells still retain the 50px content
   // minimum used by the compressed styling.
   const [adaptiveRowFloor, setAdaptiveRowFloor] = useState(rowHeight)
+  // The height a week row gets from dividing the grid, before the 100px-per-
+  // scale cap. Month zoom multiplies this rather than the nominal row height:
+  // rows flex to fill a tall window, so scaling 100px would shrink them.
+  const [fitRowShare, setFitRowShare] = useState(0)
   const measureAdaptiveRowFloor = useCallback((): void => {
     const grid = gridScrollRef.current
     if (!grid || weekNumbers.length === 0) return
@@ -1216,8 +1200,10 @@ export function CalendarGrid(): JSX.Element {
     const fullRowShare = available / weight
     const floorShare = compressed > 0 ? fullRowShare * 0.5 : fullRowShare
     const next = Math.max(0, Math.floor(Math.min(rowHeight, floorShare)))
+    const nextShare = Math.max(0, Math.floor(fullRowShare))
 
     setAdaptiveRowFloor((previous) => (previous === next ? previous : next))
+    setFitRowShare((previous) => (previous === nextShare ? previous : nextShare))
   }, [compressedWeekCount, rowHeight, weekNumbers.length])
 
   useLayoutEffect(() => {
@@ -1229,6 +1215,11 @@ export function CalendarGrid(): JSX.Element {
     observer.observe(grid)
     return () => observer.disconnect()
   }, [measureAdaptiveRowFloor])
+
+  // Zoom scales the fitted row height; past the fit the grid scrolls, the way
+  // hour rows behave in week and day view.
+  const zoomedRowHeight = scale > 1 && fitRowShare > 0 ? Math.round(fitRowShare * scale) : null
+  const rowFloor = zoomedRowHeight ?? adaptiveRowFloor
 
   // What each past week's days will draw, so the week can be sized to it.
   // Past weeks are the leading ones, so entry `i` is week `i`.
@@ -1264,7 +1255,7 @@ export function CalendarGrid(): JSX.Element {
     // Keep automatic event capacity aligned with the adaptive row floor. The
     // floor is lowered on short windows, so Auto can reduce the number of
     // cards before the grid needs to fall back to scrolling.
-    rowHeightFloor: showGutter ? adaptiveRowFloor : 0,
+    rowHeightFloor: showGutter ? rowFloor : 0,
     pastWeekDemand,
   })
   // A past week sized to its content is a fixed height; the weeks still to
@@ -1282,6 +1273,24 @@ export function CalendarGrid(): JSX.Element {
       flex: `0 0 ${height}px`,
       '--month-row-min-height': `${PAST_WEEK_MIN_HEIGHT}px`,
     } as React.CSSProperties
+  }
+
+  // Zoomed rows are pinned to the scaled fit so the grid scrolls; unzoomed
+  // rows flex to share it. Past weeks stay sized to their content, so they
+  // also keep their own (much smaller) row floor while zoomed.
+  const weekRowStyle = (
+    weekIdx: number,
+    isCompressed: boolean
+  ): React.CSSProperties | undefined => {
+    const past = pastWeekRowStyle(weekIdx, isCompressed)
+    if (zoomedRowHeight === null) return past
+    if (isCompressed) {
+      return {
+        '--month-row-min-height': `${PAST_WEEK_MIN_HEIGHT}px`,
+        ...past,
+      } as React.CSSProperties
+    }
+    return { ...past, flex: `0 0 ${zoomedRowHeight}px` }
   }
 
   // ---- Adaptive row heights -------------------------------------------------
@@ -1327,6 +1336,7 @@ export function CalendarGrid(): JSX.Element {
     enabled: adaptiveRowsEnabled,
     gridRef: gridScrollRef,
     headerSelector: '[data-component="calendar-grid-header"]',
+    heightScale: scale,
     needs: weekNeeds,
     focus: focusWeek,
   })
@@ -1504,7 +1514,7 @@ export function CalendarGrid(): JSX.Element {
                   style={
                     {
                       '--day-cell-height': `${rowHeight}px`,
-                      '--month-row-min-height': `${showGutter ? adaptiveRowFloor : 0}px`,
+                      '--month-row-min-height': `${showGutter ? rowFloor : 0}px`,
                       '--slide-x': monthChangeMotion.initial
                         ? `${monthChangeMotion.initial.x || 0}px`
                         : '0px',
@@ -1545,7 +1555,7 @@ export function CalendarGrid(): JSX.Element {
                         <div
                           key={weekIdx}
                           className={`${styles.weekRow} ${!showGutter ? styles.weekRowNoWeekNum : !showWeekNumbers ? styles.weekRowSlim : ''} ${compressWeekRows && isPastWeek ? styles.compressedWeek : ''}`}
-                          style={pastWeekRowStyle(weekIdx, compressWeekRows && isPastWeek)}
+                          style={weekRowStyle(weekIdx, compressWeekRows && isPastWeek)}
                         >
                           {showGutter && (
                             <WeekGutterCell
@@ -1717,7 +1727,7 @@ export function CalendarGrid(): JSX.Element {
             style={
               {
                 '--day-cell-height': `${rowHeight}px`,
-                '--month-row-min-height': `${showGutter ? adaptiveRowFloor : 0}px`,
+                '--month-row-min-height': `${showGutter ? rowFloor : 0}px`,
                 '--slide-x': monthChangeMotion.initial
                   ? `${monthChangeMotion.initial.x || 0}px`
                   : '0px',
@@ -1759,7 +1769,7 @@ export function CalendarGrid(): JSX.Element {
                   <div
                     key={weekIdx}
                     className={`${styles.weekRow} ${!showGutter ? styles.weekRowNoWeekNum : !showWeekNumbers ? styles.weekRowSlim : ''} ${compressWeekRows && isPastWeek ? styles.compressedWeek : ''}`}
-                    style={pastWeekRowStyle(weekIdx, compressWeekRows && isPastWeek)}
+                    style={weekRowStyle(weekIdx, compressWeekRows && isPastWeek)}
                     {...adaptiveRowProps(weekIdx)}
                   >
                     {showGutter && (

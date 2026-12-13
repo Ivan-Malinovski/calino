@@ -33,9 +33,9 @@ import { safeCalDAVUpdate } from '@/lib/caldavHelpers'
 import { EventCard } from './EventCard'
 import { ContextMenu } from '@/components/common/ContextMenu'
 import { useGestures } from '@/hooks/useGestures'
-import { usePinchScale } from '@/hooks/usePinchScale'
 import { useIsMobile } from '@/hooks/useIsMobile'
 import { useRovingGrid } from '@/hooks/useRovingGrid'
+import { useViewZoom } from '@/hooks/useViewZoom'
 import { useContextMenuStore } from '@/store/contextMenuStore'
 import { useWindowHeight } from '@/hooks/useWindowHeight'
 import { useDragDuplicateModifier } from '@/hooks/useDragDuplicateModifier'
@@ -214,20 +214,8 @@ export function DayView({
   const bodyRef = useRef<HTMLDivElement>(null)
   const containerRef = useRef<HTMLDivElement>(null)
   const eventsOverlayRef = useRef<HTMLDivElement>(null)
-  const [scale, setScale] = useState(1)
   const isMobile = useIsMobile()
-  const pinchScaleStart = useRef(1)
-  // See CalendarGrid: the shared pinch binding does not fire on touch, so the
-  // day grid needs the same native touch hook WeekView uses.
-  usePinchScale(containerRef, {
-    onPinchStart: () => {
-      pinchScaleStart.current = scale
-    },
-    onPinch: (ratio) => {
-      setScale(Math.min(1.5, Math.max(1, pinchScaleStart.current * ratio)))
-    },
-    enabled: isMobile,
-  })
+  const scale = useViewZoom(containerRef, { touch: isMobile })
   const windowHeight = useWindowHeight()
   const stretchFactor = windowHeight > 1570 ? windowHeight / 1570 : 1
   const effectiveScale = scale * stretchFactor
@@ -290,15 +278,9 @@ export function DayView({
     [currentDate, setCurrentDate]
   )
 
-  const handlePinch = useCallback((scaleValue: number) => {
-    setScale(scaleValue)
-  }, [])
-
   const { bind } = useGestures({
     onSwipe: handleSwipe,
-    onPinch: handlePinch,
     swipeThreshold: 50,
-    pinchScaleRange: { min: 1, max: 1.5 },
   })
 
   const sensors = useSensors(
@@ -340,27 +322,6 @@ export function DayView({
     )
     setDropPreview((prev) => (isSameDropPreview(prev, next) ? prev : next))
   }
-
-  useEffect(() => {
-    const handleWheelZoom = (e: WheelEvent): void => {
-      if (e.ctrlKey) {
-        e.preventDefault()
-        const delta = e.deltaY > 0 ? -0.1 : 0.1
-        setScale((s) => Math.min(Math.max(s + delta, 1), 1.5))
-      }
-    }
-
-    const container = containerRef.current
-    if (container) {
-      container.addEventListener('wheel', handleWheelZoom, { passive: false })
-    }
-
-    return () => {
-      if (container) {
-        container.removeEventListener('wheel', handleWheelZoom)
-      }
-    }
-  }, [])
 
   const date = useMemo(() => parseISO(currentDate), [currentDate])
   const localTzAbbr = useMemo(() => getTimezoneAbbr(date, homeTz), [date, homeTz])
