@@ -8,6 +8,8 @@ All notable changes to Calino will be documented in this file.
 
 - **Saving or completing a task no longer changes its time or time zone.** Completing an occurrence of a task stored without a time zone rewrote it as UTC, so a 9 PM task in Los Angeles showed as 5 AM elsewhere. Editing a task stored in another time zone could move it by the difference. Calino now keeps each task in the format it was stored in, and the editor shows the day you see it due.
 
+- **An edited occurrence of a repeating event no longer turns into the whole series after a sync.** If its popup was open while a sync brought the change back from the server, Delete acted on the series and offered to remove all of it.
+
 - **A calendar color picked in Calino no longer reverts on the next sync.** Servers that reject or never store a calendar color used to reset it every time. A color changed by another client on the server is still picked up.
 
 - **Pinch zooms the month and day views on phones.** A two-finger pinch on a touchscreen only worked in week view; it now scales month rows and day hours too.

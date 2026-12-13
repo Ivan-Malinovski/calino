@@ -49,6 +49,7 @@ import {
   updateCredential,
 } from '../client/credentials'
 import { parseICALDataAsyncWithStatus } from '../adapter/iCalendarAdapter'
+import { keepStoredOverrideId } from '../sync/keepStoredOverrideId'
 import { detectUidCollisions, type ParsedWithHref } from '../sync/detectUidCollisions'
 import { putAttachments } from '@/lib/attachmentStore'
 import { putRawIcs, deleteRawIcs } from '@/lib/rawIcsStore'
@@ -1863,7 +1864,7 @@ export function useCalDAVInstance(): UseCalDAVReturn {
             }
 
             for (const item of parsedWithHref) {
-              const parsedEvent = item.event
+              const parsedEvent = keepStoredOverrideId(item.event, calendarEventsById)
 
               // Skip collision "losers" so they don't overwrite the kept event.
               if (skip.has(item)) {
