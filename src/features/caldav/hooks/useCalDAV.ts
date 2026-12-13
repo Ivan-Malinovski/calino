@@ -25,6 +25,7 @@ import type {
   ServerSubscription,
 } from '../types'
 import { davUrlKey, unwrapFetchEvents } from '../client/CalDAVClient'
+import { DEFAULT_CALENDAR_COLOR } from '@/config'
 import { createCalendarBackend } from '../client/createBackend'
 import type { CalendarBackend } from '../client/CalendarBackend'
 import {
@@ -123,7 +124,6 @@ function enqueueRollingWrite<T>(key: string, task: () => Promise<T>): Promise<T>
   })
   return result
 }
-
 
 /**
  * Resources already reported as unreadable, as `calendarId|hrefKey`. They are
@@ -1610,10 +1610,15 @@ export function useCalDAVInstance(): UseCalDAVReturn {
             const storedCalendar = storedByUrl.get(serverCalendar.url)
             if (storedCalendar) {
               // Collection metadata is server-authoritative. Keep UI-owned
-              // visibility and default-calendar preferences intact.
+              // visibility and default-calendar preferences intact. Color is
+              // applied only when the server's value has moved since we last
+              // saw it, so a color chosen here survives a server that rejects
+              // or never stores calendar-color, while a later change made by
+              // another client still arrives.
+              const serverColorChanged = serverCalendar.color !== storedCalendar.serverColor
               const updates = {
                 name: serverCalendar.name,
-                color: serverCalendar.color,
+                ...(serverColorChanged ? { color: serverCalendar.color } : {}),
                 supportedComponents: serverCalendar.supportedComponents,
                 readOnly: serverCalendar.readOnly,
                 isSubscribed: serverCalendar.isSubscribed,
@@ -1621,6 +1626,7 @@ export function useCalDAVInstance(): UseCalDAVReturn {
               }
               storage.updateCalendar(storedCalendar.id, {
                 ...updates,
+                serverColor: serverCalendar.color,
                 ...ownerOf(serverCalendar.url),
               })
               storeUpdateCalendar(storedCalendar.id, updates)
@@ -2382,9 +2388,7 @@ export function useCalDAVInstance(): UseCalDAVReturn {
           native: Capacitor.isNativePlatform() || isHeadless(),
         })
         if (provision.ignoredBecause) {
-          console.warn(
-            `[CalDAV] ${accountName}: proxyUrl ignored (${provision.ignoredBecause})`
-          )
+          console.warn(`[CalDAV] ${accountName}: proxyUrl ignored (${provision.ignoredBecause})`)
         }
         const provisionProxy = provision.proxyUrl
 
@@ -2404,8 +2408,7 @@ export function useCalDAVInstance(): UseCalDAVReturn {
             // A configured proxy is authoritative when it applies. Omitting
             // proxyUrl from the config cannot express "clear it", so an
             // existing account keeps its proxy until the config sets another.
-            const proxyChanged =
-              Boolean(provisionProxy) && provisionProxy !== managed.proxyUrl
+            const proxyChanged = Boolean(provisionProxy) && provisionProxy !== managed.proxyUrl
             if (
               current?.password !== credential.password ||
               headersChanged ||
@@ -2782,7 +2785,6 @@ export function useCalDAVInstance(): UseCalDAVReturn {
     [storeAddEvent, storeDeleteEvent, storeUpdateEvent]
   )
 
-
   const saveRollingTaskCompletionFn = useCallback(
     (calendarId: string, plan: RollingWritePlan): Promise<void> => {
       const allCalendars = storage.getAllCalendars()
@@ -2818,7 +2820,8 @@ export function useCalDAVInstance(): UseCalDAVReturn {
       storeUpdateEvent(plan.master.id, { ...masterWithSequence, syncStatus: 'pending' })
       for (const eventId of plan.removedOverrideIds) storeDeleteEvent(eventId)
       if (copy) storeAddEvent({ ...copy, syncStatus: 'pending' })
-      for (const converted of convertedOverrides) storeAddEvent({ ...converted, syncStatus: 'pending' })
+      for (const converted of convertedOverrides)
+        storeAddEvent({ ...converted, syncStatus: 'pending' })
 
       return enqueueRollingWrite(`${calendarId}|${plan.master.id}`, async () => {
         const credential = await getCredentialById(account.credentialId)
@@ -2921,7 +2924,6 @@ export function useCalDAVInstance(): UseCalDAVReturn {
     },
     [storeAddEvent, storeDeleteEvent, storeUpdateEvent]
   )
-
 
   const updateEventFn = useCallback(
     async (calendarId: string, event: CalendarEvent): Promise<void> => {
@@ -3458,6 +3460,10 @@ export function useCalDAVInstance(): UseCalDAVReturn {
       // Set the correct accountId before saving
       newCalendar.accountId = accountId
 
+      // A color chosen at creation is local intent. A server that does not store
+      // calendar-color will report the default, which must not replace it.
+      if (options.color !== undefined) newCalendar.serverColor = DEFAULT_CALENDAR_COLOR
+
       // Save to local storage
       storage.saveCalendar(newCalendar)
       storeAddCalendar({
@@ -3500,16 +3506,31 @@ export function useCalDAVInstance(): UseCalDAVReturn {
         account.proxyUrl,
         account.protocol
       )
+
+      // Save a chosen color before the network, so a server that rejects
+      // calendar-color cannot lose it. `serverColor` remembers what the server
+      // holds; the caller still gets the error and can surface it.
+      if (options.color !== undefined) {
+        const colorUpdate = { color: options.color }
+        storage.updateCalendar(calendarId, {
+          ...colorUpdate,
+          serverColor: calendar.serverColor ?? calendar.color,
+        })
+        storeUpdateCalendar(calendarId, colorUpdate)
+        setCalendars(storage.getAllCalendars())
+      }
+
       await client.updateCalendar(calendar.url, options)
 
-      // Update local storage
+      // Server-owned fields land only after the server accepted them.
       const updates: Partial<CalDAVCalendar> = {}
       if (options.name !== undefined) updates.name = options.name
       if (options.color !== undefined) updates.color = options.color
-      storage.updateCalendar(calendarId, updates)
-      storeUpdateCalendar(calendarId, updates)
-
-      setCalendars(storage.getAllCalendars())
+      if (Object.keys(updates).length > 0) {
+        storage.updateCalendar(calendarId, updates)
+        storeUpdateCalendar(calendarId, updates)
+        setCalendars(storage.getAllCalendars())
+      }
     },
     [storeUpdateCalendar]
   )

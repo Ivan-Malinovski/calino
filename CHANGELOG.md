@@ -6,6 +6,8 @@ All notable changes to Calino will be documented in this file.
 
 ### Fixed
 
+- **A calendar color picked in Calino no longer reverts on the next sync.** Servers that reject or never store a calendar color used to reset it every time. A color changed by another client on the server is still picked up.
+
 - **Pinch zooms the month and day views on phones.** A two-finger pinch on a touchscreen only worked in week view; it now scales month rows and day hours too.
 
 - **Trackpad pinch zooms the calendar.** Pinching with two fingers on a Mac trackpad now zooms the month, week, and day views in Safari, which reports the gesture as WebKit gesture events instead of the ctrl+wheel that Chrome, Edge, and Firefox send. Month view scales its rows and scrolls once they no longer fit, including the adaptive Auto layout.

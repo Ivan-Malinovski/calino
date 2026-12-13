@@ -46,6 +46,9 @@ export interface CalDAVCalendar {
   url: string
   name: string
   color: string
+  /** The server's color as last seen. Sync takes the server color only when it
+   *  differs from this, so a local choice the server never stored survives. */
+  serverColor?: string
   ctag: string | null
   syncToken: string | null
   isVisible: boolean
