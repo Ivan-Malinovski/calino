@@ -9,7 +9,6 @@ import { useSettingsStore } from '@/store/settingsStore'
 import { useContactStore } from '@/store/contactStore'
 import { useCalDAV } from '@/features/caldav/hooks/useCalDAV'
 import { useCardDAV } from '@/features/carddav/hooks/useCardDAV'
-import * as accountStorage from '@/features/caldav/sync/accountStorage'
 import { exportAllEventsIcs, exportCalendarIcs } from '@/lib/icsExport'
 import { IcsImportModal } from '@/features/calendar/components/IcsImportModal'
 import {
@@ -230,18 +229,17 @@ export function DataSettings({ searchControl }: { searchControl?: JSX.Element })
     if (!confirm(t('data.resync.confirm'))) return
     setIsResyncing(true)
     try {
-      for (const calendar of accountStorage.getAllCalendars()) {
-        accountStorage.updateCalendar(calendar.id, { syncToken: null, ctag: null })
-      }
       const contactState = useContactStore.getState()
       const addressBookAccountIds = new Set(contactState.addressBooks.map((ab) => ab.accountId))
       contactState.setAddressBooks(
         contactState.addressBooks.map((ab) => ({ ...ab, syncToken: null, ctag: null }))
       )
 
-      // Both protocols get their turn even if one fails.
+      // Both protocols get their turn even if one fails. `resyncAll` owns the
+      // CalDAV cursor reset: it waits out a sync that is already running, which
+      // would otherwise commit the old cursors again after they were cleared.
       const results = await Promise.allSettled([
-        caldav.syncAll(),
+        caldav.resyncAll(),
         ...[...addressBookAccountIds].map((accountId) => syncAccount(accountId)),
       ])
       if (results.some((r) => r.status === 'rejected')) {
