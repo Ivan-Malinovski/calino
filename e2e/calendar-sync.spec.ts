@@ -29,6 +29,10 @@ async function reportCalendar(page: Page, calendarUrl: string): Promise<string> 
 }
 
 test.describe('calendar discovery sync', () => {
+  // East of UTC, so that the zoned form of an override returned by the server
+  // differs from the UTC instant it was created under.
+  test.use({ timezoneId: 'Europe/Copenhagen' })
+
   // Every test here shares one CalDAV collection on the mock server, whose
   // event store is a single Map living as long as the Vite dev server (and
   // `reuseExistingServer` keeps that alive across local runs). These tests
@@ -453,24 +457,34 @@ END:VCALENDAR`,
     expect(body).toMatch(/RECURRENCE-ID(;TZID=[^:;]+)?:\d{8}T\d{6}Z?/)
     expect(body).toContain('SUMMARY:Atomic recurring override')
 
-    await page.reload()
-    await page.locator('[data-component="sync-all-calendars"]').click()
-    await expect(
-      page
-        .locator('[data-component="event-card"]')
-        .filter({ hasText: 'Atomic recurring override' })
-        .first()
-    ).toBeVisible({ timeout: 10_000 })
-
+    // The server returns the override with a zoned RECURRENCE-ID. A sync that
+    // lands while its preview is open must not retarget the preview at the
+    // series.
     const importedOverride = page
       .locator('[data-component="event-card"]')
       .filter({ hasText: 'Atomic recurring override' })
       .first()
     await importedOverride.click()
+    const preview = page.locator('[data-component="event-preview"]')
+    await expect(preview).toContainText('Atomic recurring override')
+    // A DOM click: a pointer click outside the preview would close it.
     await page
-      .locator('[data-component="event-preview"]')
-      .getByRole('button', { name: 'Delete' })
-      .click()
+      .locator('[data-component="sync-all-calendars"]')
+      .evaluate((button: HTMLElement) => button.click())
+    await expect
+      .poll(() =>
+        page.evaluate(
+          () =>
+            (
+              JSON.parse(localStorage.getItem('calino-storage')!).state.events as {
+                title: string
+                recurrenceId?: string
+              }[]
+            ).find((event) => event.title === 'Atomic recurring override')?.recurrenceId
+        )
+      )
+      .not.toMatch(/Z$/)
+    await preview.getByRole('button', { name: 'Delete' }).click()
     // No recurrence dialog here, deliberately. Once the override has been
     // round-tripped through CalDAV it comes back as a VEVENT carrying
     // RECURRENCE-ID, so `event.recurrenceId` is set and EventPreviewPopup's
@@ -487,5 +501,15 @@ END:VCALENDAR`,
     const bodyAfterDelete = await reportCalendar(page, calendarUrl)
     expect(bodyAfterDelete).not.toContain('SUMMARY:Atomic recurring override')
     expect(bodyAfterDelete).toContain('EXDATE:')
+
+    await page.reload()
+    await page.locator('[data-component="sync-all-calendars"]').click()
+    await expect(
+      page
+        .locator('[data-component="event-card"]')
+        .filter({ hasText: 'Existing override' })
+        .first()
+    ).toBeVisible({ timeout: 10_000 })
+    await expect(importedOverride).toBeHidden()
   })
 })
