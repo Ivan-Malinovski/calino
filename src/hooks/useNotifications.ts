@@ -20,6 +20,7 @@ import {
   cancelAllNativeReminders,
 } from '@/lib/nativeReminders'
 import { useCalendarMirrorStore, mirrorOwnsReminders } from '@/store/calendarMirrorStore'
+import { readShownReminders, recordShownReminders } from '@/lib/shownReminders'
 import { toEventInstant } from '@/lib/datetime'
 import { buildTaskDueReminderEvents } from '@/lib/taskReminders'
 import { parseISO, isWithinInterval, addMinutes, addHours, addDays, isAfter } from 'date-fns'
@@ -100,8 +101,6 @@ export function useNotifications(): void {
   // Track reminder ID → scheduled trigger timestamp so we can re-fire
   // when the event is edited (trigger time changes).
   const shownReminders = useRef<Map<string, number>>(new Map())
-  // Track previous enableNotifications to detect disable→enable transitions.
-  const prevEnabledRef = useRef(enableNotifications)
 
   // Native: real OS-scheduled notifications (fire even with the app closed),
   // replacing the setInterval-based polling below, which only runs while the
@@ -159,8 +158,6 @@ export function useNotifications(): void {
   }, [reminderEvents, taskDueReminders, enableNotifications, providerOwnsReminders])
 
   useEffect(() => {
-    prevEnabledRef.current = enableNotifications
-
     if (Capacitor.isNativePlatform()) return
 
     if (!enableNotifications) {
@@ -168,10 +165,6 @@ export function useNotifications(): void {
       // reminders so they don't duplicate when re-enabled.
       return
     }
-
-    // On a fresh disable→enable transition the map is intentionally kept
-    // so that reminders outside the check window are not re-shown.
-    // The map only evicts entries when the trigger time changes (event edit).
 
     if (!('Notification' in window) || Notification.permission !== 'granted') {
       return
@@ -193,6 +186,11 @@ export function useNotifications(): void {
       // the two `isAfter` checks in the inner loop to bound the window.
       const catchUpCutoff = addHours(now, -CATCH_UP_WINDOW_HOURS)
 
+      const cutoff = catchUpCutoff.getTime()
+      const history = shownReminders.current
+      for (const [id, timestamp] of history) if (timestamp <= cutoff) history.delete(id)
+      const persisted = readShownReminders(cutoff)
+      const fired = new Map<string, number>()
       reminderEvents.forEach((event) => {
         const reminders = getEffectiveReminders(event)
 
@@ -213,7 +211,7 @@ export function useNotifications(): void {
 
           const reminderId = createNotificationId(event.id, reminder.id)
           const triggerTimestamp = reminderTime.getTime()
-          const previousTimestamp = shownReminders.current.get(reminderId)
+          const previousTimestamp = history.get(reminderId) ?? persisted.get(reminderId)
           const neverShown = previousTimestamp === undefined
 
           const inLiveWindow = isWithinInterval(reminderTime, {
@@ -221,10 +219,7 @@ export function useNotifications(): void {
             end: checkWindowEnd,
           })
           // R5.1 — catch-up window: trigger in (catchUpCutoff, checkWindowStart)
-          // and never shown. The neverShown gate prevents re-firing on
-          // app reloads if the map was already cleared or evicted; we
-          // only catch up for triggers that genuinely slipped through
-          // (machine was asleep).
+          // and never shown. The stored history survives a browser reload.
           const inCatchUpWindow =
             neverShown &&
             isAfter(reminderTime, catchUpCutoff) &&
@@ -236,7 +231,8 @@ export function useNotifications(): void {
             (neverShown || previousTimestamp !== triggerTimestamp)
 
           if (shouldFire) {
-            shownReminders.current.set(reminderId, triggerTimestamp)
+            history.set(reminderId, triggerTimestamp)
+            fired.set(reminderId, triggerTimestamp)
 
             const body = reminderBody(event)
 
@@ -256,6 +252,7 @@ export function useNotifications(): void {
           }
         })
       })
+      if (fired.size) recordShownReminders(fired, cutoff)
     }
 
     const checkSnoozed = (): void => {

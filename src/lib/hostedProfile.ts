@@ -1,3 +1,5 @@
+import { SHOWN_REMINDERS_KEY } from './shownReminders'
+
 const OWNER_KEY = 'calino.hostedProfile'
 
 // An existing local profile must never be silently adopted by a hosted user.
@@ -7,6 +9,7 @@ const DATA_KEYS = [
   'calino-ai-vision-settings',
   'calino-smart-defaults',
   'calino-snoozed-reminders',
+  SHOWN_REMINDERS_KEY,
   'calino_caldav_accounts',
   'calino_caldav_calendars',
   'calino_caldav_credentials',

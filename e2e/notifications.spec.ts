@@ -42,3 +42,36 @@ test('a reminder for tomorrow says tomorrow in the notification', async ({ page 
     (window as unknown as { reminderBodies: string[] }).reminderBodies
   )).toContainEqual(expect.stringContaining('tomorrow'))
 })
+
+
+test('does not replay a shown browser reminder after reload while catching up a missed one', async ({ page }) => {
+  const { clearState, STORAGE_KEYS } = await import('./fixtures/localstorage')
+  await clearState(page)
+  const now = Date.now()
+  await page.addInitScript(({ key, now }) => {
+    const reopened = sessionStorage.getItem('reminder-reload') === '1'
+    sessionStorage.setItem('reminder-reload', '1')
+    const raw = localStorage.getItem(key)
+    const data = raw ? JSON.parse(raw) : { state: {}, version: 2 }
+    // Both triggers are ten minutes in the past: only catch-up can deliver them.
+    const events = (reopened ? ['Already shown', 'Missed reminder'] : ['Already shown']).map(title => ({
+      id: title, calendarId: 'default', title, type: 'event', isAllDay: false,
+      start: new Date(now + 5 * 60_000).toISOString(), end: new Date(now + 65 * 60_000).toISOString(),
+      reminders: [{ id: 'quarter-hour', minutesBefore: 15, method: 'popup' }],
+    }))
+    localStorage.setItem(key, JSON.stringify({ ...data, state: { ...data.state, events } }))
+    const shown: string[] = []
+    Object.assign(window, { shownTitles: shown })
+    class MockNotification {
+      static permission = 'granted'
+      constructor(title: string) { shown.push(title) }
+      close() {}
+    }
+    Object.defineProperty(window, 'Notification', { value: MockNotification, configurable: true })
+  }, { key: STORAGE_KEYS.calendar, now })
+  const titles = () => page.evaluate(() => (window as unknown as { shownTitles: string[] }).shownTitles)
+  await page.goto('/')
+  await expect.poll(titles).toEqual(['Already shown'])
+  await page.reload()
+  await expect.poll(titles).toEqual(['Missed reminder'])
+})
