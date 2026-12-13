@@ -1,4 +1,4 @@
-import { parseISO } from 'date-fns'
+import { format, parseISO } from 'date-fns'
 import {
   isOccurrenceExcluded,
   materializeOccurrence,
@@ -10,6 +10,7 @@ import {
   shapeOccurrence,
   type OccurrenceShape,
 } from '@/lib/occurrenceExpansion'
+import { isInstantString } from '@/lib/datetime'
 import type { CalendarEvent, RollingTaskCompletionPlan, RollingWritePlan } from '@/types'
 
 /**
@@ -41,6 +42,26 @@ import type { CalendarEvent, RollingTaskCompletionPlan, RollingWritePlan } from 
  * reach before its COUNT or UNTIL ends it.
  */
 const MAX_ROLL_SCAN = 500
+
+/**
+ * A master stored without a TZID and without a `Z` is a floating wall clock
+ * (RFC 5545 §3.3.5): 21:00 means 21:00 wherever the user is. Expansion works
+ * in instants, so rolling such a series would otherwise stamp the occurrence
+ * as a `Z` time and clients that read floating locally (Nextcloud, Tasks.org,
+ * Fossify) would show the UTC clock — 21:00 in Los Angeles became 5:00 AM.
+ *
+ * Returns a converter back to the master's shape, or null for zoned/UTC/all-day
+ * masters, which must keep their instants.
+ */
+function wallClockRestamper(master: CalendarEvent): ((iso: string) => string) | null {
+  if (master.isAllDay || master.timezone) return null
+  const anchor = master.start || master.dueDate
+  if (!anchor || isInstantString(anchor)) return null
+  return (iso) => {
+    const instant = parseISO(iso)
+    return Number.isNaN(instant.getTime()) ? iso : format(instant, "yyyy-MM-dd'T'HH:mm:ss")
+  }
+}
 
 export interface RollingCompletionOptions {
   /** Stamp for the copy's COMPLETED/CREATED. */
@@ -80,6 +101,17 @@ export function planRollingTaskCompletion(
   // Without a due date there is no DTSTART to anchor a rule to (see
   // docs/RECURRING_TASKS.md), so there is nothing to roll.
   if (!master.dueDate) return null
+
+  const restamp = wallClockRestamper(master)
+  const keepWallClock = <T extends CalendarEvent>(event: T): T =>
+    restamp
+      ? {
+          ...event,
+          start: restamp(event.start),
+          end: restamp(event.end),
+          ...(event.dueDate ? { dueDate: restamp(event.dueDate) } : {}),
+        }
+      : event
 
   const anchor = occurrenceInstant(master, master.start)
   const target = occurrenceInstant(master, occurrenceStart)
@@ -163,7 +195,7 @@ export function planRollingTaskCompletion(
 
   // The copy inherits the override's content when one exists, so edits made to
   // that occurrence before the mode was switched on survive the conversion.
-  const occurrence = existingOverride ?? materializeOccurrenceAt(master, occurrenceStart)
+  const occurrence = existingOverride ?? keepWallClock(materializeOccurrenceAt(master, occurrenceStart))
   const completedCopy: CalendarEvent = {
     ...standalone(occurrence, newUid, now),
     completed: true,
@@ -193,7 +225,7 @@ export function planRollingTaskCompletion(
   if (!nextOpen) {
     // The series' last occurrence. The master itself becomes the finished task,
     // at this occurrence's dates, so no separate copy is written.
-    const finalOccurrence = materializeOccurrenceAt(master, occurrenceStart)
+    const finalOccurrence = keepWallClock(materializeOccurrenceAt(master, occurrenceStart))
     return finish({
       kind: 'final',
       master: {
@@ -211,7 +243,7 @@ export function planRollingTaskCompletion(
     })
   }
 
-  const next = materializeOccurrence(master, nextOpen)
+  const next = keepWallClock(materializeOccurrence(master, nextOpen))
   return finish({
     kind: 'roll',
     master: {

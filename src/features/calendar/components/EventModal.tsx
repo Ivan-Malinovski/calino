@@ -1193,10 +1193,18 @@ export function EventModal(): JSX.Element | null {
       // written `isAllDay` resolves to below.
       const effectiveAllDay = isTaskMode ? dueAllDay : isAllDay
       const pickedZone = isTaskMode ? null : formTimezone
-      const stampDeviceZone = !effectiveAllDay && (!!pickedZone || !editedStoredEvent?.timezone)
-      const eventTimezone = stampDeviceZone
-        ? (pickedZone ?? homeTimezone())
-        : editedStoredEvent?.timezone
+      // Tasks are wall clocks, like Google Tasks (RFC 5545 floating time): a
+      // task typed as 21:00 must read 21:00 in every client, not become an
+      // instant that shifts with the device zone. Events keep the event-zone
+      // behavior above.
+      const floatingTask = isTaskMode && !effectiveAllDay
+      const stampDeviceZone =
+        !effectiveAllDay && (floatingTask || !!pickedZone || !editedStoredEvent?.timezone)
+      const eventTimezone = floatingTask
+        ? undefined
+        : stampDeviceZone
+          ? (pickedZone ?? homeTimezone())
+          : editedStoredEvent?.timezone
       /** A timed wall clock in the form's zone, stored in the item's own frame. */
       const storeTimed = (localWall: string): string =>
         stampDeviceZone ? localWall : parseFormWall(localWall).toISOString()
@@ -1334,7 +1342,17 @@ export function EventModal(): JSX.Element | null {
             timezone: eventTimezone,
             recurrence: undefined,
             rruleString: undefined,
-            recurrenceId: originalOccurrenceDate,
+            // A floating task's override carries the same value type as its
+            // DTSTART, so RECURRENCE-ID is the home wall clock too (a `Z` id
+            // beside a floating date is invalid RFC 5545).
+            recurrenceId:
+              isTaskMode && !dueAllDay
+                ? formatInZone(
+                    toEventInstant(originalOccurrenceDate, masterEvent.timezone),
+                    homeTimezone(),
+                    "yyyy-MM-dd'T'HH:mm:ss"
+                  )
+                : originalOccurrenceDate,
             recurrenceMasterId: originalEventId,
             categories: selectedCategories,
             // A VTODO override keeps its task identity and its own DUE; the
