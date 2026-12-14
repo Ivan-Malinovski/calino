@@ -64,6 +64,7 @@ import { SyncEngine, eventResourceFilename, resourceIsInCollection } from '../sy
 import { moveEventGroup, MoveLostSourceError } from '../sync/moveEvent'
 import type { MoveResult } from '../sync/moveEvent'
 import { pendingGuardedEventIds } from '../sync/pendingChanges'
+import { protectedDraftIds } from '../sync/localDrafts'
 import { CalDAVContext } from './calDAVContext'
 import { useCalendarStore } from '@/store/calendarStore'
 import { useSettingsStore } from '@/store/settingsStore'
@@ -1828,6 +1829,8 @@ export function useCalDAVInstance(): UseCalDAVReturn {
             // happy path no pending-change tombstone is written, so without this a
             // sync racing the delete would re-add the event.
             for (const id of inFlightDeletes) pendingLocalChangeIds.add(id)
+            // Nor is a draft that was never sent missing because it was deleted.
+            for (const id of protectedDraftIds()) pendingLocalChangeIds.add(id)
 
             // Get events that belong to this calendar, indexed by id for O(1) lookup
             const calendarEvents = currentEvents.filter((e) => e.calendarId === cal.id)

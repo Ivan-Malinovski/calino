@@ -90,6 +90,10 @@ test.describe('narrow mobile UI surfaces', () => {
     await page.goto('/tasks')
     await page.evaluate(() => localStorage.removeItem('calino_cookie_notice'))
     await page.reload()
+    // Measuring is a one-off read, so the three surfaces have to be there first.
+    await expect(page.locator('[data-component="cookie-consent"]')).toBeVisible()
+    await expect(page.locator('[data-component="floating-nav-pill"]')).toBeVisible()
+    await expect(page.locator('[data-component="nav-more"]')).toBeVisible()
 
     const bounds = await page.evaluate(() => {
       const banner = document.querySelector('[data-component="cookie-consent"]')

@@ -12,6 +12,7 @@ import { parseISO } from 'date-fns'
 import { Trash2 } from 'lucide-react'
 import { useCalendarStore, isJournalEntryVisible } from '@/store/calendarStore'
 import { useCalDAV } from '@/features/caldav/hooks/useCalDAV'
+import { protectDraft, releaseDraft } from '@/features/caldav/sync/localDrafts'
 import { createUuid } from '@/lib/uuid'
 import { MarkdownView } from '@/lib/markdown'
 import { wrapMarkdownSelection } from '@/lib/markdownHelpers'
@@ -569,6 +570,7 @@ export function JournalView(): JSX.Element {
   const removalTimersRef = useRef<Map<string, ReturnType<typeof setTimeout>>>(new Map())
   const removingIdsRef = useRef<Set<string>>(new Set())
   const draftIdsRef = useRef<Set<string>>(new Set())
+  const unsentDraftIdsRef = useRef<Set<string>>(new Set())
   const flushPendingRef = useRef<() => void>(() => {})
 
   useEffect(() => {
@@ -650,7 +652,10 @@ export function JournalView(): JSX.Element {
       }
       setStatus(id, 'saving')
       if (!existing) {
+        unsentDraftIdsRef.current.delete(id)
         createCalDAVEvent(entry.calendarId, entry)
+          // A failed create is queued as a pending change, which sync also spares.
+          .finally(() => releaseDraft(id))
           .then(() => {
             syncBaseRef.current.set(id, {
               ...(eventsRef.current.find((item) => item.id === id) || entry),
@@ -709,6 +714,11 @@ export function JournalView(): JSX.Element {
     }
     return () => flushPendingRef.current()
   }, [flushEntry])
+  // Declared after the flush above, so anything it sends is no longer unsent here.
+  useEffect(() => {
+    const unsent = unsentDraftIdsRef.current
+    return () => unsent.forEach(releaseDraft)
+  }, [])
   useEffect(
     () => () => {
       for (const timer of removalTimersRef.current.values()) clearTimeout(timer)
@@ -807,6 +817,8 @@ export function JournalView(): JSX.Element {
       lastModified: now,
     })
     draftIdsRef.current.add(id)
+    unsentDraftIdsRef.current.add(id)
+    protectDraft(id)
     syncBaseRef.current.delete(id)
     setSaveStatuses((current) => ({ ...current, [id]: 'unsaved' }))
     setSelectedId(id)
@@ -863,6 +875,8 @@ export function JournalView(): JSX.Element {
         timersRef.current.delete(entryId)
         syncBaseRef.current.delete(entryId)
         draftIdsRef.current.delete(entryId)
+        unsentDraftIdsRef.current.delete(entryId)
+        releaseDraft(entryId)
         setSelectedId(next?.id || null)
       }, 220)
       removalTimersRef.current.set(entryId, timer)

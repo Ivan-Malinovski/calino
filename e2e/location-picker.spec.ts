@@ -91,6 +91,7 @@ test.describe('event location picker', () => {
     page,
   }) => {
     await page.goto('/month')
+    await page.locator('[data-date]').first().waitFor()
 
     await page.keyboard.press('c')
     const modal = page.getByRole('dialog')
