@@ -15,8 +15,8 @@
   --adjustable-muted-text: #8c8c8c;      /* Muted text */
   --adjustable-border: #28292b;          /* Borders */
   --adjustable-radius: 15px;             /* Corner radius */
-  --adjustable-density: 1.2;             /* Density (0.8 à 1.2) */
-  --adjustable-shadow-strength: 0.6;     /* Shadows (0 à 1) */
+  --adjustable-density: 1;
+  --adjustable-shadow-strength: 0;
   --adjustable-event-tint: 100;          /* Event tint, en % */
 
   --canvas: var(--adjustable-canvas, #17181b);
