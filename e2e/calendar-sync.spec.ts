@@ -69,7 +69,7 @@ test.describe('calendar discovery sync', () => {
     const syncAll = page.locator('[data-component="sync-all-calendars"]')
     await expect(syncAll).toBeEnabled({ timeout: 10_000 })
     await syncAll.click()
-    await expect(page.getByText(/All calendars synced\.|Calendars are already syncing\./)).toBeVisible({ timeout: 10_000 })
+    await expect(page.getByText(/All calendars synced\.|Calendars are already syncing\./).first()).toBeVisible({ timeout: 10_000 })
 
     // Discovery does not rely only on the previously persisted calendar list.
     await page.locator('[data-component="calendar-section-toggle"]').click()
@@ -109,7 +109,7 @@ test.describe('calendar discovery sync', () => {
 
     await page.goto('/month')
     await page.locator('[data-component="sync-all-calendars"]').click()
-    await expect(page.getByText(/All calendars synced\.|Calendars are already syncing\./)).toBeVisible()
+    await expect(page.getByText(/All calendars synced\.|Calendars are already syncing\./).first()).toBeVisible()
 
     await page.locator('[data-component="calendar-section-toggle"]').click()
     const calendar = page.getByText('Personal', { exact: true }).locator('..')
@@ -135,7 +135,7 @@ test.describe('calendar discovery sync', () => {
     const syncAll = page.locator('[data-component="sync-all-calendars"]')
     await expect(syncAll).toBeEnabled({ timeout: 10_000 })
     await syncAll.click()
-    await expect(page.getByText(/All calendars synced\.|Calendars are already syncing\./)).toBeVisible({
+    await expect(page.getByText(/All calendars synced\.|Calendars are already syncing\./).first()).toBeVisible({
       timeout: 10_000,
     })
 
@@ -157,7 +157,7 @@ test.describe('calendar discovery sync', () => {
     // The mock server does not store calendar-color; a sync must not replace
     // the user's choice with the server's default.
     await syncAll.click()
-    await expect(page.getByText(/All calendars synced\.|Calendars are already syncing\./)).toBeVisible({
+    await expect(page.getByText(/All calendars synced\.|Calendars are already syncing\./).first()).toBeVisible({
       timeout: 10_000,
     })
     await page.reload()

@@ -10,6 +10,8 @@ All notable changes to Calino will be documented in this file.
 
 ### Fixed
 
+- **A new journal entry no longer disappears while sync is running.** Sync could take an entry that had not been sent to the server yet for one deleted there, closing the editor and discarding what had just been typed.
+
 - **New events save to the server when the browser's time zone is UTC.** Saving failed before anything was sent, and the change stayed queued. This affected browsers set to UTC, including ones that report it for privacy, and `.ics` export of events stored in UTC.
 
 - **Quick add no longer saves a task to a calendar that only holds events.** If the default calendar cannot take tasks, the task goes to the Offline Calendar and the confirmation says so.

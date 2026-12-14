@@ -105,6 +105,7 @@ test.describe('command palette event filters', () => {
 
   async function openPalette(page: import('@playwright/test').Page) {
     await page.goto('/month')
+    await page.locator('[data-date]').first().waitFor()
     const searchButton = page.getByRole('button', { name: 'Search or commands' })
     if (await searchButton.isVisible()) {
       await searchButton.click()

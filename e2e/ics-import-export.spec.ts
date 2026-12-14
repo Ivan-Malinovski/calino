@@ -58,6 +58,7 @@ test.describe('ICS export', () => {
 
   test('downloads a single event as .ics from the event modal menu', async ({ page }) => {
     await page.goto('/week')
+    await page.locator('[data-date]').first().waitFor()
     await card(page).click()
     await page
       .locator('[data-component="event-preview"]')
@@ -88,6 +89,7 @@ test.describe('ICS export', () => {
 
   test('downloads a whole calendar from the sidebar context menu', async ({ page }) => {
     await page.goto('/week')
+    await page.locator('[data-date]').first().waitFor()
 
     // The Calendars section starts collapsed on a fresh profile.
     const section = page.getByRole('button', { name: /^Calendars/ }).first()
@@ -184,6 +186,7 @@ test.describe('ICS drag-and-drop import', () => {
 
   test('drops a file, reviews it, and imports into the chosen calendar', async ({ page }) => {
     await page.goto('/week')
+    await page.locator('[data-date]').first().waitFor()
     await dropIcsFile(page, IMPORT_ICS, 'dropped.ics')
 
     const modal = page.locator('[data-component="ics-import-modal"]')
@@ -199,6 +202,7 @@ test.describe('ICS drag-and-drop import', () => {
 
   test('renders a recurring all-day event whose source year is below 1000', async ({ page }) => {
     await page.goto('/week')
+    await page.locator('[data-date]').first().waitFor()
     await dropIcsFile(page, pre1000RecurringIcs(), 'historic-birthday.ics')
 
     const modal = page.locator('[data-component="ics-import-modal"]')
@@ -214,6 +218,7 @@ test.describe('ICS drag-and-drop import', () => {
 
   test('ignores a dropped non-calendar file', async ({ page }) => {
     await page.goto('/week')
+    await page.locator('[data-date]').first().waitFor()
     await page.evaluate(() => {
       const file = new File(['just text'], 'notes.txt', { type: 'text/plain' })
       const dt = new DataTransfer()
@@ -235,6 +240,7 @@ test.describe('ICS drop zone does not break internal drags', () => {
 
   test('dragging an event inside the grid still moves it', async ({ page }) => {
     await page.goto('/week')
+    await page.locator('[data-date]').first().waitFor()
 
     const target = card(page)
     await target.scrollIntoViewIfNeeded()

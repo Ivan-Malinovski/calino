@@ -212,6 +212,13 @@ const ACCOUNTS: MockAccount[] = [
         components: ['VEVENT', 'VTODO', 'VJOURNAL'],
       },
       {
+        // Owned by journal-draft-sync.spec.ts.
+        path: '/dav/calendars/user/j-draft/',
+        displayName: 'Journal Draft',
+        color: '#34A853',
+        components: ['VEVENT', 'VTODO', 'VJOURNAL'],
+      },
+      {
         // Owned by `recurrence-until-timezone.spec.ts`, which asserts the exact
         // RRULE of the single series it creates — same reason as `j-tz/`.
         path: '/dav/calendars/user/r-until/',
