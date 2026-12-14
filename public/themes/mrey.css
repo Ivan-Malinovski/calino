@@ -1,0 +1,34 @@
+/* Theme: Plein | both */
+
+/* Calino : thème par défaut, événements en couleur pleine.
+   Fichier perso : ne touche à aucun fichier d'origine, donc pas de conflit
+   quand on synchronise le fork. */
+
+:root,
+[data-theme='light'] {
+  --event-bg-mix: 100%;
+  --event-bg-mix-hover: 100%;
+}
+
+[data-theme='dark'] {
+  --event-bg-mix: 100%;
+  --event-bg-mix-hover: 100%;
+}
+
+/* Les tâches aussi en plein (sinon 65 % de la couleur) */
+[data-component='event-card'] {
+  --task-bg-mix: 100% !important;
+  --task-bg-mix-hover: 100% !important;
+  color: #fff !important;
+}
+
+/* Tout le texte et les icônes de la carte en blanc
+   (titre, heure, lieu, icône décorative) */
+[data-component='event-card'] * {
+  color: #fff !important;
+}
+
+/* À 100 %, le survol ne change plus la couleur : on assombrit légèrement */
+[data-component='event-card']:hover {
+  filter: brightness(0.9);
+}
