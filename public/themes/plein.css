@@ -592,12 +592,86 @@ button[class*='_deleteButton_'] ~ button[class*='_cancelButton_'] {
 }
 
 [data-component='event-preview'] [class*='_recurringIcon_'] svg {
-  width: 20px !important;
-  height: 20px !important;
+  width: 16px !important;
+  height: 16px !important;
 }
 
 /* 14 · Catégories non sélectionnées : gris sombre comme les listes */
 [class*='_categoryChip_']:not([class*='_categoryChipSelected_']) {
   background: var(--canvas) !important;
   border-color: transparent !important;
+}
+
+/* ════════════════ Lot du 14/12 (3) ════════════════ */
+
+/* Aperçu d'un événement : titre beaucoup plus grand */
+[data-component='event-preview'] [class*='_title_'] {
+  font-family: var(--font-serif) !important;
+  font-size: calc(22px * var(--font-scale, 1)) !important;
+  line-height: 1.25 !important;
+  white-space: normal !important;
+}
+
+/* Bouton Save / Create : tuile carrée, à droite */
+[data-component='modal-save'] {
+  min-width: 0 !important;
+  width: 36px !important;
+  height: 36px !important;
+  padding: 0 !important;
+  margin-left: auto !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+}
+
+/* Cases à cocher : fond vert et coche blanche */
+input[type='checkbox'] {
+  -webkit-appearance: none;
+  appearance: none;
+  display: inline-grid;
+  place-content: center;
+  border: 1.5px solid #5a5a5a;
+  border-radius: 4px;
+  background-color: var(--canvas);
+  cursor: pointer;
+}
+
+input[type='checkbox']:checked {
+  border-color: var(--accent);
+  background: var(--accent) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='3.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 6 9 17l-5-5'/%3E%3C/svg%3E") center / 75% no-repeat;
+}
+
+/* ── Contacts ── */
+/* Fiche du contact : décollée de la liste, coins arrondis partout */
+[class*='_detailContent_'] {
+  padding-left: 16px !important;
+}
+
+[class*='_detailContent_'] [class*='_hero_'] {
+  border-radius: var(--radius-lg) !important;
+  border-left: 1px solid var(--line) !important;
+  margin-top: 16px !important;
+  margin-bottom: 16px !important;
+}
+
+/* Même espacement partout entre les tuiles */
+[class*='_detailContent_'] [class*='_body_'] {
+  padding-left: 0 !important;
+  gap: 16px !important;
+}
+
+[class*='_bodyMain_'],
+[class*='_bodyAside_'] {
+  gap: 16px !important;
+}
+
+/* Tuile anniversaire : même couleur que les autres tuiles */
+[class*='_birthdayCard_'] {
+  background: var(--panel) !important;
+  border: 1px solid var(--line) !important;
+}
+
+/* Fenêtre de suppression : texte blanc sur les boutons rouges */
+button[class*='_deleteButton_'] {
+  color: #fff !important;
 }
