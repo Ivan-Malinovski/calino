@@ -75,7 +75,7 @@ describe('EventFormFields', () => {
 
   const renderWithMoreOptions = (props = {}) => {
     const utils = render(<EventFormFields {...defaultProps} {...props} />)
-    fireEvent.click(screen.getByRole('button', { name: /more/i }))
+    fireEvent.click(screen.getByRole('button', { name: 'Details' }))
     return utils
   }
 

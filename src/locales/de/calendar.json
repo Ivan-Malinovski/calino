@@ -566,6 +566,19 @@
     "accountProtocol": "Kontoprotokoll"
   },
   "ui": {
+    "relatedItems": {
+      "search": "Aufgabe oder Termin suchen…",
+      "close": "Verknüpfungssuche schließen",
+      "add": "Verknüpft mit · Verknüpfung hinzufügen",
+      "start": "＋ Aufgabe oder Termin verknüpfen",
+      "unlink": "Verknüpfung mit {{name}} aufheben",
+      "less": "Weniger",
+      "moreCount": "+{{count}} weitere",
+      "results": "Suchergebnisse",
+      "link": "{{name}} verknüpfen",
+      "more": "Mehr anzeigen",
+      "empty": "Keine Treffer für diesen Tag"
+    },
     "noTitle": "(Kein Titel)",
     "reminderTitle": "Erinnerung",
     "aiImport": {

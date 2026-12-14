@@ -122,7 +122,7 @@
 /* Keep values prominent, quiet until an optional action is requested. */
 .event-detail-extras {
   display: flex;
-  align-items: baseline;
+  align-items: center;
   flex-wrap: wrap;
   gap: 6px 16px;
 }

@@ -566,6 +566,19 @@
     }
   },
   "ui": {
+    "relatedItems": {
+      "search": "查找任务或日程…",
+      "close": "关闭关联搜索",
+      "add": "关联项目 · 添加关联",
+      "start": "＋ 关联任务或日程",
+      "unlink": "取消关联 {{name}}",
+      "less": "收起",
+      "moreCount": "另有 {{count}} 项",
+      "results": "搜索结果",
+      "link": "关联 {{name}}",
+      "more": "显示更多",
+      "empty": "当天没有匹配项"
+    },
     "noTitle": "（无标题）",
     "reminderTitle": "提醒",
     "aiImport": {

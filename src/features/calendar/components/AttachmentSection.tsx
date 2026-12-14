@@ -172,7 +172,7 @@ export function AttachmentSection({
       )}
 
       <label className={compact ? styles.addAttachmentButtonCompact : styles.addAttachmentButton}>
-        {compact && <Paperclip size={15} aria-hidden="true" />}
+        {compact && <Paperclip size={13} strokeWidth={1.75} aria-hidden="true" />}
         <span>{compact ? t('ui.attachments.attach') : t('ui.attachments.add')}</span>
         <input type="file" className={styles.hiddenFileInput} multiple onChange={handleAdd} />
       </label>

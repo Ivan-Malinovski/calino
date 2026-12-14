@@ -566,6 +566,19 @@
     }
   },
   "ui": {
+    "relatedItems": {
+      "search": "Zoek een taak of afspraak…",
+      "close": "Zoeken sluiten",
+      "add": "Gerelateerd aan · Koppeling toevoegen",
+      "start": "＋ Taak of afspraak koppelen",
+      "unlink": "{{name}} ontkoppelen",
+      "less": "Minder",
+      "moreCount": "+{{count}} meer",
+      "results": "Zoekresultaten",
+      "link": "{{name}} koppelen",
+      "more": "Meer tonen",
+      "empty": "Geen resultaten voor deze dag"
+    },
     "noTitle": "(Geen titel)",
     "reminderTitle": "Herinnering",
     "aiImport": {

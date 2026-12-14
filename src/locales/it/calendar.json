@@ -566,6 +566,19 @@
     }
   },
   "ui": {
+    "relatedItems": {
+      "search": "Cerca attività o eventi…",
+      "close": "Chiudi la ricerca",
+      "add": "Collegato a · Aggiungi collegamento",
+      "start": "＋ Collega attività o evento",
+      "unlink": "Scollega {{name}}",
+      "less": "Meno",
+      "moreCount": "+{{count}} altri",
+      "results": "Risultati della ricerca",
+      "link": "Collega {{name}}",
+      "more": "Mostra altri",
+      "empty": "Nessun risultato per questo giorno"
+    },
     "noTitle": "(Senza titolo)",
     "reminderTitle": "Promemoria",
     "aiImport": {

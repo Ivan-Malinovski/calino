@@ -434,7 +434,7 @@ export function EventFormFields({
         )
       })()}
 
-      <div className={styles.row}>
+      <div className={`${styles.row} ${styles.checksRow}`}>
         <label className={styles.checkbox}>
           <input
             type="checkbox"
@@ -461,18 +461,6 @@ export function EventFormFields({
           onClick={() => setAdvancedOpen(!moreOpen)}
           aria-expanded={moreOpen}
           aria-controls={advancedOptionsId}
-          aria-label={
-            attendees.length > 0
-              ? t(
-                  moreOpen
-                    ? 'modals.eventForm.hideMoreOptionsWithGuests'
-                    : 'modals.eventForm.showMoreOptionsWithGuests',
-                  { count: attendees.length }
-                )
-              : t(
-                  moreOpen ? 'modals.eventForm.hideMoreOptions' : 'modals.eventForm.showMoreOptions'
-                )
-          }
           data-component="event-advanced-toggle"
         >
           <svg
@@ -490,7 +478,7 @@ export function EventFormFields({
           >
             <path d="M6 9l6 6 6-6" />
           </svg>
-          <span style={{ fontSize: '12px', marginLeft: '4px' }}>{t('modals.eventForm.more')}</span>
+          <span>{t('modals.eventForm.more')}</span>
         </button>
       </div>
 

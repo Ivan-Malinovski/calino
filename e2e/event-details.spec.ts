@@ -77,7 +77,16 @@ test('searches related items without rendering every candidate in the event form
   await toggle.click()
   await toggle.scrollIntoViewIfNeeded()
   await expect(dialog.getByRole('button', { name: 'Review design 1', exact: true })).toHaveCount(0)
-  await dialog.getByRole('button', { name: /link task or event/i }).click()
+  const link = dialog.getByRole('button', { name: /link task or event/i })
+  const attach = dialog.getByText('Attach files', { exact: true })
+  function textTop(node: HTMLElement | SVGElement) {
+    const range = document.createRange()
+    range.selectNodeContents(node)
+    return range.getBoundingClientRect().top
+  }
+  const [linkTop, attachTop] = await Promise.all([link.evaluate(textTop), attach.evaluate(textTop)])
+  expect(Math.abs(linkTop - attachTop)).toBeLessThanOrEqual(1)
+  await link.click()
   await dialog.getByRole('searchbox').fill('Design 25')
   await dialog.getByRole('button', { name: 'Link Review design 25', exact: true }).click()
   await expect(dialog.getByRole('button', { name: 'Unlink Review design 25' })).toBeVisible()
@@ -87,5 +96,53 @@ test('searches related items without rendering every candidate in the event form
   await page.keyboard.press('ArrowDown')
   await page.keyboard.press('Enter')
   await expect(travel).toContainText('5 min')
-  await expect(dialog.getByText('Attach files', { exact: true })).toBeVisible()
+  await expect(attach).toBeVisible()
+})
+
+test('keeps the event controls compact with 46 guests in dark mode', async ({ page }) => {
+  await clearState(page)
+  await page.emulateMedia({ colorScheme: 'dark' })
+  const day = todayLocal()
+  await seedEvents(page, [
+    {
+      id: 'large-meeting',
+      title: 'Large meeting',
+      start: `${day}T14:00:00`,
+      end: `${day}T15:00:00`,
+      attendees: Array.from({ length: 46 }, (_, i) => ({ email: `guest${i}@example.com` })),
+    },
+  ])
+  await page.goto('/week')
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark')
+  await page.locator('[data-component="event-card"]', { hasText: 'Large meeting' }).first().click()
+  await page
+    .locator('[data-component="event-preview"]')
+    .getByRole('button', { name: /open event/i })
+    .click()
+  const dialog = page.getByRole('dialog').last()
+  const toggle = dialog.locator('[data-component="event-advanced-toggle"]')
+  await expect(toggle).toHaveText('Details')
+  await expect(toggle).toHaveAccessibleName('Details')
+  await expect(toggle).toHaveAccessibleDescription('')
+  await toggle.click()
+  await expect(toggle).toHaveText('Details')
+  await expect(toggle).toHaveAttribute('aria-expanded', 'true')
+  await expect(toggle).toHaveAccessibleDescription('')
+  const section = dialog.locator('[data-component="event-advanced-options"] > div')
+  await expect(section).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)')
+
+  const allDay = dialog.getByText('All day', { exact: true })
+  const row = await allDay.boundingBox()
+  const button = await toggle.boundingBox()
+  expect(Math.abs(row!.y + row!.height / 2 - (button!.y + button!.height / 2))).toBeLessThan(2)
+  for (const width of [1280, 375]) {
+    await page.setViewportSize({ width, height: 800 })
+    expect(
+      await allDay.evaluate((node) => {
+        const range = document.createRange()
+        range.selectNodeContents(node)
+        return range.getClientRects().length
+      })
+    ).toBe(1)
+  }
 })

@@ -566,6 +566,19 @@
     }
   },
   "ui": {
+    "relatedItems": {
+      "search": "Rechercher une tâche ou un événement…",
+      "close": "Fermer la recherche",
+      "add": "Associé à · Ajouter un lien",
+      "start": "＋ Associer une tâche ou un événement",
+      "unlink": "Dissocier {{name}}",
+      "less": "Moins",
+      "moreCount": "+{{count}} autres",
+      "results": "Résultats de recherche",
+      "link": "Associer {{name}}",
+      "more": "Afficher plus",
+      "empty": "Aucun résultat pour ce jour"
+    },
     "noTitle": "(Sans titre)",
     "reminderTitle": "Rappel",
     "aiImport": {

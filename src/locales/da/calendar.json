@@ -566,6 +566,19 @@
     "accountProtocol": "Kontoprotokol"
   },
   "ui": {
+    "relatedItems": {
+      "search": "Find en opgave eller begivenhed…",
+      "close": "Luk søgning",
+      "add": "Relateret til · Tilføj link",
+      "start": "＋ Tilknyt opgave eller begivenhed",
+      "unlink": "Fjern link til {{name}}",
+      "less": "Færre",
+      "moreCount": "+{{count}} flere",
+      "results": "Søgeresultater",
+      "link": "Tilknyt {{name}}",
+      "more": "Vis flere",
+      "empty": "Ingen resultater for denne dag"
+    },
     "noTitle": "(Ingen titel)",
     "reminderTitle": "Påmindelse",
     "aiImport": {
