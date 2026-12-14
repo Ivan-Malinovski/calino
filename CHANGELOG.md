@@ -4,6 +4,10 @@ All notable changes to Calino will be documented in this file.
 
 ## [Unreleased]
 
+### Added
+
+- **Calino runs as a desktop app on Windows and Linux.** Each release now includes Windows installers and a portable executable, plus a Linux AppImage, `.deb` and `.rpm`, and the repository has a Nix flake. The desktop app talks to CalDAV and CardDAV servers directly, so they need no CORS headers or proxy. Closing the window keeps Calino running in the system tray so reminders still arrive, and on Windows 11 the title bar follows your theme. See `desktop/README.md`.
+
 ### Fixed
 
 - **A long guest list no longer pushes the field for adding guests out of reach.** The field now sits above the list, the list scrolls on its own, and a guest you add is scrolled into view. Thanks to [@nrydanov](https://github.com/nrydanov).

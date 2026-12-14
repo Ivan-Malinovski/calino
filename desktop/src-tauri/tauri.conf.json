@@ -1,0 +1,45 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "Calino",
+  "mainBinaryName": "Calino",
+  "version": "../../package.json",
+  "identifier": "ski.malinov.calino",
+  "build": {
+    "devUrl": "http://localhost:5173",
+    "frontendDist": "../../dist",
+    "beforeDevCommand": "node scripts/icons.mjs && pnpm --dir .. dev",
+    "beforeBuildCommand": "node scripts/icons.mjs && pnpm --dir .. build"
+  },
+  "app": {
+    "withGlobalTauri": true,
+    "windows": [
+      {
+        "create": false,
+        "title": "Calino",
+        "width": 1280,
+        "height": 840,
+        "minWidth": 380,
+        "minHeight": 560
+      }
+    ],
+    "security": {
+      "csp": null
+    }
+  },
+  "bundle": {
+    "active": true,
+    "targets": "all",
+    "icon": [
+      "icons/32x32.png",
+      "icons/128x128.png",
+      "icons/128x128@2x.png",
+      "icons/icon.icns",
+      "icons/icon.ico"
+    ],
+    "windows": {
+      "nsis": {
+        "installMode": "currentUser"
+      }
+    }
+  }
+}
