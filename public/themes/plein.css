@@ -27,7 +27,7 @@
   --adjustable-text: #dddddd;            /* Primary text */
   --adjustable-muted-text: #8c8c8c;      /* Muted text */
   --adjustable-border: #28292b;          /* Borders */
-  --adjustable-radius: 15px;             /* Corner radius */
+  --adjustable-radius: 8px;              /* Corner radius */
   --adjustable-density: 1;               /* Density (0.8 à 1.2) */
   --adjustable-shadow-strength: 0;       /* Shadows (0 à 1) */
   --adjustable-event-tint: 100;          /* Event tint, en % */
@@ -98,7 +98,8 @@
   --color-info: var(--accent);
   --color-current-time: var(--color-error);
 
-  --hover-bg: color-mix(in srgb, var(--accent) 12%, transparent);
+  /* Survol dans le calendrier : gris clair au lieu de vert */
+  --hover-bg: color-mix(in srgb, var(--ink) 8%, transparent);
   --selected-bg: color-mix(in srgb, var(--accent) 20%, var(--canvas));
   --focus-ring: color-mix(in srgb, var(--accent) 35%, transparent);
   --chip-bg: color-mix(in srgb, var(--accent) 16%, transparent);
@@ -111,8 +112,8 @@
   --error-bg-strong: color-mix(in srgb, var(--color-error) 20%, transparent);
   --error-border: color-mix(in srgb, var(--color-error) 45%, transparent);
   --day-cell-today-bg: color-mix(in srgb, var(--accent) 14%, var(--canvas));
-  --day-cell-hover-bg: color-mix(in srgb, var(--accent) 10%, var(--canvas));
-  --day-number-hover-bg: color-mix(in srgb, var(--accent) 18%, var(--canvas));
+  --day-cell-hover-bg: color-mix(in srgb, var(--ink) 6%, var(--canvas));
+  --day-number-hover-bg: color-mix(in srgb, var(--ink) 14%, var(--canvas));
   --day-column-today-bg: color-mix(in srgb, var(--accent) 6%, var(--canvas));
 
   --color-overlay: rgb(0 0 0 / 0.68);
@@ -169,6 +170,8 @@
   --modal-border: var(--line);
   --modal-card-border: 1px solid var(--line);
   --popover-border: transparent;
+  /* Champs de saisie : plus sombres que les tuiles */
+  --color-bg-input: var(--canvas);
   --modal-save-shadow: none;
   --modal-save-shadow-hover: none;
   --modal-shadow: var(--shadow-card);
@@ -232,4 +235,79 @@ button[class*='_openBtn_'] {
 [data-component='sidebar'] [class*='_sidebarBrandName_']::after {
   content: 'Calendar';
   font-size: calc(27px * var(--font-scale, 1));
+}
+
+/* ── Champs (dates, heures, listes, texte) : plus sombres que les tuiles ── */
+[class*='_modalInput_'],
+input[class*='_input_'],
+textarea[class*='_textarea_'],
+select[class*='_select_'],
+[class*='_modalSelect_'] {
+  background-color: var(--canvas) !important;
+}
+
+/* ── Listes déroulantes : vertes comme les boutons au survol / à l'ouverture ── */
+select[class*='_select_']:hover,
+select[class*='_select_']:focus,
+[class*='_modalSelect_']:hover,
+[class*='_modalSelect_']:focus,
+[class*='_modalSelect_'][aria-expanded='true'] {
+  background-color: var(--accent) !important;
+  color: #fff !important;
+  border-color: var(--accent) !important;
+}
+
+/* ── Croix de fermeture : rond rouge foncé, croix blanche ── */
+[class*='_modalClose_'],
+[data-component='event-preview'] button[class*='_closeBtn_'] {
+  background: #9b2c24 !important;
+  color: #fff !important;
+  box-shadow: none !important;
+}
+
+[class*='_modalClose_']:hover,
+[data-component='event-preview'] button[class*='_closeBtn_']:hover {
+  background: #7f231d !important;
+  color: #fff !important;
+}
+
+/* ── Titre « Nov 9 – 15 » / « December 2026 » : plus petit ── */
+[class*='_monthTitle_'],
+[class*='_viewTitle_'] {
+  font-size: calc(24px * var(--font-scale, 1)) !important;
+}
+
+[class*='_yearTitle_'] {
+  font-size: calc(18px * var(--font-scale, 1)) !important;
+}
+
+/* ── Menus à onglets : onglet sélectionné vert, texte blanc ── */
+/* Barre Month / Week / Agenda… */
+[data-component='view-switcher-indicator'] {
+  background: var(--accent) !important;
+  box-shadow: none !important;
+}
+
+[data-component='view-switcher'] [class*='_viewTabActive_'] {
+  color: #fff !important;
+}
+
+/* Choix du thème (Auto / Clair / Sombre) dans le menu rapide */
+[data-component='theme-mode-group'] [class*='_themeModeActive_'] {
+  background: var(--accent) !important;
+  color: #fff !important;
+  box-shadow: none !important;
+}
+
+/* Réglages : choix à onglets (12 h / 24 h, etc.) */
+button[class*='_segTabActive_'] {
+  background: var(--accent) !important;
+  color: #fff !important;
+  box-shadow: none !important;
+}
+
+/* Réglages : rubrique sélectionnée dans le menu de gauche */
+[class*='_navItemActive_'] {
+  background: var(--accent) !important;
+  color: #fff !important;
 }
