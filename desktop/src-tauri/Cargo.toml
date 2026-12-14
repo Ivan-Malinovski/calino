@@ -20,6 +20,9 @@ tauri-build = { version = "2.8.0", features = [] }
 tauri = { version = "2.13.0", features = ["tray-icon"] }
 tauri-plugin-http = "2"
 tauri-plugin-notification = "2"
+# Only its `open_url` function; registering the plugin would add a second
+# link handler in the page (see src/links.rs).
+tauri-plugin-opener = "2"
 tauri-plugin-single-instance = "2"
 
 [target.'cfg(windows)'.dependencies]

@@ -14,6 +14,7 @@
     "withGlobalTauri": true,
     "windows": [
       {
+        "create": false,
         "title": "Calino",
         "width": 1280,
         "height": 840,

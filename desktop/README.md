@@ -73,6 +73,8 @@ On NVIDIA GPUs, if the window stays blank, start it with
   continue. Quit from the tray menu to exit. Starting Calino again while it
   runs brings the existing window back.
 - On Windows 11 the title bar takes the colours of the active theme.
+- Web, email and phone links open in your default browser, mail or phone app.
+  Other kinds of link, including app links such as `obsidian://`, do nothing.
 
 ### Where your data lives
 
@@ -121,6 +123,7 @@ Windows the portable executable is `desktop/src-tauri/target/release/Calino.exe`
 |---|---|
 | `shim/fetch-bridge.js` | Injected before the app loads. Routes the app's cross-origin `fetch` calls through Tauri's Rust HTTP client, so CalDAV/CardDAV work without CORS and with WebDAV methods (`PROPFIND`, `REPORT`, ...). |
 | `shim/titlebar.js` | Windows 11 only: sends the active theme's colours to `src-tauri/src/titlebar.rs`, which tints the native title bar. |
+| `src-tauri/src/links.rs` | Opens links in the browser, mail or phone app instead of the app window. |
 | `src-tauri/src/tray.rs` | Close-to-tray, the tray menu, and the one-time "still running" notice. |
 | `src-tauri/` | The rest of the Tauri shell: window config, HTTP/notification/single-instance plugins, permissions. |
 | `scripts/icons.mjs` | Generates `src-tauri/icons/` from `public/calino-icon.svg` before each dev run or build. |

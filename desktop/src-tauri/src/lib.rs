@@ -1,3 +1,4 @@
+mod links;
 mod titlebar;
 mod tray;
 
@@ -25,7 +26,10 @@ pub fn run() {
         .plugin(tauri_plugin_notification::init())
         .plugin(shim)
         .invoke_handler(tauri::generate_handler![titlebar::set_titlebar_colors])
-        .setup(|app| Ok(tray::create(app.handle())?))
+        .setup(|app| {
+            links::create_main_window(app)?;
+            Ok(tray::create(app.handle())?)
+        })
         .on_window_event(tray::on_window_event)
         .run(tauri::generate_context!())
         .expect("error while running Calino");
