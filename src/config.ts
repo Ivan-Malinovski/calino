@@ -8,7 +8,7 @@ export const config = {
   privacyPolicyUrl: '/privacy',
   defaultView: 'month' as const,
   defaultLightTheme: 'built-in',
-  defaultDarkTheme: 'built-in',
+  defaultDarkTheme: 'plein',
   enableServiceWorker: import.meta.env.CALINO_ENABLE_SW === 'true',
 }
 

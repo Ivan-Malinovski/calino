@@ -267,39 +267,6 @@ select[class*='_select_']:focus,
   border-color: var(--accent) !important;
 }
 
-/* ── Croix de la fenêtre d'édition : rond rouge, croix blanche dessinée ── */
-[class*='_modalClose_'] {
-  position: relative !important;
-  background: #c9483e !important;
-  color: #fff !important;
-  box-shadow: none !important;
-  font-size: 0 !important;
-}
-
-[class*='_modalClose_']:hover {
-  background: #b03d34 !important;
-}
-
-[class*='_modalClose_']::before,
-[class*='_modalClose_']::after {
-  content: '';
-  position: absolute;
-  top: 50%;
-  left: 50%;
-  width: 12px;
-  height: 2px;
-  border-radius: 1px;
-  background: #fff;
-}
-
-[class*='_modalClose_']::before {
-  transform: translate(-50%, -50%) rotate(45deg);
-}
-
-[class*='_modalClose_']::after {
-  transform: translate(-50%, -50%) rotate(-45deg);
-}
-
 /* ── Croix de l'aperçu : juste une croix blanche, sans cadre ── */
 [data-component='event-preview'] button[class*='_closeBtn_'],
 [data-component='event-preview'] button[class*='_closeBtn_']:hover {
@@ -525,23 +492,6 @@ button[class*='_deleteButton_'] ~ button[class*='_cancelButton_'] {
   display: none !important;
 }
 
-/* 5 · Bouton Save / Create : une coche blanche à la place du texte */
-[data-component='modal-save'] > span {
-  font-size: 0 !important;
-  display: inline-flex !important;
-  align-items: center;
-  justify-content: center;
-}
-
-[data-component='modal-save']:not([aria-busy='true']) > span::before {
-  content: '';
-  width: 20px;
-  height: 20px;
-  background: #fff;
-  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 6 9 17l-5-5'/%3E%3C/svg%3E") center / contain no-repeat;
-  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 6 9 17l-5-5'/%3E%3C/svg%3E") center / contain no-repeat;
-}
-
 /* 6 · Listes (heures, fuseaux, rappels…) : élément survolé / sélectionné en vert plein */
 [class*='_timePickerOption_']:hover,
 [class*='_timePickerOptionActive_'],
@@ -612,18 +562,6 @@ button[class*='_deleteButton_'] ~ button[class*='_cancelButton_'] {
   white-space: normal !important;
 }
 
-/* Bouton Save / Create : tuile carrée, à droite */
-[data-component='modal-save'] {
-  min-width: 0 !important;
-  width: 36px !important;
-  height: 36px !important;
-  padding: 0 !important;
-  margin-left: auto !important;
-  display: inline-flex !important;
-  align-items: center !important;
-  justify-content: center !important;
-}
-
 /* Cases à cocher : fond vert et coche blanche */
 input[type='checkbox'] {
   -webkit-appearance: none;
@@ -650,7 +588,7 @@ input[type='checkbox']:checked {
 [class*='_detailContent_'] [class*='_hero_'] {
   border-radius: var(--radius-lg) !important;
   border-left: 1px solid var(--line) !important;
-  margin-top: 16px !important;
+  margin-top: 0 !important;
   margin-bottom: 16px !important;
 }
 
@@ -674,4 +612,193 @@ input[type='checkbox']:checked {
 /* Fenêtre de suppression : texte blanc sur les boutons rouges */
 button[class*='_deleteButton_'] {
   color: #fff !important;
+}
+
+/* ════════════════ Lot du 14/12 (4) ════════════════ */
+
+/* ── Tous les boutons d'enregistrement : tuile verte + coche blanche ── */
+/* Fenêtre d'édition d'un événement et fiche contact : tuile carrée à droite */
+button[class*='_modalSave_'] {
+  position: relative !important;
+  min-width: 0 !important;
+  width: 36px !important;
+  height: 36px !important;
+  padding: 0 !important;
+  margin-left: auto !important;
+  font-size: 0 !important;
+  background: var(--accent) !important;
+  box-shadow: none !important;
+}
+
+button[class*='_modalSave_'] > span:not([class*='Spinner']) {
+  display: none !important;
+}
+
+/* Fenêtre « modifications non enregistrées » : bouton Save pleine largeur */
+[data-component='unsaved-changes-save'] {
+  position: relative !important;
+  font-size: 0 !important;
+  background: var(--accent) !important;
+  color: #fff !important;
+  border: none !important;
+  min-height: 40px;
+}
+
+/* Réglages › Catégories › règle en cours de modification : bouton Save */
+select + button[class*='_actionBtn_'] {
+  position: relative !important;
+  font-size: 0 !important;
+  width: 32px !important;
+  min-width: 32px !important;
+  height: 32px !important;
+  padding: 0 !important;
+  background: var(--accent) !important;
+  border-color: var(--accent) !important;
+}
+
+button[class*='_modalSave_']:not([aria-busy='true'])::after,
+[data-component='unsaved-changes-save']::after,
+select + button[class*='_actionBtn_']::after {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 20px;
+  height: 20px;
+  transform: translate(-50%, -50%);
+  background: #fff;
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 6 9 17l-5-5'/%3E%3C/svg%3E") center / contain no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 6 9 17l-5-5'/%3E%3C/svg%3E") center / contain no-repeat;
+}
+
+/* ── Toutes les croix de fermeture : juste une croix blanche ── */
+button[aria-label='Close'],
+button[aria-label='Fermer'],
+[class*='_modalClose_'] {
+  background: transparent !important;
+  border: none !important;
+  box-shadow: none !important;
+  color: #fff !important;
+}
+
+button[aria-label='Close']:hover,
+button[aria-label='Fermer']:hover,
+[class*='_modalClose_']:hover {
+  background: transparent !important;
+  opacity: 0.75;
+}
+
+/* La croix de la fenêtre d'édition est un caractère « × » mal centré :
+   on la redessine en CSS */
+[class*='_modalClose_'] {
+  position: relative !important;
+  font-size: 0 !important;
+}
+
+[class*='_modalClose_']::before,
+[class*='_modalClose_']::after {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 14px;
+  height: 2px;
+  border-radius: 1px;
+  background: #fff;
+}
+
+[class*='_modalClose_']::before {
+  transform: translate(-50%, -50%) rotate(45deg);
+}
+
+[class*='_modalClose_']::after {
+  transform: translate(-50%, -50%) rotate(-45deg);
+}
+
+/* ── Contacts ── */
+/* Liste : 4 coins arrondis */
+[class*='_clist_'] {
+  border-radius: var(--radius-lg) !important;
+}
+
+/* Ni la liste ni la fiche ne touchent le bas de la page */
+[class*='_contactsPage_'] {
+  padding-bottom: 16px !important;
+  box-sizing: border-box !important;
+}
+
+/* Tuile anniversaire : même arrondi que les autres */
+[class*='_birthdayCard_'] {
+  border-radius: var(--radius-md) !important;
+}
+
+/* ── Barre latérale ── */
+/* Pas de section Tasks */
+[data-component='tasks-section'] {
+  display: none !important;
+}
+
+/* Catégories : toujours affichées, sans flèche ni fond coloré */
+[data-component='category-section-toggle'] {
+  pointer-events: none !important;
+}
+
+[data-component='category-section-toggle'] svg {
+  display: none !important;
+}
+
+[class*='_categoryCard_'] {
+  position: static !important;
+  background: transparent !important;
+  border: none !important;
+  box-shadow: none !important;
+  margin: 0 !important;
+  max-height: none !important;
+}
+
+/* ── Vue List (ex-Agenda) : pas de bordure autour de la page ── */
+[class*='_container_']:has([data-component^='agenda-']) {
+  border: none !important;
+}
+
+/* ── Fenêtre « +N more » : pas de pastille devant les événements ── */
+[data-component='day-events-popup'] [class*='_colorDot_'] {
+  display: none !important;
+}
+
+/* ── Lieux (liens vers la carte) : gris clair, sans soulignement ── */
+a[href*='google.com/maps'],
+a[href*='openstreetmap.org'],
+a[href*='maps.apple.com'],
+a[href*='bing.com/maps'] {
+  color: var(--ink-2) !important;
+  text-decoration: none !important;
+}
+
+a[href*='google.com/maps']:hover,
+a[href*='openstreetmap.org']:hover,
+a[href*='maps.apple.com']:hover,
+a[href*='bing.com/maps']:hover {
+  color: var(--ink) !important;
+}
+
+/* ── Survol et clic sur les cases : le même gris partout ── */
+[class*='_cell_']:hover,
+[class*='_cell_']:active {
+  background: var(--hover-bg) !important;
+}
+
+[class*='_day_']:active {
+  background: var(--day-cell-hover-bg) !important;
+}
+
+[class*='_dropTarget_'],
+[class*='_createSelecting_'] {
+  background: var(--hover-bg) !important;
+}
+
+/* ── Vues semaine et jour : ligne grise à chaque heure (horizontale seulement) ── */
+[class*='_dayColumn_'] [class*='_cell_'],
+[class*='_hourRow_'] {
+  border-bottom: 1px solid #333436 !important;
 }

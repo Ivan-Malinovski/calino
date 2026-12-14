@@ -9,7 +9,7 @@ export const DEFAULT_CATEGORY_STYLE_RULES: CategoryStyleRule[] = [
     treatment: 'important',
     font: 'inherit',
     color: '#b64248',
-    enabled: true,
+    enabled: false,
   },
   {
     id: 'tentative',
@@ -17,7 +17,7 @@ export const DEFAULT_CATEGORY_STYLE_RULES: CategoryStyleRule[] = [
     treatment: 'travel',
     font: 'inherit',
     color: '#607fa3',
-    enabled: true,
+    enabled: false,
   },
 ]
 

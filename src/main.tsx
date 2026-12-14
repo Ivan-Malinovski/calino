@@ -11,7 +11,7 @@ import { startDynamicFavicon } from './lib/dynamicFavicon'
 
 // Browser tab icon: current local day. No-ops on Capacitor; index.html keeps
 // /calino-icon.svg as the no-JavaScript fallback.
-startDynamicFavicon()
+// startDynamicFavicon() // désactivé : l'onglet affiche le logo servi par Caddy
 
 // Register service worker when enabled (requires self-hosting with proper CSP headers)
 if (config.enableServiceWorker && 'serviceWorker' in navigator) {

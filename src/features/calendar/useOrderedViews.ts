@@ -30,7 +30,10 @@ export function useVisibleViews(): ViewMeta[] {
     () =>
       ordered.filter(
         (v) =>
-          (journalEnabled || v.value !== 'journal') && (contactsEnabled || v.value !== 'contacts')
+          (journalEnabled || v.value !== 'journal') &&
+          (contactsEnabled || v.value !== 'contacts') &&
+          v.value !== 'todo' &&
+          v.value !== 'year'
       ),
     [ordered, journalEnabled, contactsEnabled]
   )
