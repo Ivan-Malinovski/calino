@@ -272,14 +272,22 @@ select[class*='_select_']:focus,
   color: #fff !important;
 }
 
-/* ── Titre « Nov 9 – 15 » / « December 2026 » : plus petit ── */
+/* ── Titre « Dec 14 – 20 » / « December 2026 » : plus petit et centré ── */
 [class*='_monthTitle_'],
 [class*='_viewTitle_'] {
-  font-size: calc(24px * var(--font-scale, 1)) !important;
+  font-size: calc(22px * var(--font-scale, 1)) !important;
+  line-height: 1 !important;
 }
 
 [class*='_yearTitle_'] {
-  font-size: calc(18px * var(--font-scale, 1)) !important;
+  font-size: calc(16px * var(--font-scale, 1)) !important;
+}
+
+/* Calino descend le titre de 5 px pour son ancienne police ;
+   avec Poppins, on l'aligne au centre du bloc Today */
+[class*='_titleGroup_'] {
+  top: 0 !important;
+  align-self: center !important;
 }
 
 /* ── Menus à onglets : onglet sélectionné vert, texte blanc ── */
