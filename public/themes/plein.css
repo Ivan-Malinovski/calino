@@ -87,7 +87,8 @@
   --color-primary-hover: var(--color-accent-hover);
   --color-primary-light: var(--accent-soft);
 
-  --color-success: #69db7c;
+  /* Vert de confirmation (bouton ✓ de l'aperçu…) : le vert du thème */
+  --color-success: #7dbc25;
   --color-success-light: color-mix(in srgb, var(--color-success) 16%, transparent);
   --color-warning: #ffd43b;
   --color-warning-text: #f7d774;
@@ -112,10 +113,11 @@
   --error-bg: color-mix(in srgb, var(--color-error) 12%, transparent);
   --error-bg-strong: color-mix(in srgb, var(--color-error) 20%, transparent);
   --error-border: color-mix(in srgb, var(--color-error) 45%, transparent);
-  --day-cell-today-bg: color-mix(in srgb, var(--accent) 14%, var(--canvas));
+  /* Aujourd'hui : pas de fond coloré, la pastille verte suffit */
+  --day-cell-today-bg: transparent;
   --day-cell-hover-bg: color-mix(in srgb, var(--ink) 6%, var(--canvas));
   --day-number-hover-bg: color-mix(in srgb, var(--ink) 14%, var(--canvas));
-  --day-column-today-bg: color-mix(in srgb, var(--accent) 6%, var(--canvas));
+  --day-column-today-bg: transparent;
 
   --color-overlay: rgb(0 0 0 / 0.68);
   --color-focus: var(--accent);
@@ -164,8 +166,9 @@
   --event-ink-2: var(--ink-2);
   --event-ink-3: var(--ink-3);
   --modal-bg: var(--panel);
-  /* Menus et aperçus : un gris un cran plus clair que les tuiles, sans bordure */
-  --popover-bg: #36383c;
+  /* Menus et aperçus : même gris que les tuiles, sans bordure
+     (l'aperçu d'événement assombrit le calendrier derrière lui, voir plus bas) */
+  --popover-bg: var(--panel);
   --modal-scrim: var(--color-overlay);
   --modal-blur: blur(4px);
   --modal-border: var(--line);
@@ -209,9 +212,15 @@ button[class*='_primary_'] {
   box-shadow: none !important;
 }
 
-/* « Open event » en gras */
+/* « Open event » : bouton gris, texte blanc en gras */
 button[class*='_openBtn_'] {
+  background: #424141 !important;
+  color: #fff !important;
   font-weight: 600 !important;
+}
+
+button[class*='_openBtn_']:hover {
+  background: #4f4e4e !important;
 }
 
 /* ── Bouton Today : tuile verte pleine, texte blanc, sans bordure ── */
@@ -258,18 +267,54 @@ select[class*='_select_']:focus,
   border-color: var(--accent) !important;
 }
 
-/* ── Croix de fermeture : rond rouge, croix blanche ── */
-[class*='_modalClose_'],
-[data-component='event-preview'] button[class*='_closeBtn_'] {
+/* ── Croix de la fenêtre d'édition : rond rouge, croix blanche dessinée ── */
+[class*='_modalClose_'] {
+  position: relative !important;
   background: #c9483e !important;
+  color: #fff !important;
+  box-shadow: none !important;
+  font-size: 0 !important;
+}
+
+[class*='_modalClose_']:hover {
+  background: #b03d34 !important;
+}
+
+[class*='_modalClose_']::before,
+[class*='_modalClose_']::after {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 12px;
+  height: 2px;
+  border-radius: 1px;
+  background: #fff;
+}
+
+[class*='_modalClose_']::before {
+  transform: translate(-50%, -50%) rotate(45deg);
+}
+
+[class*='_modalClose_']::after {
+  transform: translate(-50%, -50%) rotate(-45deg);
+}
+
+/* ── Croix de l'aperçu : juste une croix blanche, sans cadre ── */
+[data-component='event-preview'] button[class*='_closeBtn_'],
+[data-component='event-preview'] button[class*='_closeBtn_']:hover {
+  background: transparent !important;
   color: #fff !important;
   box-shadow: none !important;
 }
 
-[class*='_modalClose_']:hover,
 [data-component='event-preview'] button[class*='_closeBtn_']:hover {
-  background: #b03d34 !important;
-  color: #fff !important;
+  opacity: 0.75;
+}
+
+/* ── Aperçu d'événement : le calendrier s'assombrit derrière ── */
+[data-component='event-preview'] {
+  box-shadow: 0 0 0 200vmax rgba(0, 0, 0, 0.5) !important;
 }
 
 /* ── Titre « Dec 14 – 20 » / « December 2026 » : plus petit et centré ── */
@@ -315,14 +360,13 @@ button[class*='_segTabActive_'] {
   box-shadow: none !important;
 }
 
-/* Réglages : rubrique sélectionnée dans le menu de gauche */
+/* Réglages : rubrique sélectionnée dans le menu de gauche (gris) */
 [class*='_navItemActive_'] {
-  background: var(--accent) !important;
+  background: #424141 !important;
   color: #fff !important;
 }
 
 /* ── Boutons « vert transparent » → vert plein, texte blanc ── */
-button[class*='_back_'],
 [class*='_categoryChipSelected_'],
 [class*='_reminderChip_'],
 [class*='_viewDropdownItemActive_'],
@@ -334,8 +378,15 @@ button[class*='_back_'],
   color: #fff !important;
 }
 
+/* « Back to Calendar » : gris, texte blanc */
+button[class*='_back_'] {
+  background: #424141 !important;
+  border-color: #424141 !important;
+  color: #fff !important;
+}
+
 button[class*='_back_']:hover {
-  background: var(--color-accent-hover) !important;
+  background: #4f4e4e !important;
   box-shadow: none !important;
 }
 
@@ -359,4 +410,99 @@ button[class*='_back_']:hover {
 [data-component='event-preview'] button[class*='_deleteBtn_'] svg {
   width: 20px !important;
   height: 20px !important;
+}
+
+/* ── Événements : sans barre foncée à gauche, plus de place pour le texte ── */
+[data-component='event-card']::before {
+  display: none !important;
+}
+
+[data-component='event-card'] {
+  padding-left: 8px !important;
+}
+
+/* ── Lieu à la ligne, sous l'heure ── */
+[data-component='event-card'] [class*='_meta_'] {
+  flex-wrap: wrap !important;
+  row-gap: 0 !important;
+}
+
+[data-component='event-card'] [class*='_metaDot_'] {
+  display: none !important;
+}
+
+[data-component='event-card'] [class*='_meta_'] [class*='_location_'] {
+  flex-basis: 100% !important;
+}
+
+/* ── Plus d'espace entre la pastille du jour et les événements de la journée ── */
+[class*='_allDayEventsInHeader_'] {
+  margin-top: 8px !important;
+}
+
+/* ── Poubelle de l'aperçu : autre icône (poubelle à rayures) ── */
+[data-component='event-preview'] button[class*='_deleteBtn_'] svg {
+  display: none !important;
+}
+
+[data-component='event-preview'] button[class*='_deleteBtn_']::before {
+  content: '';
+  width: 20px;
+  height: 20px;
+  background: currentColor;
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 6h18'/%3E%3Cpath d='M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6'/%3E%3Cpath d='M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2'/%3E%3Cpath d='M10 11v6'/%3E%3Cpath d='M14 11v6'/%3E%3C/svg%3E") center / contain no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 6h18'/%3E%3Cpath d='M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6'/%3E%3Cpath d='M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2'/%3E%3Cpath d='M10 11v6'/%3E%3Cpath d='M14 11v6'/%3E%3C/svg%3E") center / contain no-repeat;
+}
+
+/* ── Bouton « + » de « Sometime this week » : croix bien centrée ── */
+[data-component='week-task-add'] {
+  position: relative !important;
+  font-size: 0 !important;
+}
+
+[data-component='week-task-add']::before,
+[data-component='week-task-add']::after {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 9px;
+  height: 1.5px;
+  border-radius: 1px;
+  background: currentColor;
+  transform: translate(-50%, -50%);
+}
+
+[data-component='week-task-add']::after {
+  transform: translate(-50%, -50%) rotate(90deg);
+}
+
+/* ── Fenêtres de choix (récurrence, suppression, modifications non enregistrées) ──
+   Choix en gris avec texte blanc, « Cancel » en bouton rouge */
+button[class*='_actionButton_'] {
+  background: #424141 !important;
+  color: #fff !important;
+  border: none !important;
+}
+
+button[class*='_actionButton_']:hover {
+  background: #4f4e4e !important;
+}
+
+button[class*='_cancelButton_'] {
+  background: #c9483e !important;
+  color: #fff !important;
+  border: 1px solid #c9483e !important;
+}
+
+button[class*='_cancelButton_']:hover {
+  background: #b03d34 !important;
+  border-color: #b03d34 !important;
+}
+
+/* Fenêtre de suppression : les boutons « supprimer » restent rouges,
+   donc « Cancel » y reste gris pour ne pas les confondre */
+button[class*='_deleteButton_'] ~ button[class*='_cancelButton_'] {
+  background: #424141 !important;
+  border-color: #424141 !important;
 }
