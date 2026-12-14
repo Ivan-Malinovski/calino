@@ -4,6 +4,10 @@ All notable changes to Calino will be documented in this file.
 
 ## [Unreleased]
 
+### Fixed
+
+- **The day and week grids highlight half-hour slots.** Hovering an empty time slot highlights the 30 minutes under the pointer instead of the whole hour, and clicking or dragging there starts the new event at :00 or :30, as Google Calendar does.
+
 ## [0.44.0] - 2026-12-14
 
 ### Calino on the desktop

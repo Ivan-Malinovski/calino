@@ -317,19 +317,37 @@
 }
 
 .cell {
+  position: relative;
   height: var(--hour-height, 60px);
   flex: none;
   border-bottom: 1px solid var(--line-2, rgba(var(--ink-raw), 0.05));
   cursor: pointer;
-  transition: background 0.12s ease;
   box-sizing: border-box;
 }
 
-.cell:hover {
+/* Two independent 30-minute hover targets inside each hour cell, matching
+   Google Calendar's half-hour slot highlight and click-to-create position. */
+.halfSlot {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 50%;
+  transition: background 0.12s ease;
+}
+
+.halfSlot:first-child {
+  top: 0;
+}
+
+.halfSlot:last-child {
+  bottom: 0;
+}
+
+.halfSlot:hover {
   background: var(--hover-bg);
 }
 
-.cell:active {
+.halfSlot:active {
   background: var(--accent-soft, #efe7db);
   transition-duration: 0.05s;
 }
