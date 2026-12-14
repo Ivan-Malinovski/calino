@@ -4,6 +4,12 @@ All notable changes to Calino will be documented in this file.
 
 ## [Unreleased]
 
+### Fixed
+
+- **Reminders no longer repeat after a sync re-parses them.** CalDAV assigns a new internal id to every alarm on each parse, so the saved “already shown” record never matched and the alert fired again on reload. Records are now keyed by the alarm’s offset and method, which survive a re-parse.
+
+- **Notifications can be dismissed.** Reminder and other toasts now carry a close button, alongside the existing action and auto-dismiss.
+
 ## [0.44.0] - 2026-12-14
 
 ### Calino on the desktop

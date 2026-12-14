@@ -209,9 +209,9 @@ export function useNotifications(): void {
             : toEventInstant(event.start, event.timezone)
           const reminderTime = new Date(startInstant.getTime() - reminder.minutesBefore * 60_000)
 
-          const reminderId = createNotificationId(event.id, reminder.id)
+          const notificationId = createNotificationId(event.id, reminder)
           const triggerTimestamp = reminderTime.getTime()
-          const previousTimestamp = history.get(reminderId) ?? persisted.get(reminderId)
+          const previousTimestamp = history.get(notificationId) ?? persisted.get(notificationId)
           const neverShown = previousTimestamp === undefined
 
           const inLiveWindow = isWithinInterval(reminderTime, {
@@ -231,8 +231,8 @@ export function useNotifications(): void {
             (neverShown || previousTimestamp !== triggerTimestamp)
 
           if (shouldFire) {
-            history.set(reminderId, triggerTimestamp)
-            fired.set(reminderId, triggerTimestamp)
+            history.set(notificationId, triggerTimestamp)
+            fired.set(notificationId, triggerTimestamp)
 
             const body = reminderBody(event)
 
@@ -240,6 +240,7 @@ export function useNotifications(): void {
 
             // Show in-app snooze toast
             toast(`⏰ ${event.title}`, {
+              id: notificationId,
               description: body,
               duration: 10000,
               action: {
@@ -260,6 +261,7 @@ export function useNotifications(): void {
       due.forEach((snoozed) => {
         showNotification(snoozed.title, snoozed.body, snoozed.eventId, snoozed.eventDate)
         toast(`⏰ ${snoozed.title}`, {
+          id: `snoozed-${snoozed.eventId}`,
           description: snoozed.body,
           duration: 8000,
           action: {

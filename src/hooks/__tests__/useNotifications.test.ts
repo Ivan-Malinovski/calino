@@ -19,8 +19,8 @@ vi.mock('@/lib/notifications', async (importOriginal) => {
   return {
     ...actual,
     showNotification: (...args: unknown[]) => mockShowNotification(...args),
-    createNotificationId: (eventId: string, reminderId: string) =>
-      `calino-${eventId}-${reminderId}`,
+    createNotificationId: (eventId: string, reminder: { minutesBefore: number; method: string }) =>
+      `calino-${eventId}-${reminder.minutesBefore}-${reminder.method}`,
     getDueSnoozedReminders: () => [],
     snoozeReminder: vi.fn(),
     getEffectiveReminders: (event: CalendarEvent) => event.reminders ?? [],
@@ -136,6 +136,33 @@ describe('useNotifications - Bug #81+90: shownReminders behavior', () => {
     // Advance time by one check interval — reminder should NOT fire again
     act(() => {
       vi.advanceTimersByTime(5 * 60_1000)
+    })
+
+    expect(mockShowNotification).toHaveBeenCalledTimes(1)
+  })
+
+  it('does not re-fire when a CalDAV re-parse changes the reminder id', () => {
+    // CalDAV parsing assigns a fresh Reminder.id on every pass. The dedup key
+    // must therefore come from the reminder's offset + method, not its id, or
+    // every sync/reload re-announces the same alarm.
+    vi.setSystemTime(new Date('2026-07-07T12:00:00Z'))
+    const eventStart = new Date('2026-07-07T10:00:00Z')
+    currentEvents = [
+      makeEvent('evt1', eventStart, {
+        reminders: [{ id: 'server-a', minutesBefore: 15, method: 'popup' }],
+      }),
+    ]
+
+    const { rerender } = renderHook(() => useNotifications())
+    expect(mockShowNotification).toHaveBeenCalledTimes(1)
+
+    currentEvents = [
+      makeEvent('evt1', eventStart, {
+        reminders: [{ id: 'server-b', minutesBefore: 15, method: 'popup' }],
+      }),
+    ]
+    act(() => {
+      rerender()
     })
 
     expect(mockShowNotification).toHaveBeenCalledTimes(1)
