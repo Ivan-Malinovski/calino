@@ -4,9 +4,14 @@ All notable changes to Calino will be documented in this file.
 
 ## [Unreleased]
 
-### Added
+### Calino on the desktop
 
-- **Calino runs as a desktop app on Windows and Linux.** Each release now includes Windows installers and a portable executable, plus a Linux AppImage, `.deb` and `.rpm`, and the repository has a Nix flake. The desktop app talks to CalDAV and CardDAV servers directly, so they need no CORS headers or proxy. Closing the window keeps Calino running in the system tray so reminders still arrive, and on Windows 11 the title bar follows your theme. See `desktop/README.md`.
+**The big news in this release: Calino now runs as a desktop app on Windows and Linux.** [@haykh](https://github.com/haykh) built it and contributed it to the project ([#309](https://github.com/Ivan-Malinovski/calino/issues/309), [#326](https://github.com/Ivan-Malinovski/calino/pull/326)). Thank you!
+
+- **No server, no proxy.** The desktop app talks to CalDAV and CardDAV servers directly, so they need no CORS headers.
+- **Reminders keep arriving.** Closing the window keeps Calino running in the system tray.
+- **At home on Windows 11.** The title bar follows your theme.
+- **Downloads:** Windows installers and a portable executable, plus a Linux AppImage, `.deb` and `.rpm`, attached to this release shortly after it is published. NixOS users can use the flake in [`desktop/`](https://github.com/Ivan-Malinovski/calino/tree/main/desktop).
 
 ### Fixed
 
@@ -14,33 +19,33 @@ All notable changes to Calino will be documented in this file.
 
 - **New events save to the server when the browser's time zone is UTC.** Saving failed before anything was sent, and the change stayed queued. This affected browsers set to UTC, including ones that report it for privacy, and `.ics` export of events stored in UTC.
 
-- **Quick add no longer saves a task to a calendar that only holds events.** If the default calendar cannot take tasks, the task goes to the Offline Calendar and the confirmation says so.
+- **Quick add no longer saves a task to a calendar that only holds events.** If the default calendar cannot take tasks, the task goes to the Offline Calendar and the confirmation says so. Thanks to [@anonymousduplex943](https://github.com/anonymousduplex943) for the report ([#310](https://github.com/Ivan-Malinovski/calino/issues/310)).
 
 - **A long guest list no longer pushes the field for adding guests out of reach.** The field now sits above the list, the list scrolls on its own, and a guest you add is scrolled into view. Thanks to [@nrydanov](https://github.com/nrydanov).
 
 - **Reloading the web app no longer repeats reminders you have already seen.** The browser forgot which reminders had fired, so every reload could show the last 12 hours of them again. Calino now remembers them, and a reminder you missed still arrives. Thanks to [@nrydanov](https://github.com/nrydanov).
 
-- **Saving or completing a task no longer changes its time or time zone.** Completing an occurrence of a task stored without a time zone rewrote it as UTC, so a 9 PM task in Los Angeles showed as 5 AM elsewhere. Editing a task stored in another time zone could move it by the difference. Calino now keeps each task in the format it was stored in, and the editor shows the day you see it due.
+- **Saving or completing a task no longer changes its time or time zone.** Completing an occurrence of a task stored without a time zone rewrote it as UTC, so a 9 PM task in Los Angeles showed as 5 AM elsewhere. Editing a task stored in another time zone could move it by the difference. Calino now keeps each task in the format it was stored in, and the editor shows the day you see it due. Thanks to [@karan](https://github.com/karan).
 
 - **An edited occurrence of a repeating event no longer turns into the whole series after a sync.** If its popup was open while a sync brought the change back from the server, Delete acted on the series and offered to remove all of it.
 
-- **A calendar color picked in Calino no longer reverts on the next sync.** Servers that reject or never store a calendar color used to reset it every time. A color changed by another client on the server is still picked up.
+- **A calendar color picked in Calino no longer reverts on the next sync.** Servers that reject or never store a calendar color used to reset it every time. A color changed by another client on the server is still picked up. Thanks to [@karan](https://github.com/karan).
 
-- **Pinch zooms the month and day views on phones.** A two-finger pinch on a touchscreen only worked in week view; it now scales month rows and day hours too.
+- **Pinch zooms the month and day views on phones.** A two-finger pinch on a touchscreen only worked in week view; it now scales month rows and day hours too. Thanks to [@karan](https://github.com/karan).
 
-- **Trackpad pinch zooms the calendar.** Pinching with two fingers on a Mac trackpad now zooms the month, week, and day views in Safari, which reports the gesture as WebKit gesture events instead of the ctrl+wheel that Chrome, Edge, and Firefox send. Month view scales its rows and scrolls once they no longer fit, including the adaptive Auto layout.
+- **Trackpad pinch zooms the calendar.** Pinching with two fingers on a Mac trackpad now zooms the month, week, and day views in Safari, which reports the gesture as WebKit gesture events instead of the ctrl+wheel that Chrome, Edge, and Firefox send. Month view scales its rows and scrolls once they no longer fit, including the adaptive Auto layout. Thanks to [@karan](https://github.com/karan).
 
-- **Preloaded accounts work with servers that do not allow cross-origin requests.** A CalDAV account in `calino.config.json` can now carry a `proxyUrl`, which the web app uses to check and sync it; without one, servers such as Fastmail or Nextcloud never appeared. The `/setup` page now writes the proxy you tested into the generated config, and an explicit Fastmail principal URL is no longer shortened to a collection that lists no calendars.
+- **Preloaded accounts work with servers that do not allow cross-origin requests.** A CalDAV account in `calino.config.json` can now carry a `proxyUrl`, which the web app uses to check and sync it; without one, servers such as Fastmail or Nextcloud never appeared. The `/setup` page now writes the proxy you tested into the generated config, and an explicit Fastmail principal URL is no longer shortened to a collection that lists no calendars. Thanks to [@karan](https://github.com/karan).
 
-- **Resync accounts actually re-fetches every calendar.** Clicking Settings → Data → Resync accounts while a sync was already running cleared the change cursors, but that sync wrote the same cursors straight back, so the next pass logged `skipped, ctag unchanged` and anything it had missed stayed missing. The reset now waits for the in-flight sync to finish before clearing the cursors.
+- **Resync accounts actually re-fetches every calendar.** Clicking Settings → Data → Resync accounts while a sync was already running cleared the change cursors, but that sync wrote the same cursors straight back, so the next pass logged `skipped, ctag unchanged` and anything it had missed stayed missing. The reset now waits for the in-flight sync to finish before clearing the cursors. Thanks to [@karan](https://github.com/karan).
 
 - **The browser favicon and the SVG icon now use the current Calino icon** ([#309](https://github.com/Ivan-Malinovski/calino/issues/309)). `calino-icon.svg` (the tab-icon fallback, and the icon other builds such as desktop wrappers take from the repository) and `favicon-96x96.png` still showed the original design. Installed web apps refresh their cached icons on the next update. Thanks to [@haykh](https://github.com/haykh) for spotting it.
 
 - **Docker images identify themselves as Calino** ([#301](https://github.com/Ivan-Malinovski/calino/issues/301)). The image inherited the OCI labels of its Caddy base image, so container managers listed it as Caddy and could not find Calino’s release notes. Both the app and proxy images now carry their own title, source, version and licence. Thanks to [@budbay](https://github.com/budbay) for the report.
 
-- **Daily repeating tasks show on the day they are due.** A repeating task is filed under its due day, but its occurrences are generated from their start days. When a task’s start date was a day or more before its due date, the day lookup never reached the occurrence that belongs to that day, so today’s task went missing from month, week and day views. The lookup now accounts for the whole start-to-due span.
+- **Daily repeating tasks show on the day they are due.** A repeating task is filed under its due day, but its occurrences are generated from their start days. When a task’s start date was a day or more before its due date, the day lookup never reached the occurrence that belongs to that day, so today’s task went missing from month, week and day views. The lookup now accounts for the whole start-to-due span. Thanks to [@karan](https://github.com/karan).
 
-- **A timed task lands on the day you see it due.** A daily task stored in `Etc/UTC` due 05:00 is due 21:00 the previous day in Los Angeles, but Calino filed it under its UTC day: the Tasks list said “Tomorrow” while showing today’s 9 pm time, and today’s cell in the calendar had no occurrence. Timed tasks are now bucketed by the home day; all-day dates stay literal.
+- **A timed task lands on the day you see it due.** A daily task stored in `Etc/UTC` due 05:00 is due 21:00 the previous day in Los Angeles, but Calino filed it under its UTC day: the Tasks list said “Tomorrow” while showing today’s 9 pm time, and today’s cell in the calendar had no occurrence. Timed tasks are now bucketed by the home day; all-day dates stay literal. Thanks to [@karan](https://github.com/karan).
 
 ## [0.43.0] - 2026-11-26
 
