@@ -172,7 +172,8 @@ builds on Windows and Linux, and attaches:
 
 `.github/workflows/desktop-check.yml` runs on changes to the desktop app or the
 web app's dependencies. It checks the Nix hash, runs the shell's tests and
-builds an AppImage, which can be downloaded from the run's page.
+builds the AppImage and the Windows installers, which can be downloaded from
+the run's page.
 
 To rebuild the assets for an existing release, run the workflow by hand from
 the Actions tab with the release tag.

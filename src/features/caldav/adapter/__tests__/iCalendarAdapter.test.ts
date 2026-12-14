@@ -8,6 +8,7 @@ import {
   parseICALEvent,
   parseICALTask,
   parseICALJournal,
+  journalToICAL,
   taskToICAL,
   parseICALDataAsync,
   parseICALDataAsyncWithStatus,
@@ -2595,5 +2596,34 @@ describe('client PRODID', () => {
     expect(parsedJournal).toHaveLength(1)
     expect(parsedEvent[0].clientProdid).toBeUndefined()
     expect(parsedJournal[0].clientProdid).toBeUndefined()
+  })
+})
+
+describe('UTC time zone names', () => {
+  const timed: CalendarEvent = {
+    id: 'utc-1',
+    calendarId: 'cal-1',
+    title: 'Standup',
+    start: '2026-03-10T09:00:00',
+    end: '2026-03-10T09:30:00',
+    isAllDay: false,
+  }
+
+  it.each(['UTC', 'GMT', 'Z'])('writes %s times with a Z and no TZID', (timezone) => {
+    const event = eventToICAL({ ...timed, timezone })
+    const task = taskToICAL({
+      ...timed,
+      timezone,
+      type: 'task',
+      dueDate: '2026-03-10T17:00:00',
+    })
+    // Journal entries are dates, but carried the same crash through the zone.
+    const journal = journalToICAL({ ...timed, timezone, type: 'journal' })
+
+    expect(event).toContain('DTSTART:20260310T090000Z')
+    expect(event).toContain('DTEND:20260310T093000Z')
+    expect(task).toContain('DUE:20260310T170000Z')
+    expect(journal).toContain('DTSTART;VALUE=DATE:20260310')
+    for (const ics of [event, task, journal]) expect(ics).not.toContain('TZID')
   })
 })

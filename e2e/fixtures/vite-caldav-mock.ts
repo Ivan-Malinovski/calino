@@ -359,6 +359,13 @@ const ACCOUNTS: MockAccount[] = [
         components: ['VEVENT', 'VTODO', 'VJOURNAL'],
       },
       {
+        // Owned by `utc-timezone.spec.ts`, which asserts on every resource in it.
+        path: '/dav/calendars/user/utc-zone/',
+        displayName: 'UTC Zone',
+        color: '#0EA5E9',
+        components: ['VEVENT', 'VTODO', 'VJOURNAL'],
+      },
+      {
         path: '/dav/calendars/user/calino-settings/',
         displayName: 'Calino Settings',
         components: ['VEVENT'],
