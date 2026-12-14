@@ -7,8 +7,8 @@
   "build": {
     "devUrl": "http://localhost:5173",
     "frontendDist": "../../dist",
-    "beforeDevCommand": "pnpm --dir .. dev",
-    "beforeBuildCommand": "pnpm --dir .. build"
+    "beforeDevCommand": "node scripts/icons.mjs && pnpm --dir .. dev",
+    "beforeBuildCommand": "node scripts/icons.mjs && pnpm --dir .. build"
   },
   "app": {
     "withGlobalTauri": true,

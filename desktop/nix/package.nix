@@ -71,10 +71,15 @@ rustPlatform.buildRustPackage (finalAttrs: {
     ''{"build":{"beforeBuildCommand":""}}''
   ];
 
-  # Subshell + explicit path: the Tauri build hook may already have changed
-  # into desktop/src-tauri when preBuild runs.
+  # Same steps as the hook, minus the pnpm-run Tauri CLI: icons from the
+  # logo (they are not committed), then the web app. Subshell + explicit path:
+  # the Tauri build hook may already have changed into desktop/src-tauri.
   preBuild = ''
-    (cd "$NIX_BUILD_TOP/$sourceRoot" && TAURI_ENV_PLATFORM=linux pnpm build)
+    (
+      cd "$NIX_BUILD_TOP/$sourceRoot"
+      cargo tauri icon public/calino-icon.svg --output desktop/src-tauri/icons
+      TAURI_ENV_PLATFORM=linux pnpm build
+    )
   '';
 
   # The tray icon loads libayatana-appindicator with dlopen at runtime.

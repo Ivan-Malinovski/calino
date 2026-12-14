@@ -122,7 +122,8 @@ Windows the portable executable is `desktop/src-tauri/target/release/Calino.exe`
 | `shim/fetch-bridge.js` | Injected before the app loads. Routes the app's cross-origin `fetch` calls through Tauri's Rust HTTP client, so CalDAV/CardDAV work without CORS and with WebDAV methods (`PROPFIND`, `REPORT`, ...). |
 | `shim/titlebar.js` | Windows 11 only: sends the active theme's colours to `src-tauri/src/titlebar.rs`, which tints the native title bar. |
 | `src-tauri/src/tray.rs` | Close-to-tray, the tray menu, and the one-time "still running" notice. |
-| `src-tauri/` | The rest of the Tauri shell: window config, HTTP/notification/single-instance plugins, permissions, icons. |
+| `src-tauri/` | The rest of the Tauri shell: window config, HTTP/notification/single-instance plugins, permissions. |
+| `scripts/icons.mjs` | Generates `src-tauri/icons/` from `public/calino-icon.svg` before each dev run or build. |
 | `nix/package.nix`, `flake.nix` | Nix package, built from source. |
 | `../.github/workflows/desktop.yml` | Builds Windows and Linux and attaches the installers to each GitHub Release. |
 
@@ -137,16 +138,13 @@ The shell relies on three things in the web app:
 
 ### Icons
 
-The icons in `src-tauri/icons/` are generated from `public/calino-icon.svg`.
-If the logo changes, regenerate and commit them:
-
-```sh
-pnpm --dir desktop tauri icon ../public/calino-icon.svg
-```
-
-That command also writes Android, iOS and Windows Store sizes, which the
-desktop build does not use; keep only the files listed under `bundle.icon` in
-`src-tauri/tauri.conf.json` plus `icon.png`.
+The icons are generated from `public/calino-icon.svg` and are not committed
+(`src-tauri/icons/` is gitignored). `scripts/icons.mjs` runs before every
+`tauri dev` and `tauri build` and regenerates them when they are missing or
+older than the logo, so a logo change reaches the desktop app on the next
+build. Tauri embeds the icons at compile time, so on a fresh clone run
+`pnpm desktop:dev` once (or `node desktop/scripts/icons.mjs`) before using
+`cargo check` or rust-analyzer in `src-tauri/`.
 
 ### Nix dependency hash
 
