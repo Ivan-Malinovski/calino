@@ -91,8 +91,9 @@
   --color-success-light: color-mix(in srgb, var(--color-success) 16%, transparent);
   --color-warning: #ffd43b;
   --color-warning-text: #f7d774;
-  --color-error: #ff6b6b;
-  --color-error-muted: #ff8787;
+  /* Rouge du thème */
+  --color-error: #c9483e;
+  --color-error-muted: #c9483e;
   --color-danger: var(--color-error);
   --color-danger-bg: color-mix(in srgb, var(--color-error) 16%, transparent);
   --color-info: var(--accent);
@@ -163,8 +164,8 @@
   --event-ink-2: var(--ink-2);
   --event-ink-3: var(--ink-3);
   --modal-bg: var(--panel);
-  /* Menus et aperçus : même gris que les tuiles, sans bordure */
-  --popover-bg: var(--panel);
+  /* Menus et aperçus : un gris un cran plus clair que les tuiles, sans bordure */
+  --popover-bg: #36383c;
   --modal-scrim: var(--color-overlay);
   --modal-blur: blur(4px);
   --modal-border: var(--line);
@@ -257,17 +258,17 @@ select[class*='_select_']:focus,
   border-color: var(--accent) !important;
 }
 
-/* ── Croix de fermeture : rond rouge foncé, croix blanche ── */
+/* ── Croix de fermeture : rond rouge, croix blanche ── */
 [class*='_modalClose_'],
 [data-component='event-preview'] button[class*='_closeBtn_'] {
-  background: #9b2c24 !important;
+  background: #c9483e !important;
   color: #fff !important;
   box-shadow: none !important;
 }
 
 [class*='_modalClose_']:hover,
 [data-component='event-preview'] button[class*='_closeBtn_']:hover {
-  background: #7f231d !important;
+  background: #b03d34 !important;
   color: #fff !important;
 }
 
@@ -310,4 +311,44 @@ button[class*='_segTabActive_'] {
 [class*='_navItemActive_'] {
   background: var(--accent) !important;
   color: #fff !important;
+}
+
+/* ── Boutons « vert transparent » → vert plein, texte blanc ── */
+button[class*='_back_'],
+[class*='_categoryChipSelected_'],
+[class*='_reminderChip_'],
+[class*='_viewDropdownItemActive_'],
+[class*='_keywordTag_'],
+[class*='_ruleKeywordTag_'],
+[class*='_ruleCategoryBadge_'] {
+  background: var(--accent) !important;
+  border-color: var(--accent) !important;
+  color: #fff !important;
+}
+
+button[class*='_back_']:hover {
+  background: var(--color-accent-hover) !important;
+  box-shadow: none !important;
+}
+
+/* ── Fond des choix à onglets (Saturday / Sunday…) : sombre comme les champs ── */
+[class*='_seg_'],
+[data-component='theme-mode-group'] {
+  background: var(--canvas) !important;
+}
+
+/* ── Poubelle de l'aperçu : tuile rouge, icône blanche plus grande ── */
+[data-component='event-preview'] button[class*='_deleteBtn_'] {
+  background: #c9483e !important;
+  color: #fff !important;
+  border: none !important;
+}
+
+[data-component='event-preview'] button[class*='_deleteBtn_']:hover {
+  background: #b03d34 !important;
+}
+
+[data-component='event-preview'] button[class*='_deleteBtn_'] svg {
+  width: 20px !important;
+  height: 20px !important;
 }
