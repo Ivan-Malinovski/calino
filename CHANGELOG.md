@@ -4,6 +4,8 @@ All notable changes to Calino will be documented in this file.
 
 ## [Unreleased]
 
+## [0.44.0] - 2026-12-14
+
 ### Calino on the desktop
 
 **The big news in this release: Calino now runs as a desktop app on Windows and Linux.** [@haykh](https://github.com/haykh) built it and contributed it to the project ([#309](https://github.com/Ivan-Malinovski/calino/issues/309), [#326](https://github.com/Ivan-Malinovski/calino/pull/326)). Thank you!
