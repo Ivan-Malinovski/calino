@@ -12,24 +12,19 @@ export const config = {
   enableServiceWorker: import.meta.env.CALINO_ENABLE_SW === 'true',
 }
 
-export const DEFAULT_CALENDAR_COLOR = '#4285F4'
+export const DEFAULT_CALENDAR_COLOR = '#7dbc25'
 
 export const CALENDAR_COLORS = [
-  '#4285F4',
-  '#EA4335',
-  '#FBBC05',
-  '#34A853',
-  '#FF6D01',
-  '#46BDC6',
-  '#7B1FA2',
-  '#C2185B',
-  '#00796B',
-  '#F57C00',
-  '#455A64',
-  '#5D4037',
+  '#7dbc25',
+  '#f0a22d',
+  '#c9483e',
+  '#ffd738',
+  '#4657c8',
+  '#9941b2',
+  '#424141',
 ] as const
 
-export const EVENT_COLORS = [...CALENDAR_COLORS, '#9334E6'] as const
+export const EVENT_COLORS = [...CALENDAR_COLORS] as const
 
 export const MOBILE_BREAKPOINT = 768
 export const COMPACT_MOBILE_BREAKPOINT = 500
