@@ -33,6 +33,15 @@ const calendar: Calendar = {
 }
 
 describe('buildVCalendar', () => {
+  it('exports an event whose time zone is UTC', () => {
+    const ics = buildVCalendar([
+      makeEvent({ start: '2026-03-10T09:00:00', end: '2026-03-10T09:30:00', timezone: 'UTC' }),
+    ])
+
+    expect(ics).toContain('DTSTART:20260310T090000Z')
+    expect(ics).not.toContain('TZID')
+  })
+
   it('emits exactly one top-level VCALENDAR with the Calino headers', () => {
     const ics = buildVCalendar([makeEvent(), makeEvent({ id: 'evt-2', uid: 'evt-2' })])
 

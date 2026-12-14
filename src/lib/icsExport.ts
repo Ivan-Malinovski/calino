@@ -1,5 +1,5 @@
 import ICAL from 'ical.js'
-import { ensureZoneRegistered } from '@/lib/timezoneRegistry'
+import { addReferencedTimezones, ensureZoneRegistered } from '@/lib/timezoneRegistry'
 import { foldICalLines } from '@/features/caldav/adapter/iCalendarAdapter'
 import {
   calendarEventToIcalComponent,
@@ -43,7 +43,7 @@ export function buildVCalendar(events: CalendarEvent[]): string {
   for (const event of events) {
     if (event.timezone) ensureZoneRegistered(event.timezone)
   }
-  ICAL.helpers.updateTimezones(comp)
+  addReferencedTimezones(comp)
 
   return foldICalLines(comp.toString())
 }

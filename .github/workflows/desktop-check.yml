@@ -89,3 +89,50 @@ jobs:
           path: desktop/src-tauri/target/release/bundle/appimage/*.AppImage
           if-no-files-found: error
           retention-days: 14
+
+  windows:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v6.1.1
+        # version auto-read from packageManager field
+
+      - name: Setup Node
+        uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+          cache: 'pnpm'
+
+      - name: Setup Rust
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Cache Rust build
+        uses: swatinem/rust-cache@v2
+        with:
+          workspaces: desktop/src-tauri
+
+      - name: Install dependencies
+        run: |
+          pnpm install --frozen-lockfile
+          pnpm --dir desktop install --frozen-lockfile
+
+      # Every target the release builds: the NSIS setup and the .msi.
+      - name: Build the installers
+        run: pnpm --dir desktop tauri build
+
+      - name: Run the shell's tests
+        run: cargo test --release --locked --manifest-path desktop/src-tauri/Cargo.toml
+
+      - name: Upload the Windows builds
+        uses: actions/upload-artifact@v7
+        with:
+          name: calino-windows
+          path: |
+            desktop/src-tauri/target/release/Calino.exe
+            desktop/src-tauri/target/release/bundle/nsis/*.exe
+            desktop/src-tauri/target/release/bundle/msi/*.msi
+          if-no-files-found: error
+          retention-days: 14

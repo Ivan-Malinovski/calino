@@ -253,6 +253,27 @@ export function normalizeTzid(tzid: string): string {
 }
 
 /**
+ * `ICAL.helpers.updateTimezones` for a calendar Calino has just built.
+ *
+ * UTC, GMT and Z are registered without a VTIMEZONE, and ical.js throws when
+ * asked to add one. Their values already end in `Z`, the form RFC 5545 §3.3.5
+ * writes with no TZID, so the parameter is dropped first.
+ */
+export function addReferencedTimezones(comp: ICAL.Component): void {
+  dropTzidsWithoutDefinition(comp)
+  ICAL.helpers.updateTimezones(comp)
+}
+
+function dropTzidsWithoutDefinition(comp: ICAL.Component): void {
+  for (const prop of comp.getAllProperties()) {
+    const tzid = prop.getParameter('tzid')
+    if (typeof tzid !== 'string' || !ICAL.TimezoneService.has(tzid)) continue
+    if (!ICAL.TimezoneService.get(tzid)?.component) prop.removeParameter('tzid')
+  }
+  comp.getAllSubcomponents().forEach(dropTzidsWithoutDefinition)
+}
+
+/**
  * Register a real timezone for tzid (after alias normalisation) into
  * ICAL.TimezoneService, so ICAL.RecurExpansion can expand a series in its
  * own zone and ICAL.helpers.updateTimezones can emit a VTIMEZONE.

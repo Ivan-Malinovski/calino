@@ -10,6 +10,10 @@ All notable changes to Calino will be documented in this file.
 
 ### Fixed
 
+- **New events save to the server when the browser's time zone is UTC.** Saving failed before anything was sent, and the change stayed queued. This affected browsers set to UTC, including ones that report it for privacy, and `.ics` export of events stored in UTC.
+
+- **Quick add no longer saves a task to a calendar that only holds events.** If the default calendar cannot take tasks, the task goes to the Offline Calendar and the confirmation says so.
+
 - **A long guest list no longer pushes the field for adding guests out of reach.** The field now sits above the list, the list scrolls on its own, and a guest you add is scrolled into view. Thanks to [@nrydanov](https://github.com/nrydanov).
 
 - **Reloading the web app no longer repeats reminders you have already seen.** The browser forgot which reminders had fired, so every reload could show the last 12 hours of them again. Calino now remembers them, and a reminder you missed still arrives. Thanks to [@nrydanov](https://github.com/nrydanov).

@@ -70,7 +70,9 @@ export default defineConfig({
   ],
   webServer: [
     {
-      command: `CALINO_E2E_MOCK=1 pnpm dev --port ${PORT} --strictPort`,
+      // Vite refuses a second dev server per project, and the release runner
+      // starts one per shard, each on its own port.
+      command: `CALINO_E2E_MOCK=1 pnpm dev --port ${PORT} --strictPort --bypass-lock`,
       url: BASE_URL,
       reuseExistingServer: !IS_CI && !IS_PARALLEL_RUNNER,
       timeout: 120_000,

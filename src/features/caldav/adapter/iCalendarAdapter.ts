@@ -1,5 +1,9 @@
 import ICAL from 'ical.js'
-import { ensureZoneRegistered, preloadTimezones } from '@/lib/timezoneRegistry'
+import {
+  addReferencedTimezones,
+  ensureZoneRegistered,
+  preloadTimezones,
+} from '@/lib/timezoneRegistry'
 import type { CalendarEvent } from '@/types'
 import { SETTINGS_EVENT_UID_PREFIX } from '@/lib/settingsSync'
 import {
@@ -354,7 +358,7 @@ export function eventsToICAL(events: CalendarEvent[]): string {
   for (const event of events) {
     if (event.timezone) ensureZoneRegistered(event.timezone)
   }
-  ICAL.helpers.updateTimezones(comp)
+  addReferencedTimezones(comp)
 
   return foldICalLines(comp.toString())
 }
@@ -370,7 +374,7 @@ export function taskToICAL(task: CalendarEvent): string {
 
   // Phase 2 (C4) — see eventsToICAL.
   if (task.timezone) ensureZoneRegistered(task.timezone)
-  ICAL.helpers.updateTimezones(comp)
+  addReferencedTimezones(comp)
 
   return foldICalLines(comp.toString())
 }
@@ -402,7 +406,7 @@ export function journalToICAL(entry: CalendarEvent): string {
 
   // Phase 2 (C4) — see eventsToICAL.
   if (entry.timezone) ensureZoneRegistered(entry.timezone)
-  ICAL.helpers.updateTimezones(comp)
+  addReferencedTimezones(comp)
 
   return foldICalLines(comp.toString())
 }
