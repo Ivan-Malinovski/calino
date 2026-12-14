@@ -1,0 +1,91 @@
+name: Desktop Check
+
+# Catches a broken desktop build before a release does: desktop.yml only runs
+# once a release is published.
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'desktop/**'
+      - 'package.json'
+      - 'pnpm-lock.yaml'
+      - '.github/workflows/desktop*.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'desktop/**'
+      - 'package.json'
+      - 'pnpm-lock.yaml'
+      - '.github/workflows/desktop*.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  # desktop/nix/package.nix pins a hash of the pnpm dependencies, so every
+  # lockfile change needs a new one.
+  nix-hash:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Setup Nix
+        uses: cachix/install-nix-action@v32
+
+      - name: Check the pnpm dependency hash
+        run: |
+          if ! nix build ./desktop#default.pnpmDeps --no-link -L; then
+            echo "::error::Nix could not fetch the dependencies. For a hash mismatch, copy the 'got:' value into hash in desktop/nix/package.nix."
+            exit 1
+          fi
+
+  appimage:
+    # Same image as the release build.
+    runs-on: ubuntu-22.04
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Install Linux build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev patchelf
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v6.1.1
+        # version auto-read from packageManager field
+
+      - name: Setup Node
+        uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+          cache: 'pnpm'
+
+      - name: Setup Rust
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Cache Rust build
+        uses: swatinem/rust-cache@v2
+        with:
+          workspaces: desktop/src-tauri
+
+      - name: Install dependencies
+        run: |
+          pnpm install --frozen-lockfile
+          pnpm --dir desktop install --frozen-lockfile
+
+      - name: Build the AppImage
+        run: pnpm --dir desktop tauri build --bundles appimage
+
+      - name: Run the shell's tests
+        run: cargo test --release --locked --manifest-path desktop/src-tauri/Cargo.toml
+
+      - name: Upload the AppImage
+        uses: actions/upload-artifact@v7
+        with:
+          name: calino-appimage
+          path: desktop/src-tauri/target/release/bundle/appimage/*.AppImage
+          if-no-files-found: error
+          retention-days: 14

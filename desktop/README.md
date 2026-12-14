@@ -151,8 +151,9 @@ build. Tauri embeds the icons at compile time, so on a fresh clone run
 
 ### Nix dependency hash
 
-`nix/package.nix` pins a hash of the web app's pnpm dependencies. When
-`pnpm-lock.yaml` changes, on a machine with Nix:
+`nix/package.nix` pins a hash of the web app's pnpm dependencies. The
+`Desktop Check` workflow fails when it is stale, and its log shows the new
+value after `got:`. To update it by hand, on a machine with Nix:
 
 1. Set `hash = lib.fakeHash;` in `nix/package.nix`.
 2. Run `nix build ./desktop`. It fails with a hash mismatch.
@@ -168,6 +169,10 @@ builds on Windows and Linux, and attaches:
   `Calino_<version>_x64-portable.exe`
 - `Calino_<version>_amd64.AppImage`, `Calino_<version>_amd64.deb`,
   `Calino-<version>-1.x86_64.rpm`
+
+`.github/workflows/desktop-check.yml` runs on changes to the desktop app or the
+web app's dependencies. It checks the Nix hash, runs the shell's tests and
+builds an AppImage, which can be downloaded from the run's page.
 
 To rebuild the assets for an existing release, run the workflow by hand from
 the Actions tab with the release tag.
