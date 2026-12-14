@@ -12,15 +12,13 @@ export const config = {
   enableServiceWorker: import.meta.env.CALINO_ENABLE_SW === 'true',
 }
 
-export const DEFAULT_CALENDAR_COLOR = '#7dbc25'
+export const DEFAULT_CALENDAR_COLOR = '#258723'
 
 export const CALENDAR_COLORS = [
-  '#7dbc25',
-  '#f0a22d',
-  '#c9483e',
-  '#ffd738',
-  '#4657c8',
-  '#9941b2',
+  '#258723',
+  '#415df0',
+  '#f78400',
+  '#b54138',
   '#424141',
 ] as const
 
