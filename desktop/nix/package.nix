@@ -42,7 +42,7 @@ rustPlatform.buildRustPackage (finalAttrs: {
     };
     pnpm = pnpm_10;
     fetcherVersion = 5;
-    hash = "sha256-AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=";
+    hash = "sha256-Q3R1Mmq7FwXnIE1Zd2FvfTeSwsqLUFohiSebIyYflpE=";
   };
 
   nativeBuildInputs = [
