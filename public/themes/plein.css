@@ -506,3 +506,98 @@ button[class*='_deleteButton_'] ~ button[class*='_cancelButton_'] {
   background: #424141 !important;
   border-color: #424141 !important;
 }
+
+/* ════════════════ Lot du 14/12 (2) ════════════════ */
+
+/* 1 · Petit espace entre deux événements qui se suivent (vues semaine et jour) */
+[class*='_eventPositioned_'] > [data-component='event-card'],
+[class*='_eventPositioned_'] [data-component='event-card'] {
+  height: calc(100% - 3px) !important;
+}
+
+/* 2 · Pas de flèches « jour précédent / suivant » autour du titre */
+[class*='_weekTitleArrow_'] {
+  display: none !important;
+}
+
+/* 4 · Aperçu : pas de pastille de couleur devant le titre */
+[data-component='event-preview'] [class*='_colorDot_'] {
+  display: none !important;
+}
+
+/* 5 · Bouton Save / Create : une coche blanche à la place du texte */
+[data-component='modal-save'] > span {
+  font-size: 0 !important;
+  display: inline-flex !important;
+  align-items: center;
+  justify-content: center;
+}
+
+[data-component='modal-save']:not([aria-busy='true']) > span::before {
+  content: '';
+  width: 20px;
+  height: 20px;
+  background: #fff;
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 6 9 17l-5-5'/%3E%3C/svg%3E") center / contain no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 6 9 17l-5-5'/%3E%3C/svg%3E") center / contain no-repeat;
+}
+
+/* 6 · Listes (heures, fuseaux, rappels…) : élément survolé / sélectionné en vert plein */
+[class*='_timePickerOption_']:hover,
+[class*='_timePickerOptionActive_'],
+[role='option'][aria-selected='true'],
+[role='option']:hover {
+  background: var(--accent) !important;
+  color: #fff !important;
+}
+
+/* 7 · Texte sélectionné : vert du thème */
+::selection {
+  background: var(--accent);
+  color: #fff;
+}
+
+/* 8 · Jours de la récurrence : au survol, juste la bordure verte */
+[class*='_weekdayBtn_']:not([class*='_excluded_']):hover {
+  background: var(--color-bg-secondary) !important;
+  border-color: var(--accent) !important;
+}
+
+/* 9 · Bloc des options avancées : sans fond gris */
+[data-component='event-advanced-options'] [class*='_moreOptionsSection_'] {
+  background: transparent !important;
+  padding-left: 0 !important;
+  padding-right: 0 !important;
+}
+
+/* 10 · Pas de section « Related to » */
+[data-component='event-advanced-options'] [class*='_categoriesContainer_'] {
+  display: none !important;
+}
+
+/* 11 · Pas d'icône crayon à côté du titre */
+[class*='_titleEditIcon_'] {
+  display: none !important;
+}
+
+/* 12 · Pas d'icône de répétition sur les événements du calendrier */
+[data-component='event-card'] [class*='_recurringIcon_'] {
+  display: none !important;
+}
+
+/* 13 · Aperçu : icône de répétition plus grande et plus visible */
+[data-component='event-preview'] [class*='_recurringIcon_'] {
+  opacity: 1 !important;
+  color: var(--ink-2) !important;
+}
+
+[data-component='event-preview'] [class*='_recurringIcon_'] svg {
+  width: 20px !important;
+  height: 20px !important;
+}
+
+/* 14 · Catégories non sélectionnées : gris sombre comme les listes */
+[class*='_categoryChip_']:not([class*='_categoryChipSelected_']) {
+  background: var(--canvas) !important;
+  border-color: transparent !important;
+}
