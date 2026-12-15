@@ -88,7 +88,7 @@ import { HomeZoneLabel } from './HomeZoneLabel'
 import i18n from '@/lib/i18n'
 import { setWeekWindowStart, useWeekWindowStart } from '../weekWindow'
 
-const BASE_HOUR_HEIGHT = 60
+const BASE_HOUR_HEIGHT = 40 // perso : affichage compact (60 à l'origine)
 /** Narrowest the mobile day columns compress to, as a fraction of their normal
  *  28vw. Around 0.6 fits five days on a phone; much below that and event
  *  titles stop being readable, which defeats the point of seeing more days. */
@@ -201,8 +201,17 @@ const DayHeader = React.memo(function DayHeader({
   allDayEvents,
 }: DayHeaderProps): JSX.Element {
   const { setNodeRef, isOver } = useDroppable({ id: `allday::${format(day, 'yyyy-MM-dd')}` })
+  const openModal = useCalendarStore((state) => state.openModal)
 
   const dayKey = format(day, 'yyyy-MM-dd')
+
+  // Perso : un clic sur l'en-tête du jour (hors événement) crée un événement
+  // « toute la journée » pour ce jour.
+  const handleHeaderClick = (e: React.MouseEvent<HTMLDivElement>): void => {
+    const target = e.target as HTMLElement
+    if (target.closest('[data-component="event-card"], button, a')) return
+    openModal(dayKey, dayKey)
+  }
   const fragmentByLane = new Map<number, CalendarEvent>()
   const singleDayEvents: CalendarEvent[] = []
   allDayEvents.forEach((event) => {
@@ -223,6 +232,7 @@ const DayHeader = React.memo(function DayHeader({
       ref={setNodeRef}
       data-component="week-day-header"
       data-date={dayKey}
+      onClick={handleHeaderClick}
       className={`${styles.dayHeader} ${isTodayDay ? styles.today : ''} ${allDayEvents.length > 0 ? styles.hasAllDayEvents : ''} ${isOver ? styles.dayHeaderDropActive : ''}`}
     >
       <div className={styles.dayName}>{formatDisplayDate(day, 'EEE')}</div>
@@ -1572,7 +1582,7 @@ export function WeekView({ dayCount = 7 }: { dayCount?: number } = {}): JSX.Elem
         ref={containerRef}
         style={
           {
-            '--hour-height': `${60 * effectiveScale}px`,
+            '--hour-height': `${BASE_HOUR_HEIGHT * effectiveScale}px`,
             '--day-count': weekDays.length,
             '--day-scale': dayScale,
             // The dual gutter needs room for two labels. On phones the day

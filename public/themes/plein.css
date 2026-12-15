@@ -802,3 +802,69 @@ a[href*='bing.com/maps']:hover {
 [class*='_hourRow_'] {
   border-bottom: 1px solid #333436 !important;
 }
+
+/* ════════════════ Lot du 15/12 ════════════════ */
+
+/* Clic sur l'en-tête d'un jour (vue semaine) = événement « toute la journée » */
+[data-component='week-day-header'] {
+  cursor: pointer;
+}
+
+/* Poubelle avec confirmation : un « ? » blanc à la place */
+/* Fiche contact */
+[class*='_btnDeleteConfirm_'] {
+  position: relative !important;
+  background: #c9483e !important;
+  color: #fff !important;
+}
+
+[class*='_btnDeleteConfirm_'] > svg,
+[class*='_btnDeleteConfirm_'] > [class*='_btnDeleteLabel_'] {
+  visibility: hidden !important;
+}
+
+/* Fenêtre d'édition d'un événement */
+[class*='_modalDeleteConfirm_'] {
+  position: relative !important;
+  font-size: 0 !important;
+  min-width: 36px !important;
+  background: #c9483e !important;
+  color: #fff !important;
+  border-color: #c9483e !important;
+}
+
+[class*='_btnDeleteConfirm_']::after,
+[class*='_modalDeleteConfirm_']::after {
+  content: '?';
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #fff;
+  font-size: 18px;
+  font-weight: 700;
+  visibility: visible;
+}
+
+/* Liste des contacts : l'organisation seulement, jamais l'e-mail */
+[class*='_contactInfo_'] [class*='_contactEmail_'] {
+  display: none !important;
+}
+
+/* Catégories de la barre latérale sur deux colonnes */
+[class*='_categoryCardList_'] {
+  display: grid !important;
+  grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  column-gap: 8px !important;
+}
+
+[class*='_categoryCardList_'] [class*='_categoryItem_'] {
+  min-width: 0 !important;
+}
+
+[class*='_categoryCardList_'] [class*='_categoryItem_'] span:last-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

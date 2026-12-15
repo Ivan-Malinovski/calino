@@ -33,7 +33,8 @@ export function useVisibleViews(): ViewMeta[] {
           (journalEnabled || v.value !== 'journal') &&
           (contactsEnabled || v.value !== 'contacts') &&
           v.value !== 'todo' &&
-          v.value !== 'year'
+          v.value !== 'year' &&
+          v.value !== 'day'
       ),
     [ordered, journalEnabled, contactsEnabled]
   )

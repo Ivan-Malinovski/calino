@@ -83,7 +83,7 @@ import { duplicateEventWithSync } from '@/lib/duplicateWithSync'
 const DRAG_ACTIVATION_CONSTRAINT = 8
 const TOUCH_DRAG_ACTIVATION_DELAY = 200
 const TOUCH_DRAG_ACTIVATION_TOLERANCE = 8
-const BASE_HOUR_HEIGHT = 60
+const BASE_HOUR_HEIGHT = 40 // perso : affichage compact (60 à l'origine)
 
 // Module-level so `useRovingGrid`'s `handleKeyDown` stays referentially stable.
 // A single column: ↑/↓ move one hour slot; ←/→ fall through to the global
