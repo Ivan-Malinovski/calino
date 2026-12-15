@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest'
 import type { Active, Over } from '@dnd-kit/core'
 import {
   snapMinuteOfDay,
+  halfHourOffset,
   parseTimeSlotId,
   computeDropPreview,
   isSameDropPreview,
@@ -41,6 +42,21 @@ describe('snapMinuteOfDay', () => {
 
   it('clamps to the last quarter of the day', () => {
     expect(snapMinuteOfDay(23 * 60, 600, HOUR_HEIGHT)).toBe(24 * 60 - MINUTE_SNAP_INTERVAL)
+  })
+})
+
+describe('halfHourOffset', () => {
+  it('picks the top half above the midpoint', () => {
+    expect(halfHourOffset(105, 100, 60)).toBe(0)
+  })
+
+  it('picks the bottom half at and below the midpoint', () => {
+    expect(halfHourOffset(130, 100, 60)).toBe(30)
+    expect(halfHourOffset(175, 100, 60)).toBe(30)
+  })
+
+  it('falls back to the top half when the cell has no layout height', () => {
+    expect(halfHourOffset(0, 0, 0)).toBe(0)
   })
 })
 
