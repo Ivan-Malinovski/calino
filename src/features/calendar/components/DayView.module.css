@@ -264,15 +264,33 @@
 }
 
 .cell {
+  position: relative;
   cursor: pointer;
+}
+
+/* Two independent 30-minute hover targets inside each hour cell, matching
+   Google Calendar's half-hour slot highlight and click-to-create position. */
+.halfSlot {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 50%;
   transition: background 0.12s ease;
 }
 
-.cell:hover {
+.halfSlot:first-child {
+  top: 0;
+}
+
+.halfSlot:last-child {
+  bottom: 0;
+}
+
+.halfSlot:hover {
   background: var(--hover-bg);
 }
 
-.cell:active {
+.halfSlot:active {
   background: var(--accent-soft, #efe7db);
   transition-duration: 0.05s;
 }

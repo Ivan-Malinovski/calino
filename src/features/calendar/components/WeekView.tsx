@@ -72,6 +72,7 @@ import {
   MINUTE_SNAP_INTERVAL,
   snapMinuteOfDay,
   computeDropPreview,
+  halfHourOffset,
   isSameDropPreview,
   parseTimeSlotId,
   pointerMinuteOfDay,
@@ -95,6 +96,15 @@ const BASE_HOUR_HEIGHT = 60
 const MIN_DAY_SCALE = 0.6
 /** `HH:mm` for each of the 24 hour slots — stable, so cells can key off strings. */
 const HOUR_KEYS = HOURS.map((hour) => format(hour, 'HH:mm'))
+
+/** The `HH:mm` start of the 30-minute half of an hour cell under the pointer. */
+function slotTimeForPointer(el: HTMLElement, clientY: number, hourKey: string): string {
+  const rect = el.getBoundingClientRect()
+  const offset = halfHourOffset(clientY, rect.top, rect.height)
+  if (offset === 0) return hourKey
+  const [hours, minutes] = hourKey.split(':').map(Number)
+  return `${pad2(hours)}:${pad2(minutes + offset)}`
+}
 
 /** Shared empty array so days with no events keep a stable prop reference. */
 const EMPTY_EVENTS: CalendarEvent[] = []
@@ -179,7 +189,10 @@ const DroppableCell = React.memo(function DroppableCell({
       onClick={onClick}
       onMouseDown={onMouseDown}
       onKeyDown={onKeyDown}
-    />
+    >
+      <span className={styles.halfSlot} aria-hidden="true" />
+      <span className={styles.halfSlot} aria-hidden="true" />
+    </div>
   )
 })
 
@@ -866,7 +879,8 @@ export function WeekView({ dayCount = 7 }: { dayCount?: number } = {}): JSX.Elem
     (e: React.MouseEvent<HTMLDivElement>): void => {
       const { date, hour } = e.currentTarget.dataset
       if (!date || !hour) return
-      openModal(`${date}T${hour}`)
+      const start = slotTimeForPointer(e.currentTarget, e.clientY, hour)
+      openModal(`${date}T${start}`)
     },
     [openModal]
   )
@@ -879,9 +893,11 @@ export function WeekView({ dayCount = 7 }: { dayCount?: number } = {}): JSX.Elem
       if (e.key !== 'Enter' && e.key !== ' ') return
       e.preventDefault()
       e.stopPropagation()
-      handleCellClick(e as unknown as React.MouseEvent<HTMLDivElement>)
+      const { date, hour } = e.currentTarget.dataset
+      if (!date || !hour) return
+      openModal(`${date}T${hour}`)
     },
-    [handleCellClick]
+    [openModal]
   )
 
   const handleDragStartFromCell = useCallback((e: React.MouseEvent<HTMLDivElement>): void => {
@@ -889,7 +905,7 @@ export function WeekView({ dayCount = 7 }: { dayCount?: number } = {}): JSX.Elem
     const { date, hour } = e.currentTarget.dataset
     if (!date || !hour) return
     e.preventDefault()
-    const startTime = `${date}T${hour}`
+    const startTime = `${date}T${slotTimeForPointer(e.currentTarget, e.clientY, hour)}`
     setIsDraggingToCreate(true)
     setDragStart(startTime)
     setDragEnd(startTime)
