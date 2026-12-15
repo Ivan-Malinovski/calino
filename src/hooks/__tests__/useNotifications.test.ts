@@ -4,6 +4,7 @@ import { parseISO } from 'date-fns'
 import { useNotifications } from '../useNotifications'
 import { toEventInstant, formatTime } from '@/lib/datetime'
 import type { CalendarEvent } from '@/types'
+import { createLocalStorageMock } from '@/test/storageMock'
 
 // ── Mocks ──────────────────────────────────────────────────────────────────
 
@@ -166,6 +167,55 @@ describe('useNotifications - Bug #81+90: shownReminders behavior', () => {
     })
 
     expect(mockShowNotification).toHaveBeenCalledTimes(1)
+  })
+
+  describe('after the shown-reminder key change', () => {
+    // The global localStorage mock stores nothing; these tests need real round trips.
+    const storage = createLocalStorageMock()
+    beforeEach(() => storage.install())
+    afterEach(() => {
+      storage.reset()
+      for (const fn of [localStorage.getItem, localStorage.setItem, localStorage.removeItem]) {
+        vi.mocked(fn).mockReset()
+      }
+    })
+
+    it('does not re-announce, after the key change, what the old keys had already shown', () => {
+      // Records from before the key change end in a throwaway Reminder.id and can
+      // never match again. The first pass must record such catch-up alarms as shown
+      // without announcing them, and clear the dead records.
+      const now = new Date('2026-07-07T12:00:00Z')
+      vi.setSystemTime(now)
+      const eventStart = new Date(now.getTime() - 2 * 60 * 60_000) // trigger 2h15m ago
+      const trigger = eventStart.getTime() - 15 * 60_000
+      localStorage.setItem(
+        'calino-shown-reminders',
+        JSON.stringify([['calino-evt1-rem1', trigger]])
+      )
+      currentEvents = [makeEvent('evt1', eventStart)]
+
+      renderHook(() => useNotifications())
+
+      expect(mockShowNotification).not.toHaveBeenCalled()
+      expect(JSON.parse(localStorage.getItem('calino-shown-reminders') ?? '[]')).toEqual([
+        ['calino-evt1-15-popup', trigger],
+      ])
+    })
+
+    it('still announces a live reminder on the first pass after the key change', () => {
+      const now = new Date('2026-07-07T12:00:00Z')
+      vi.setSystemTime(now)
+      localStorage.setItem(
+        'calino-shown-reminders',
+        JSON.stringify([['calino-old-rem1', now.getTime() - 3_600_000]])
+      )
+      // Starts in 15 minutes with a 15-minute reminder: due right now.
+      currentEvents = [makeEvent('evt1', new Date(now.getTime() + 15 * 60_000))]
+
+      renderHook(() => useNotifications())
+
+      expect(mockShowNotification).toHaveBeenCalledTimes(1)
+    })
   })
 
   it('re-fires reminder when event is edited (start time changes)', () => {

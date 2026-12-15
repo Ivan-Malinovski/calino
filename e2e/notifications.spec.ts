@@ -134,18 +134,28 @@ test('a CalDAV re-parse that assigns a new reminder id does not re-announce it',
   await expect(toast).toBeVisible()
 
   // Simulate the parser: a VALARM carries no id, so a re-parse hands the same
-  // alarm a brand-new Reminder.id.
+  // alarm a brand-new Reminder.id. A control reminder, never shown before, is
+  // added too: its toast proves the post-reload check ran, so the missing
+  // repeat below can't just be a check that hasn't happened yet.
   await page.evaluate((key) => {
     const raw = JSON.parse(localStorage.getItem(key) ?? '{}')
     const event = raw.state.events.find((e: { id: string }) => e.id === 'reparsed-reminder')
     event.reminders[0].id = `server-${Date.now()}`
+    const start = new Date(Date.now() - 2 * 60 * 60 * 1000)
+    raw.state.events.push({
+      ...event,
+      id: 'control-reminder',
+      title: 'Control appointment',
+      start: start.toISOString(),
+      end: new Date(start.getTime() + 60 * 60 * 1000).toISOString(),
+    })
     localStorage.setItem(key, JSON.stringify(raw))
   }, STORAGE_KEYS.calendar)
 
   await page.reload()
-  await page.waitForTimeout(1000)
 
-  await expect(page.locator('[data-sonner-toast]')).toHaveCount(0)
+  await expect(page.locator('[data-sonner-toast]', { hasText: 'Control appointment' })).toBeVisible()
+  await expect(page.locator('[data-sonner-toast]', { hasText: 'Reparsed appointment' })).toHaveCount(0)
 })
 
 test('a reminder toast can be dismissed with its close button', async ({ page }) => {
@@ -162,7 +172,7 @@ test('a reminder toast can be dismissed with its close button', async ({ page })
   const toast = page.locator('[data-sonner-toast]', { hasText: 'Live appointment' })
   await expect(toast).toBeVisible()
 
-  await toast.getByRole('button', { name: 'Close toast' }).click()
+  await toast.getByRole('button', { name: 'Close', exact: true }).click()
 
   await expect(toast).toHaveCount(0)
 })
