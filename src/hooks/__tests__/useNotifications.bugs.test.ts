@@ -15,7 +15,8 @@ vi.mock('@/lib/notifications', async (importOriginal) => {
   return {
     ...actual,
     showNotification: (...args: unknown[]) => mockShowNotification(...args),
-    createNotificationId: (eventId: string, reminderId: string) => `calino-${eventId}-${reminderId}`,
+    createNotificationId: (eventId: string, reminder: { minutesBefore: number; method: string }) =>
+      `calino-${eventId}-${reminder.minutesBefore}-${reminder.method}`,
     getDueSnoozedReminders: () => [],
     snoozeReminder: vi.fn(),
     getEffectiveReminders: (event: CalendarEvent) => event.reminders ?? [],

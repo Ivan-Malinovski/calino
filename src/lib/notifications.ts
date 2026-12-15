@@ -126,8 +126,13 @@ export function getNotificationPermission(): NotificationPermissionStatus {
   return Notification.permission as NotificationPermissionStatus
 }
 
-export function createNotificationId(eventId: string, reminderId: string): string {
-  return `calino-${eventId}-${reminderId}`
+/**
+ * Stable dedup key for one alarm on one occurrence. CalDAV parsing assigns a
+ * fresh `Reminder.id` UUID on every pass, so the id cannot identify an alarm
+ * across syncs or reloads; the modeled fields (offset + method) do.
+ */
+export function createNotificationId(eventId: string, reminder: Reminder): string {
+  return `calino-${eventId}-${reminder.minutesBefore}-${reminder.method}`
 }
 
 export interface NotificationData {

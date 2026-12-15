@@ -1,7 +1,27 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { getEffectiveReminders, showNotification } from '../notifications'
+import { createNotificationId, getEffectiveReminders, showNotification } from '../notifications'
 import { useCalendarStore } from '@/store/calendarStore'
 import type { CalendarEvent } from '@/types'
+
+describe('createNotificationId', () => {
+  it('keys on the modeled reminder fields, not the volatile CalDAV reminder id', () => {
+    const a = createNotificationId('evt', { id: 'uuid-a', minutesBefore: 15, method: 'popup' })
+    const b = createNotificationId('evt', { id: 'uuid-b', minutesBefore: 15, method: 'popup' })
+
+    expect(a).toBe(b)
+  })
+
+  it('separates reminders with different offsets or methods', () => {
+    const popup15 = createNotificationId('evt', { id: 'r', minutesBefore: 15, method: 'popup' })
+
+    expect(createNotificationId('evt', { id: 'r', minutesBefore: 30, method: 'popup' })).not.toBe(
+      popup15
+    )
+    expect(createNotificationId('evt', { id: 'r', minutesBefore: 15, method: 'email' })).not.toBe(
+      popup15
+    )
+  })
+})
 
 describe('browser notifications', () => {
   const instances: Array<{ title: string; options: Record<string, unknown> }> = []

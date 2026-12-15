@@ -8,6 +8,10 @@ All notable changes to Calino will be documented in this file.
 
 - **The day and week grids highlight half-hour slots.** Hovering an empty time slot highlights the 30 minutes under the pointer instead of the whole hour, and clicking or dragging there starts the new event at :00 or :30, as Google Calendar does.
 
+- **Reminders no longer repeat after a sync re-parses them.** CalDAV assigns a new internal id to every alarm on each parse, so the saved “already shown” record never matched and the alert fired again on reload. Records are now keyed by the alarm’s offset and method, which survive a re-parse.
+
+- **Notifications can be dismissed.** Reminder and other toasts now carry a close button, alongside the existing action and auto-dismiss.
+
 ## [0.44.0] - 2026-12-14
 
 ### Calino on the desktop
