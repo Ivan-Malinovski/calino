@@ -59,6 +59,7 @@ import { nextSubtaskSortOrder } from '@/lib/taskSortOrder'
 import { completeTaskAndSync } from '@/lib/taskCompletion'
 import { useTaskCollapse } from '../hooks/useTaskCollapse'
 
+import { PersoCalendarSelect } from '@/lib/perso/PersoPickers'
 import styles from './EventModal.module.css'
 
 /** A home-zone wall clock written in the frame a stored item uses. */
@@ -2151,47 +2152,33 @@ export function EventModal(): JSX.Element | null {
 
                   <div className={styles.modalField}>
                     <label htmlFor="calendar-select">{t('modals.eventModal.calendar')}</label>
-                    <div style={{ position: 'relative' }} data-component="event-calendar-select-wrap">
-                    <span
-                      aria-hidden="true"
-                      data-component="event-calendar-dot"
-                      style={{
-                        position: 'absolute',
-                        left: 12,
-                        top: '50%',
-                        width: 10,
-                        height: 10,
-                        marginTop: -5,
-                        borderRadius: '50%',
-                        background: currentCalendar?.color ?? 'transparent',
-                        pointerEvents: 'none',
-                        zIndex: 1,
-                      }}
-                    />
-                    <select
+                    <PersoCalendarSelect
                       id="calendar-select"
-                      style={{ paddingLeft: 30 }}
                       value={calendarId}
-                      onChange={(e) => handleCalendarChange(e.target.value)}
+                      onChange={(v) => handleCalendarChange(v)}
                       className={styles.modalSelect}
-                      data-component="event-calendar-select"
+                      dataComponent="event-calendar-select"
                       disabled={isCurrentCalendarReadOnly}
-                    >
-                      {isCurrentCalendarReadOnly &&
-                        !compatibleCalendars.some((cal) => cal.id === calendarId) && (
-                          <option value={calendarId}>
-                            {t('modals.eventModal.readOnlyOption', {
-                              name: calendars.find((c) => c.id === calendarId)?.name,
-                            })}
-                          </option>
-                        )}
-                      {compatibleCalendars.map((cal) => (
-                        <option key={cal.id} value={cal.id}>
-                          {cal.name}
-                        </option>
-                      ))}
-                    </select>
-                    </div>
+                      options={[
+                        ...(isCurrentCalendarReadOnly &&
+                        !compatibleCalendars.some((cal) => cal.id === calendarId)
+                          ? [
+                              {
+                                value: calendarId,
+                                label: t('modals.eventModal.readOnlyOption', {
+                                  name: calendars.find((c) => c.id === calendarId)?.name,
+                                }),
+                                color: currentCalendar?.color,
+                              },
+                            ]
+                          : []),
+                        ...compatibleCalendars.map((cal) => ({
+                          value: cal.id,
+                          label: cal.name,
+                          color: cal.color,
+                        })),
+                      ]}
+                    />
                   </div>
                 </div>
 

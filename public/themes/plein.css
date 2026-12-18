@@ -1023,40 +1023,44 @@ a[href*='bing.com/maps']:hover {
 }
 
 /* ── Tuiles de la semaine : contenu selon la hauteur réelle (40 px = 1 h) ──
-   moins de 30 px (< 45 min)  : titre seul
-   30 à 59 px (45 min à 1 h 30) : titre + horaire, texte un peu plus petit
-   60 px et plus (≥ 1 h 30)     : titre + horaire + lieu */
+   Les seuils portent sur l'intérieur de la tuile (hauteur − 6 px de marges/bord) :
+   moins de 22 px (tuile < 28 px, < 42 min)   : titre seul
+   22 à 51 px (tuile 28 à 57 px, ≈ 42 min à 1 h 25) : titre + horaire, texte un peu plus petit
+   52 px et plus (tuile ≥ 58 px, ≈ 1 h 30)     : titre + horaire + lieu */
 [data-component='week-grid'] [data-component='event-card']:not([class*='_task_']) {
   container: tuile / size;
+  padding-top: 2px !important;
+  padding-bottom: 2px !important;
 }
 
 [data-component='week-grid'] [data-component='event-card'][data-tight]:not([class*='_task_']) [class*='_dragContent_'] {
   flex-direction: column !important;
   align-items: stretch !important;
+  justify-content: flex-start !important;
   gap: 0 !important;
 }
 
-@container tuile (max-height: 29.9px) {
+@container tuile (max-height: 21.9px) {
   [class*='_meta_'] {
     display: none !important;
   }
 }
 
-@container tuile (min-height: 30px) and (max-height: 59.9px) {
+@container tuile (min-height: 22px) and (max-height: 51.9px) {
   [class*='_title_'] {
     font-size: 12px !important;
-    line-height: 15px !important;
+    line-height: 14px !important;
   }
 
   [class*='_meta_'],
   [class*='_time_'] {
     font-size: 11px !important;
-    line-height: 13px !important;
+    line-height: 12px !important;
     margin-top: 0 !important;
   }
 }
 
-@container tuile (min-height: 60px) {
+@container tuile (min-height: 52px) {
   [class*='_meta_'] [class*='_location_'] {
     display: block !important;
   }
@@ -1066,4 +1070,28 @@ a[href*='bing.com/maps']:hover {
 [data-component='event-card'] [class*='_location_'] {
   pointer-events: none !important;
   cursor: inherit !important;
+}
+
+/* ════════════════ Lot du 18/12 (4) ════════════════ */
+
+/* Liste des calendriers (fenêtre d'édition) : bouton comme l'ancien menu */
+button[data-component='event-calendar-select'] {
+  width: 100%;
+  color: var(--ink) !important;
+  font: inherit;
+  font-size: 13px;
+}
+
+button[data-component='event-calendar-select']:hover,
+button[data-component='event-calendar-select'][aria-expanded='true'] {
+  color: #fff !important;
+}
+
+[data-component='perso-calendar-list'] [role='option'] {
+  background: transparent !important;
+  color: var(--ink) !important;
+}
+
+[data-component='perso-calendar-list'] [role='option'][data-active='true'] {
+  background: rgba(255, 255, 255, 0.08) !important;
 }

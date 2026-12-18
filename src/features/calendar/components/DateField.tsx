@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { addDays, formatDateInput, parseDateInput } from '@/lib/datetime'
 import { useSettingsStore } from '@/store/settingsStore'
 import styles from './EventModal.module.css'
+import { PersoDatePopover } from '@/lib/perso/PersoPickers'
 
 interface DateFieldProps {
   /** `yyyy-MM-dd`, or empty when no date is set. */
@@ -106,18 +107,26 @@ export function DateField({
     stepDay(event.key === 'ArrowUp' ? 1 : -1)
   }
 
-  const openPicker = (): void => {
-    const picker = pickerRef.current
-    if (!picker) return
-    try {
-      picker.showPicker()
-    } catch {
-      picker.focus()
-    }
-  }
+  // Perso : calendrier aux couleurs du thème à la place du calendrier natif.
+  const firstDayOfWeek = useSettingsStore((state) => state.firstDayOfWeek)
+  const { i18n } = useTranslation()
+  const wrapperRef = useRef<HTMLDivElement>(null)
+  const [pickerOpen, setPickerOpen] = useState(false)
+  const openPicker = (): void => setPickerOpen((open) => !open)
 
   return (
-    <div className={styles.dateFieldWrapper}>
+    <div className={styles.dateFieldWrapper} ref={wrapperRef}>
+      <PersoDatePopover
+        anchor={wrapperRef}
+        open={pickerOpen}
+        value={value}
+        min={min}
+        max={max}
+        firstDayOfWeek={firstDayOfWeek}
+        locale={i18n.language}
+        onPick={onChange}
+        onClose={() => setPickerOpen(false)}
+      />
       <input
         ref={textRef}
         type="text"

@@ -20,6 +20,10 @@ export const CALENDAR_COLORS = [
   '#f78400',
   '#b54138',
   '#424141',
+  '#9941b2',
+  '#14a39a',
+  '#e0a100',
+  '#d64f8a',
 ] as const
 
 export const EVENT_COLORS = [...CALENDAR_COLORS] as const
