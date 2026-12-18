@@ -15,6 +15,7 @@
     "save": "Guardar"
   },
   "ui": {
+    "waitingForTab": "Calino está abierto en otra pestaña. Ciérrala para continuar aquí.",
     "errorBoundary": {
       "title": "Algo salió mal",
       "unexpected": "Se produjo un error inesperado",

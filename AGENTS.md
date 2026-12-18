@@ -13,7 +13,9 @@ share the implementation in `src/`; Android-specific code lives under
 - Zustand stores persist most settings and accounts in browser `localStorage`.
   The event and contact caches (`calino-storage`, `calino-contacts`), raw
   iCalendar documents, attachments, and contact photos use IndexedDB. The two
-  caches load asynchronously, so `main.tsx` waits for them before rendering.
+  caches load asynchronously. `main.tsx` acquires exclusive tab ownership before
+  importing `foreground.tsx`, which waits for hydration before rendering. Keep
+  store imports out of the startup lock and waiting screen.
 - CalDAV and CardDAV traffic goes directly from the browser to the configured
   server unless an account proxy is configured. Webcal feeds and optional AI
   photo extraction are additional user-configured network integrations.

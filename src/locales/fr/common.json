@@ -15,6 +15,7 @@
     "save": "Enregistrer"
   },
   "ui": {
+    "waitingForTab": "Calino est ouvert dans un autre onglet. Fermez-le pour continuer ici.",
     "errorBoundary": {
       "title": "Une erreur s’est produite",
       "unexpected": "Une erreur inattendue s’est produite",

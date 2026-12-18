@@ -15,6 +15,7 @@
     "save": "Gem"
   },
   "ui": {
+    "waitingForTab": "Calino er åben i en anden fane. Luk den for at fortsætte her.",
     "errorBoundary": {
       "title": "Noget gik galt",
       "unexpected": "Der opstod en uventet fejl",

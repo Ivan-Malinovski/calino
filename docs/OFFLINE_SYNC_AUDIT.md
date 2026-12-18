@@ -1,8 +1,27 @@
 # Offline sync audit — 2026-12-18
 
-Reviewed `449ada0d` on `fix/calendar-reliability`. These are findings, not
-fixes. The probes used synthetic data, not a live account. Priorities reflect
+The findings below describe `449ada0d` on `fix/calendar-reliability`. The probes used synthetic data, not a live account. Priorities reflect
 recoverability, not how often a user will hit the problem.
+
+## Remediation on this branch
+
+- Foreground tabs wait for exclusive ownership before importing either store.
+  Web Locks and the plain-HTTP IndexedDB fallback both have two-tab handoff
+  tests in `e2e/event-cache-storage.spec.ts`.
+- Calendar replay identifies a specific queued edit, not just an event. A
+  replacement inherits its predecessor’s confirmed resource version, not its
+  content. `e2e/sync-queue.spec.ts` holds the first PUT open while editing.
+- A stale version triggers a comparison against the tagged original. Only
+  unchanged content (ignoring CRLF vs LF) or explicit local-wins permits a
+  retry. Otherwise the server stays untouched and the local intent remains
+  paused. Editing or retrying rechecks the policy; a retry is not force-save.
+- Missing credentials and discovery metadata no longer spend the retry budget.
+  Explicit removal clears the affected writes. Reconciliation protects pending
+  recurrence resources, including deleted overrides and split-resource masters.
+  Hook and queue tests cover credential unlock and recurrence dependencies.
+- CardDAV retains skipped writes and carries an acknowledged create’s URL and
+  ETag into intervening edits. `e2e/carddav-incremental-sync.spec.ts` checks
+  the server copy after losing and rediscovering the address book.
 
 ## Reproduced
 
@@ -36,7 +55,7 @@ recoverability, not how often a user will hit the problem.
    Distinguish stale metadata from changed content, respect the configured
    policy and retain conflicting local edits. Test grouped recurrence too.
 
-## Found by inspection; need end-to-end coverage
+## Originally found by inspection
 
 - **Temporarily missing credentials consume retries.** The replay loop
   increments counters for missing credentials or calendar/account metadata

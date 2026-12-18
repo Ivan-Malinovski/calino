@@ -153,7 +153,12 @@ export const useContactStore = create<ContactStore>()(
             const queuedCreate = forContact.find((c) => c.type === 'create')
             if (queuedCreate) {
               // The create replays from the live contact, so it already carries this edit.
-              return { pendingChanges: [...others, queuedCreate] }
+              return {
+                pendingChanges: [
+                  ...others,
+                  { ...queuedCreate, id: change.id, timestamp: change.timestamp, retryCount: 0 },
+                ],
+              }
             }
             // Supersede any earlier update; replay reads the live contact anyway.
             const queuedDeletes = forContact.filter((c) => c.type === 'delete')

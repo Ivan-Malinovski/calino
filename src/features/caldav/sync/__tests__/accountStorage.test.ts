@@ -2,6 +2,10 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 import type { PendingChange } from '../../types'
 import {
   addPendingChange,
+  rebasePendingWrite,
+  removePendingChange,
+  updatePendingChangeRetry,
+  discardCalendarChanges,
   getAllAccounts,
   getAllCalendars,
   getPendingChanges,
@@ -112,9 +116,7 @@ describe('accountStorage', () => {
     function createLocalStorageMock() {
       const store = new Map<string, string>()
       const mock = {
-        getItem: vi.fn((key: string) =>
-          store.has(key) ? (store.get(key) as string) : null
-        ),
+        getItem: vi.fn((key: string) => (store.has(key) ? (store.get(key) as string) : null)),
         setItem: vi.fn((key: string, value: string) => {
           store.set(key, value)
         }),
@@ -156,7 +158,45 @@ describe('accountStorage', () => {
       expect(changes[0].type).toBe('update')
       expect(changes[0].data).toBe('v2')
       expect(changes[0].retryCount).toBe(0)
-      expect(changes[0].id).toBe(firstId)
+      expect(changes[0].id).not.toBe(firstId)
+      updatePendingChangeRetry(firstId)
+      removePendingChange(firstId)
+      expect(getPendingChanges()).toEqual(changes)
+    })
+
+    it.each(['create', 'update'] as const)(
+      'rebases the next edit after a successful %s',
+      (type) => {
+        createLocalStorageMock()
+        addPendingChange(change({ type, data: JSON.stringify({ title: 'first' }) }))
+        const first = getPendingChanges()[0]
+        addPendingChange(change({ type: 'update', data: JSON.stringify({ title: 'second' }) }))
+        rebasePendingWrite(first, 'new.ics', '"next"')
+        const [next] = getPendingChanges()
+        expect(next.id).not.toBe(first.id)
+        expect(next.type).toBe('update')
+        expect(JSON.parse(next.data!)).toEqual({
+          title: 'second',
+          resourceHref: 'new.ics',
+          etag: '"next"',
+        })
+      }
+    )
+
+    it('discards only the removed account’s writes, including outbound moves', () => {
+      createLocalStorageMock()
+      addPendingChange(change({}))
+      addPendingChange(
+        change({
+          type: 'move',
+          calendarId: 'other',
+          data: JSON.stringify({ sourceCalendarId: 'calendar-1' }),
+        })
+      )
+      addPendingChange(change({ calendarId: 'other' }))
+      discardCalendarChanges(new Set(['calendar-1']))
+      expect(getPendingChanges().map((c) => c.type)).toEqual(['update'])
+      expect(getPendingChanges()[0].calendarId).toBe('other')
     })
 
     it('supersedes an update with a delete for the same event+calendar', () => {
@@ -184,7 +224,7 @@ describe('accountStorage', () => {
       expect(changes[0].retryCount).toBe(0)
     })
 
-    it('coalesces a create followed by an update into a single update', () => {
+    it('keeps create semantics until the first upload succeeds', () => {
       createLocalStorageMock()
 
       addPendingChange(change({ type: 'create', data: 'created' }))
@@ -192,7 +232,7 @@ describe('accountStorage', () => {
 
       const changes = getPendingChanges()
       expect(changes).toHaveLength(1)
-      expect(changes[0].type).toBe('update')
+      expect(changes[0].type).toBe('create')
       expect(changes[0].data).toBe('updated')
     })
 
@@ -275,7 +315,7 @@ describe('accountStorage', () => {
 
       const changes = getPendingChanges()
       expect(changes).toHaveLength(1)
-      expect(changes[0].id).toBe('stale-id')
+      expect(changes[0].id).not.toBe('stale-id')
       expect(changes[0].data).toBe('fresh')
       expect(changes[0].retryCount).toBe(0)
     })

@@ -20,6 +20,47 @@ test.describe('Event cache storage', () => {
     await clearState(page)
   })
 
+  for (const fallback of [false, true]) {
+    test(`a second tab waits and hydrates only after handoff (fallback: ${fallback})`, async ({
+      page,
+      context,
+    }) => {
+      if (fallback)
+        await context.addInitScript(() =>
+          Object.defineProperty(navigator, 'locks', { value: undefined })
+        )
+      await page.goto('/')
+      await expect(page.locator('[data-component="calendar-grid"]').first()).toBeVisible()
+      const waiting = await context.newPage()
+      await waiting.goto('/')
+      await expect(waiting.getByRole('alert')).toContainText('another tab')
+      await expect(waiting.locator('[data-component="calendar-grid"]')).toHaveCount(0)
+      await page.evaluate(async () => {
+        const path = '/src/store/calendarStore.ts'
+        const { useCalendarStore } = await import(path)
+        const now = new Date()
+        useCalendarStore.getState().addEvent({
+          id: 'first-tab',
+          calendarId: 'default',
+          title: 'Saved during wait',
+          start: now.toISOString(),
+          end: new Date(+now + 60000).toISOString(),
+          isAllDay: false,
+        })
+        const cache = '/src/lib/cacheStorage.ts'
+        if (!(await (await import(cache)).isCacheSaved('calino-storage')))
+          throw new Error('Save failed')
+      })
+      await page.close()
+      await expect(
+        waiting
+          .locator('[data-component="event-card"]')
+          .filter({ hasText: 'Saved during wait' })
+          .first()
+      ).toBeVisible()
+    })
+  }
+
   test('prevents edits if a migrated cache is inaccessible and offers a retry', async ({
     page,
   }) => {

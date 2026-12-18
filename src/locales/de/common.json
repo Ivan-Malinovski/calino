@@ -15,6 +15,7 @@
     "save": "Speichern"
   },
   "ui": {
+    "waitingForTab": "Calino ist in einem anderen Tab geöffnet. Schließe ihn, um hier fortzufahren.",
     "errorBoundary": {
       "title": "Etwas ist schiefgelaufen",
       "unexpected": "Ein unerwarteter Fehler ist aufgetreten",
