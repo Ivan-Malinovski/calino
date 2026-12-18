@@ -890,17 +890,21 @@ a[href*='bing.com/maps']:hover {
   padding-bottom: 3px !important;
 }
 
-/* Coche : grise quand c'est coché, vide sinon (la couleur reste sur la pastille) */
+/* Coche remplacée par un œil : affiché / masqué (la couleur reste sur la pastille) */
 [class*='_calendarItem_'] input[type='checkbox'] {
-  background: transparent !important;
-  border: 1.5px solid #6a6a6a !important;
+  appearance: none !important;
+  width: 18px !important;
+  height: 18px !important;
+  border: none !important;
+  border-radius: 0 !important;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23606060' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M10.73 5.08A10.43 10.43 0 0 1 12 5c4.64 0 8.6 2.9 9.94 6.65a1 1 0 0 1 0 .7 10.8 10.8 0 0 1-1.44 2.49'/%3E%3Cpath d='M14.08 14.16a3 3 0 0 1-4.24-4.24'/%3E%3Cpath d='M17.48 17.5A10.75 10.75 0 0 1 2.06 12.35a1 1 0 0 1 0-.7 10.75 10.75 0 0 1 4.45-5.14'/%3E%3Cpath d='m2 2 20 20'/%3E%3C/svg%3E") center / 18px no-repeat !important;
 }
 
 [class*='_calendarItem_'] input[type='checkbox']:checked {
-  background: #6a6a6a url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='3.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 6 9 17l-5-5'/%3E%3C/svg%3E") center / 75% no-repeat !important;
-  border-color: #6a6a6a !important;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23a0a0a0' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M2.06 12.35a1 1 0 0 1 0-.7 10.75 10.75 0 0 1 19.88 0 1 1 0 0 1 0 .7 10.75 10.75 0 0 1-19.88 0'/%3E%3Ccircle cx='12' cy='12' r='3'/%3E%3C/svg%3E") center / 18px no-repeat !important;
 }
 
+[class*='_calendarItem_'] input[type='checkbox']::after,
 [class*='_calendarItem_'] input[type='checkbox']:checked::after {
   display: none !important;
 }
@@ -911,4 +915,104 @@ a[href*='bing.com/maps']:hover {
 [class*='_descriptionText_'] *,
 [class*='_descriptionInput_'] {
   font-family: var(--font-sans, inherit) !important;
+}
+
+/* ════════════════ Lot du 18/12 (2) ════════════════ */
+
+/* Barre latérale : sans « Privacy » ni « GitHub » */
+[class*='_footer_']:has(> a[href='/privacy']) {
+  display: none !important;
+}
+
+/* Recherche : ligne sélectionnée en vert transparent, texte blanc */
+[data-component='command-palette'] [aria-selected='true'] {
+  background: rgba(125, 188, 37, 0.22) !important;
+  color: #ffffff !important;
+}
+
+[data-component='command-palette'] [aria-selected='true'] * {
+  color: #ffffff !important;
+}
+
+[data-component='command-palette'] [aria-selected='true'] kbd {
+  background: rgba(125, 188, 37, 0.3) !important;
+  border-color: transparent !important;
+}
+
+/* Événements : pas d'icône voiture (le trajet est déjà écrit au-dessus) */
+[data-component='event-card'] [class*='_travelTime_'] {
+  display: none !important;
+}
+
+/* Événement trop court pour deux lignes : le titre seul */
+[data-component='event-card'][data-tight] [class*='_meta_'] {
+  display: none !important;
+}
+
+[data-component='event-card'][data-tight] [class*='_title_'] {
+  flex: 1 1 auto !important;
+}
+
+/* Vue List : jour et date en blanc */
+[class*='_agendaDow_'],
+[class*='_agendaDayHeader_'][class*='_isToday_'] [class*='_agendaDow_'] {
+  color: #ffffff !important;
+}
+
+[class*='_agendaDayHeader_'][class*='_isToday_'] [class*='_agendaDate_'] {
+  color: #ffffff !important;
+}
+
+/* Vue List : cartes plus arrondies, barre de couleur plus large */
+[data-component='agenda-event'],
+[data-component='agenda-task'] {
+  border-radius: 10px !important;
+  overflow: hidden !important;
+}
+
+[class*='_agendaEventBar_'],
+[class*='_agendaTaskBar_'] {
+  width: 6px !important;
+}
+
+/* ── Semaine, mois, mini-calendrier : plus de gros bloc gris ──
+   La grille repose sur le fond ; seule la bande des jours reste grise. */
+[class*='_container_']:has([data-component='week-day-header']),
+[class*='_gridPanel_'],
+[class*='_miniCalendar_'] {
+  --panel: var(--canvas);
+  --color-bg-secondary: var(--canvas);
+  --color-surface: var(--canvas);
+  background: transparent !important;
+}
+
+[class*='_container_']:has([data-component='week-day-header']) [class*='_body_'],
+[class*='_gridPanel_'] [data-component='calendar-grid'] {
+  background: transparent !important;
+}
+
+[class*='_container_']:has([data-component='week-day-header']) > [class*='_header_'] {
+  background: var(--adjustable-panel) !important;
+  border-radius: 8px !important;
+}
+
+[class*='_container_']:has([data-component='week-day-header']),
+[class*='_gridPanel_'],
+[class*='_miniCalendar_'] {
+  border: none !important;
+  box-shadow: none !important;
+}
+
+[class*='_container_']:has([data-component='week-day-header']) > [class*='_header_'] > * {
+  background: transparent !important;
+}
+
+[data-component='calendar-grid-header'] {
+  background: var(--adjustable-panel) !important;
+  border-radius: 8px !important;
+  border: none !important;
+}
+
+[data-component='calendar-grid-header'] > * {
+  background: transparent !important;
 }

@@ -59,7 +59,6 @@ import { nextSubtaskSortOrder } from '@/lib/taskSortOrder'
 import { completeTaskAndSync } from '@/lib/taskCompletion'
 import { useTaskCollapse } from '../hooks/useTaskCollapse'
 
-import { colorEmoji } from '@/lib/perso/colorEmoji'
 import styles from './EventModal.module.css'
 
 /** A home-zone wall clock written in the frame a stored item uses. */
@@ -2152,8 +2151,26 @@ export function EventModal(): JSX.Element | null {
 
                   <div className={styles.modalField}>
                     <label htmlFor="calendar-select">{t('modals.eventModal.calendar')}</label>
+                    <div style={{ position: 'relative' }} data-component="event-calendar-select-wrap">
+                    <span
+                      aria-hidden="true"
+                      data-component="event-calendar-dot"
+                      style={{
+                        position: 'absolute',
+                        left: 12,
+                        top: '50%',
+                        width: 10,
+                        height: 10,
+                        marginTop: -5,
+                        borderRadius: '50%',
+                        background: currentCalendar?.color ?? 'transparent',
+                        pointerEvents: 'none',
+                        zIndex: 1,
+                      }}
+                    />
                     <select
                       id="calendar-select"
+                      style={{ paddingLeft: 30 }}
                       value={calendarId}
                       onChange={(e) => handleCalendarChange(e.target.value)}
                       className={styles.modalSelect}
@@ -2170,10 +2187,11 @@ export function EventModal(): JSX.Element | null {
                         )}
                       {compatibleCalendars.map((cal) => (
                         <option key={cal.id} value={cal.id}>
-                          {colorEmoji(cal.color)} {cal.name}
+                          {cal.name}
                         </option>
                       ))}
                     </select>
+                    </div>
                   </div>
                 </div>
 
