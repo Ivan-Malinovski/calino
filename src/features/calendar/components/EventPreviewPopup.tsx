@@ -722,6 +722,8 @@ export function EventPreviewPopup({
     if (mailto) window.location.href = mailto.uri
   }
 
+  const [confirmDelete, setConfirmDelete] = useState(false)
+
   const handleDelete = async (): Promise<void> => {
     if (event.recurrenceId) {
       await performDelete('this')
@@ -1474,18 +1476,21 @@ export function EventPreviewPopup({
                   )}
                   <button
                     className={styles.deleteBtn}
-                    onClick={handleDelete}
+                    data-component="preview-delete"
+                    data-confirm={confirmDelete ? 'true' : undefined}
+                    onClick={() => {
+                      // Perso : premier clic = demande de confirmation (coche), second = suppression
+                      if (!confirmDelete) {
+                        setConfirmDelete(true)
+                        return
+                      }
+                      setConfirmDelete(false)
+                      void handleDelete()
+                    }}
+                    onMouseLeave={() => setConfirmDelete(false)}
                     aria-label={t('modals.eventPreview.delete')}
                   >
-                    <svg aria-hidden="true" width="14" height="14" viewBox="0 0 14 14" fill="none">
-                      <path
-                        d="M2 4H12M5 4V2H9V4M4 4V12H10V4"
-                        stroke="currentColor"
-                        strokeWidth="1.2"
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                      />
-                    </svg>
+                    {t('modals.eventPreview.delete')}
                   </button>
                 </div>
               </motion.div>

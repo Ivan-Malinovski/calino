@@ -265,7 +265,6 @@ const dot = (color?: string): JSX.Element => (
       borderRadius: '50%',
       flexShrink: 0,
       background: color ?? 'transparent',
-      boxShadow: '0 0 0 1px rgba(255,255,255,0.12)',
     }}
   />
 )

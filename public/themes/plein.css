@@ -363,22 +363,6 @@ button[class*='_back_']:hover {
   background: var(--canvas) !important;
 }
 
-/* ── Poubelle de l'aperçu : tuile rouge, icône blanche plus grande ── */
-[data-component='event-preview'] button[class*='_deleteBtn_'] {
-  background: #c9483e !important;
-  color: #fff !important;
-  border: none !important;
-}
-
-[data-component='event-preview'] button[class*='_deleteBtn_']:hover {
-  background: #b03d34 !important;
-}
-
-[data-component='event-preview'] button[class*='_deleteBtn_'] svg {
-  width: 20px !important;
-  height: 20px !important;
-}
-
 /* ── Événements : sans barre foncée à gauche, plus de place pour le texte ── */
 [data-component='event-card']::before {
   display: none !important;
@@ -405,20 +389,6 @@ button[class*='_back_']:hover {
 /* ── Plus d'espace entre la pastille du jour et les événements de la journée ── */
 [class*='_allDayEventsInHeader_'] {
   margin-top: 8px !important;
-}
-
-/* ── Poubelle de l'aperçu : autre icône (poubelle à rayures) ── */
-[data-component='event-preview'] button[class*='_deleteBtn_'] svg {
-  display: none !important;
-}
-
-[data-component='event-preview'] button[class*='_deleteBtn_']::before {
-  content: '';
-  width: 20px;
-  height: 20px;
-  background: currentColor;
-  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 6h18'/%3E%3Cpath d='M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6'/%3E%3Cpath d='M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2'/%3E%3Cpath d='M10 11v6'/%3E%3Cpath d='M14 11v6'/%3E%3C/svg%3E") center / contain no-repeat;
-  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 6h18'/%3E%3Cpath d='M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6'/%3E%3Cpath d='M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2'/%3E%3Cpath d='M10 11v6'/%3E%3Cpath d='M14 11v6'/%3E%3C/svg%3E") center / contain no-repeat;
 }
 
 /* ── Bouton « + » de « Sometime this week » : croix bien centrée ── */
@@ -1118,4 +1088,36 @@ button[data-component='event-calendar-select'][aria-expanded='true'] {
 [class*='_halfSlot_']:hover,
 [class*='_halfSlot_']:active {
   background: var(--hover-bg) !important;
+}
+
+/* ════════════════ Lot du 18/12 (7) ════════════════ */
+
+/* Aperçu : bouton « Delete » comme dans la fenêtre d'édition, confirmation par une coche */
+[data-component='event-preview'] button[data-component='preview-delete'] {
+  position: relative !important;
+  width: auto !important;
+  padding: 0 16px !important;
+  font: inherit !important;
+  font-size: 13px !important;
+  font-weight: 500 !important;
+  color: #e0675d !important;
+  background: transparent !important;
+  border: 1px solid #c9483e !important;
+}
+
+[data-component='event-preview'] button[data-component='preview-delete']:hover {
+  background: #c9483e !important;
+  color: #fff !important;
+}
+
+[data-component='event-preview'] button[data-component='preview-delete'][data-confirm='true'] {
+  background: #c9483e !important;
+  color: transparent !important;
+}
+
+[data-component='event-preview'] button[data-component='preview-delete'][data-confirm='true']::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 6 9 17l-5-5'/%3E%3C/svg%3E") center / 18px no-repeat;
 }
