@@ -2285,10 +2285,9 @@ export function EventModal(): JSX.Element | null {
                   type="button"
                   className={`${styles.modalDelete} ${confirmDelete ? styles.modalDeleteConfirm : ''}`}
                   onClick={handleDelete}
+                  aria-label={confirmDelete ? t('modals.eventModal.confirmDelete') : undefined}
                 >
-                  {confirmDelete
-                    ? t('modals.eventModal.confirmDelete')
-                    : t('modals.eventModal.delete')}
+                  {t('modals.eventModal.delete')}
                 </button>
               )}
               <div className={styles.modalActions}>

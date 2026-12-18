@@ -826,24 +826,18 @@ a[href*='bing.com/maps']:hover {
 /* Fenêtre d'édition d'un événement */
 [class*='_modalDeleteConfirm_'] {
   position: relative !important;
-  font-size: 0 !important;
-  min-width: 36px !important;
   background: #c9483e !important;
-  color: #fff !important;
+  color: transparent !important;
   border-color: #c9483e !important;
 }
 
+/* Confirmation de suppression : une coche blanche, même taille que le bouton d'origine */
 [class*='_btnDeleteConfirm_']::after,
 [class*='_modalDeleteConfirm_']::after {
-  content: '?';
+  content: '';
   position: absolute;
   inset: 0;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  color: #fff;
-  font-size: 18px;
-  font-weight: 700;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 6 9 17l-5-5'/%3E%3C/svg%3E") center / 18px no-repeat;
   visibility: visible;
 }
 
@@ -901,7 +895,7 @@ a[href*='bing.com/maps']:hover {
 }
 
 [class*='_calendarItem_'] input[type='checkbox']:checked {
-  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23a0a0a0' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M2.06 12.35a1 1 0 0 1 0-.7 10.75 10.75 0 0 1 19.88 0 1 1 0 0 1 0 .7 10.75 10.75 0 0 1-19.88 0'/%3E%3Ccircle cx='12' cy='12' r='3'/%3E%3C/svg%3E") center / 18px no-repeat !important;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23606060' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M2.06 12.35a1 1 0 0 1 0-.7 10.75 10.75 0 0 1 19.88 0 1 1 0 0 1 0 .7 10.75 10.75 0 0 1-19.88 0'/%3E%3Ccircle cx='12' cy='12' r='3'/%3E%3C/svg%3E") center / 18px no-repeat !important;
 }
 
 [class*='_calendarItem_'] input[type='checkbox']::after,
@@ -944,14 +938,6 @@ a[href*='bing.com/maps']:hover {
   display: none !important;
 }
 
-/* Événement trop court pour deux lignes : le titre seul */
-[data-component='event-card'][data-tight] [class*='_meta_'] {
-  display: none !important;
-}
-
-[data-component='event-card'][data-tight] [class*='_title_'] {
-  flex: 1 1 auto !important;
-}
 
 /* Vue List : jour et date en blanc */
 [class*='_agendaDow_'],
@@ -978,8 +964,7 @@ a[href*='bing.com/maps']:hover {
 /* ── Semaine, mois, mini-calendrier : plus de gros bloc gris ──
    La grille repose sur le fond ; seule la bande des jours reste grise. */
 [class*='_container_']:has([data-component='week-day-header']),
-[class*='_gridPanel_'],
-[class*='_miniCalendar_'] {
+[class*='_gridPanel_'] {
   --panel: var(--canvas);
   --color-bg-secondary: var(--canvas);
   --color-surface: var(--canvas);
@@ -992,13 +977,14 @@ a[href*='bing.com/maps']:hover {
 }
 
 [class*='_container_']:has([data-component='week-day-header']) > [class*='_header_'] {
-  background: var(--adjustable-panel) !important;
-  border-radius: 8px !important;
+  background: var(--canvas) !important;
+  border-radius: 0 !important;
+  border-bottom: 1px solid #3a3b3d !important;
+  box-shadow: none !important;
 }
 
 [class*='_container_']:has([data-component='week-day-header']),
-[class*='_gridPanel_'],
-[class*='_miniCalendar_'] {
+[class*='_gridPanel_'] {
   border: none !important;
   box-shadow: none !important;
 }
@@ -1008,11 +994,76 @@ a[href*='bing.com/maps']:hover {
 }
 
 [data-component='calendar-grid-header'] {
-  background: var(--adjustable-panel) !important;
-  border-radius: 8px !important;
+  background: var(--canvas) !important;
+  border-radius: 0 !important;
   border: none !important;
+  border-bottom: 1px solid #3a3b3d !important;
 }
 
 [data-component='calendar-grid-header'] > * {
   background: transparent !important;
+}
+
+/* ════════════════ Lot du 18/12 (3) ════════════════ */
+
+/* Semaine : sans « Sometime this week » ni numéro de semaine */
+[data-component='week-tasks-bar'] {
+  display: none !important;
+}
+
+[class*='_weekNumberStack_'] > span:not([class*='_homeZoneLabel_']) {
+  display: none !important;
+}
+
+/* Semaine : pas de traits verticaux entre les jours, seulement les lignes d'heures */
+[class*='_container_']:has([data-component='week-day-header'])
+  :not([data-component='event-card'], [data-component='event-card'] *) {
+  border-left-color: transparent !important;
+  border-right-color: transparent !important;
+}
+
+/* ── Tuiles de la semaine : contenu selon la hauteur réelle (40 px = 1 h) ──
+   moins de 30 px (< 45 min)  : titre seul
+   30 à 59 px (45 min à 1 h 30) : titre + horaire, texte un peu plus petit
+   60 px et plus (≥ 1 h 30)     : titre + horaire + lieu */
+[data-component='week-grid'] [data-component='event-card']:not([class*='_task_']) {
+  container: tuile / size;
+}
+
+[data-component='week-grid'] [data-component='event-card'][data-tight]:not([class*='_task_']) [class*='_dragContent_'] {
+  flex-direction: column !important;
+  align-items: stretch !important;
+  gap: 0 !important;
+}
+
+@container tuile (max-height: 29.9px) {
+  [class*='_meta_'] {
+    display: none !important;
+  }
+}
+
+@container tuile (min-height: 30px) and (max-height: 59.9px) {
+  [class*='_title_'] {
+    font-size: 12px !important;
+    line-height: 15px !important;
+  }
+
+  [class*='_meta_'],
+  [class*='_time_'] {
+    font-size: 11px !important;
+    line-height: 13px !important;
+    margin-top: 0 !important;
+  }
+}
+
+@container tuile (min-height: 60px) {
+  [class*='_meta_'] [class*='_location_'] {
+    display: block !important;
+  }
+}
+
+/* Lieu sur une tuile : affiché, pas cliquable (le lien reste dans l'aperçu) */
+[data-component='event-card'] [class*='_location_'] {
+  pointer-events: none !important;
+  cursor: inherit !important;
 }
