@@ -6,11 +6,21 @@ All notable changes to Calino will be documented in this file.
 
 ### Added
 
+- **Review offline sync conflicts from the sidebar.** Compare your changes with the server copy and choose which to keep, even for a task or event you deleted offline. If the server copy changes again during review, Calino asks you to review it again before overwriting it (#340).
+
 - Cancel and reopen tasks, individual occurrences or whole series without deleting them (#311). Rolling calendars support whole-series cancellation only.
 
 - Deployments can hide or alias attendee suggestions in runtime configuration without rewriting typed addresses (#250).
 
 - **The day and week grids highlight half-hour slots.** Hovering an empty time slot highlights the 30 minutes under the pointer instead of the whole hour, and clicking or dragging there starts the new event at :00 or :30, as Google Calendar does.
+
+### Changed
+
+- **The Android app now requires Android 8.0 or later** (API 26), up from Android 7.0. The app now uses Capacitor 9 (#339).
+
+- **Event and journal editors show linked items as compact chips.** Search for tasks and events on the same day when adding a link. The event editor also supports keyboard navigation for travel duration (#322).
+
+- **For contributors:** The Playwright release runner builds the app once for browser shards and runs tests that need source modules separately. Pull requests now run focused Vitest and Chromium regression checks (#340).
 
 ### Fixed
 
