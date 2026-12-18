@@ -1,0 +1,1134 @@
+/* Theme: Mrey | dark */
+/*
+ * Thème perso de Matthieu : copie du thème Adjustable (sombre) avec ses
+ * propres couleurs, les événements en couleur pleine (100 %), Poppins
+ * SemiBold à la place de Newsreader, et "Calendar" à la place de "Calino".
+ * Fichiers ajoutés au fork : public/themes/mrey.css et
+ * public/fonts/poppins-semibold.woff2 — aucun fichier d'origine modifié.
+ */
+
+/* Poppins SemiBold, servie par Calino lui-même (pas d'appel à Google).
+   Une seule graisse déclarée pour toute la plage : tout ce qui utilisait
+   Newsreader s'affiche en semi-gras, quelle que soit la graisse demandée. */
+@font-face {
+  font-family: 'Poppins Calendar';
+  src: url('/fonts/poppins-semibold.woff2') format('woff2');
+  font-weight: 100 900;
+  font-style: normal;
+  font-display: swap;
+}
+
+[data-theme='dark'] {
+  /* ── Tes réglages (à modifier ici) ── */
+  --adjustable-canvas: #202020;          /* Canvas */
+  --adjustable-panel: #28292b;           /* Surface */
+  --adjustable-accent: #7dbc25;          /* Accent */
+  --adjustable-accent-contrast: #ffffff; /* Accent text (texte sur le vert) */
+  --adjustable-text: #dddddd;            /* Primary text */
+  --adjustable-muted-text: #8c8c8c;      /* Muted text */
+  --adjustable-border: #28292b;          /* Borders */
+  --adjustable-radius: 8px;              /* Corner radius */
+  --adjustable-density: 1;               /* Density (0.8 à 1.2) */
+  --adjustable-shadow-strength: 0;       /* Shadows (0 à 1) */
+  --adjustable-event-tint: 100;          /* Event tint, en % */
+
+  /* Police des titres (mois, nom de l'appli, titres des réglages…) */
+  --font-serif: 'Poppins Calendar', 'Poppins', 'Segoe UI', sans-serif;
+
+  --canvas: var(--adjustable-canvas, #17181b);
+  --panel: var(--adjustable-panel, #22252a);
+  --side: color-mix(in srgb, var(--canvas) 88%, var(--ink));
+  --color-bg: var(--canvas);
+  --color-bg-primary: var(--canvas);
+  --color-bg-secondary: var(--panel);
+  --color-bg-tertiary: color-mix(in srgb, var(--canvas) 76%, var(--ink));
+  --color-bg-hover: color-mix(in srgb, var(--accent) 12%, var(--panel));
+  --color-bg-input: var(--color-bg-tertiary);
+  --color-surface: var(--panel);
+  --color-surface-raised: var(--color-bg-tertiary);
+  --color-surface-glass: color-mix(in srgb, var(--panel) 88%, transparent);
+
+  --ink: var(--adjustable-text, #eef1f5);
+  --ink-2: color-mix(in srgb, var(--ink) 72%, var(--adjustable-muted-text, #a7afba));
+  --ink-3: var(--adjustable-muted-text, #a7afba);
+  --ink-3-dimmed: var(--ink-3);
+  --color-text: var(--ink);
+  --color-text-primary: var(--ink);
+  --color-text-secondary: var(--ink-2);
+  --color-text-muted: var(--ink-3);
+  --color-text-tertiary: var(--ink-3);
+
+  --line: var(--adjustable-border, #3b414b);
+  --font-sans: var(
+    --adjustable-font,
+    -apple-system,
+    BlinkMacSystemFont,
+    'Segoe UI',
+    Roboto,
+    sans-serif
+  );
+  --line-2: color-mix(in srgb, var(--line) 70%, transparent);
+  --color-border: var(--line);
+  --color-border-light: var(--line-2);
+  --color-border-subtle: var(--line-2);
+  --color-border-visible: var(--line);
+  --color-border-glass: var(--line-2);
+
+  --accent: var(--adjustable-accent, #87a7ff);
+  --accent-strong: var(--accent);
+  --accent-strong-on-soft: var(--accent);
+  --accent-contrast: var(--adjustable-accent-contrast, #16181d);
+  --accent-soft: color-mix(in srgb, var(--accent) 18%, transparent);
+  --color-accent: var(--accent);
+  /* Survol : vert légèrement plus foncé, au lieu d'un vert pâle */
+  --color-accent-hover: color-mix(in srgb, var(--accent) 88%, #000);
+  --color-accent-light: var(--accent-soft);
+  --color-primary: var(--accent);
+  --color-primary-hover: var(--color-accent-hover);
+  --color-primary-light: var(--accent-soft);
+
+  /* Vert de confirmation (bouton ✓ de l'aperçu…) : le vert du thème */
+  --color-success: #7dbc25;
+  --color-success-light: color-mix(in srgb, var(--color-success) 16%, transparent);
+  --color-warning: #ffd43b;
+  --color-warning-text: #f7d774;
+  /* Rouge du thème */
+  --color-error: #c9483e;
+  --color-error-muted: #c9483e;
+  --color-danger: var(--color-error);
+  --color-danger-bg: color-mix(in srgb, var(--color-error) 16%, transparent);
+  --color-info: var(--accent);
+  --color-current-time: var(--color-error);
+
+  /* Survol dans le calendrier : gris clair au lieu de vert */
+  --hover-bg: color-mix(in srgb, var(--ink) 8%, transparent);
+  --selected-bg: color-mix(in srgb, var(--accent) 20%, var(--canvas));
+  --focus-ring: color-mix(in srgb, var(--accent) 35%, transparent);
+  --chip-bg: color-mix(in srgb, var(--accent) 16%, transparent);
+  --tag-bg: color-mix(in srgb, var(--accent) 10%, transparent);
+  --tag-border: color-mix(in srgb, var(--accent) 45%, transparent);
+  --panel-hover: var(--hover-bg);
+  --surface-bg: color-mix(in srgb, var(--ink) 6%, transparent);
+  --surface-bg-strong: color-mix(in srgb, var(--ink) 10%, transparent);
+  --error-bg: color-mix(in srgb, var(--color-error) 12%, transparent);
+  --error-bg-strong: color-mix(in srgb, var(--color-error) 20%, transparent);
+  --error-border: color-mix(in srgb, var(--color-error) 45%, transparent);
+  /* Aujourd'hui : pas de fond coloré, la pastille verte suffit */
+  --day-cell-today-bg: transparent;
+  --day-cell-hover-bg: color-mix(in srgb, var(--ink) 6%, var(--canvas));
+  --day-number-hover-bg: color-mix(in srgb, var(--ink) 14%, var(--canvas));
+  --day-column-today-bg: transparent;
+
+  --color-overlay: rgb(0 0 0 / 0.68);
+  --color-focus: var(--accent);
+  --color-scrollbar: color-mix(in srgb, var(--line) 85%, var(--ink));
+  --color-scrollbar-hover: var(--ink-3);
+
+  --radius-sm: calc(var(--adjustable-radius, 10px) * 0.4);
+  --radius-md: calc(var(--adjustable-radius, 10px) * 0.75);
+  --radius-lg: calc(var(--adjustable-radius, 10px) * 1.1);
+  --radius-xl: calc(var(--adjustable-radius, 10px) * 1.5);
+  --radius-full: 9999px;
+  --event-border-radius: calc(var(--adjustable-radius, 10px) * 0.7);
+  --today-btn-radius: var(--radius-md);
+  --day-cell-radius: 0;
+  --view-switcher-radius: var(--radius-md);
+  --view-switcher-indicator-radius: var(--radius-sm);
+  --space-1: calc(4px * var(--adjustable-density, 1));
+  --space-2: calc(8px * var(--adjustable-density, 1));
+  --space-3: calc(12px * var(--adjustable-density, 1));
+  --space-4: calc(16px * var(--adjustable-density, 1));
+  --space-5: calc(20px * var(--adjustable-density, 1));
+  --space-6: calc(24px * var(--adjustable-density, 1));
+  --space-8: calc(32px * var(--adjustable-density, 1));
+  --space-10: calc(40px * var(--adjustable-density, 1));
+  --space-12: calc(48px * var(--adjustable-density, 1));
+  --space-16: calc(64px * var(--adjustable-density, 1));
+
+  --shadow-rgb: 0, 0, 0;
+  --shadow-opacity: var(--adjustable-shadow-strength, 0.6);
+  --shadow-event: 0 1px 3px rgb(var(--shadow-rgb) / calc(0.12 * var(--shadow-opacity)));
+  --shadow-event-hover: 0 4px 12px rgb(var(--shadow-rgb) / calc(0.22 * var(--shadow-opacity)));
+  --shadow-card: 0 2px 8px rgb(var(--shadow-rgb) / calc(0.22 * var(--shadow-opacity)));
+  --shadow-sidebar: none;
+  --shadow-topbar: none;
+  --shadow-glass: 0 0 0 1px rgb(255 255 255 / 0.08) inset;
+  --shadow-inset: inset 0 1px 2px rgb(var(--shadow-rgb) / calc(0.2 * var(--shadow-opacity)));
+  --shadow-pill: 0 16px 36px rgb(var(--shadow-rgb) / calc(0.4 * var(--shadow-opacity)));
+  --shadow-tile-active: 0 3px 8px color-mix(in srgb, var(--accent) 40%, transparent);
+  --shadow-today: inset 0 0 0 1.5px color-mix(in srgb, var(--accent) 68%, transparent);
+
+  --ink-raw: 238, 241, 245;
+  --event-bg-mix: calc(var(--adjustable-event-tint, 18) * 1%);
+  --event-bg-mix-hover: calc(var(--adjustable-event-tint, 18) * 1%);
+  --event-rail-mix: 65%;
+  --event-marker-mix: 70%;
+  --event-ink-2: var(--ink-2);
+  --event-ink-3: var(--ink-3);
+  --modal-bg: var(--panel);
+  /* Menus et aperçus : même gris que les tuiles, sans bordure
+     (l'aperçu d'événement assombrit le calendrier derrière lui, voir plus bas) */
+  --popover-bg: var(--panel);
+  --modal-scrim: var(--color-overlay);
+  --modal-blur: blur(4px);
+  --modal-border: var(--line);
+  --modal-card-border: 1px solid var(--line);
+  --popover-border: transparent;
+  /* Champs de saisie : plus sombres que les tuiles */
+  --color-bg-input: var(--canvas);
+  --modal-save-shadow: none;
+  --modal-save-shadow-hover: none;
+  --modal-shadow: var(--shadow-card);
+  --nav-canvas-track: var(--color-bg-tertiary);
+  --nav-switcher-track: var(--panel);
+  --ink-4: var(--ink-3);
+  --toggle-off: var(--line);
+}
+
+/* ── Événements en couleur pleine : texte lisible ── */
+[data-component='event-card'] {
+  --task-bg-mix: 100% !important;
+  --task-bg-mix-hover: 100% !important;
+  color: #fff !important;
+}
+
+[data-component='event-card'] * {
+  color: #fff !important;
+}
+
+/* À 100 %, le survol ne change plus la couleur : on assombrit légèrement */
+[data-component='event-card']:hover {
+  filter: brightness(0.9);
+}
+
+/* ── Texte blanc sur tous les boutons verts ── */
+button[class*='_primary_'] {
+  color: #fff !important;
+}
+
+/* Pas d'ombre ni de halo sur les boutons verts */
+[data-component='modal-save'],
+button[class*='_primary_'] {
+  box-shadow: none !important;
+}
+
+/* « Open event » : bouton gris, texte blanc en gras */
+button[class*='_openBtn_'] {
+  background: #424141 !important;
+  color: #fff !important;
+  font-weight: 600 !important;
+}
+
+button[class*='_openBtn_']:hover {
+  background: #4f4e4e !important;
+}
+
+/* ── Bouton Today : tuile verte pleine, texte blanc, sans bordure ── */
+[data-component='sidebar-today-button'] {
+  background: var(--accent) !important;
+  color: #fff !important;
+  border: none !important;
+  font-weight: 600 !important;
+}
+
+[data-component='sidebar-today-button']:hover {
+  background: var(--color-accent-hover) !important;
+}
+
+/* ── « Calino » remplacé par « Calendar » ── */
+[data-component='brand-home'] [class*='_brandName_'],
+[data-component='sidebar'] [class*='_sidebarBrandName_'] {
+  font-size: 0 !important;
+}
+
+[data-component='brand-home'] [class*='_brandName_']::after,
+[data-component='sidebar'] [class*='_sidebarBrandName_']::after {
+  content: 'Calendar';
+  font-size: calc(27px * var(--font-scale, 1));
+}
+
+/* ── Champs (dates, heures, listes, texte) : plus sombres que les tuiles ── */
+[class*='_modalInput_'],
+input[class*='_input_'],
+textarea[class*='_textarea_'],
+select[class*='_select_'],
+[class*='_modalSelect_'] {
+  background-color: var(--canvas) !important;
+}
+
+/* ── Listes déroulantes : vertes comme les boutons au survol / à l'ouverture ── */
+select[class*='_select_']:hover,
+select[class*='_select_']:focus,
+[class*='_modalSelect_']:hover,
+[class*='_modalSelect_']:focus,
+[class*='_modalSelect_'][aria-expanded='true'] {
+  background-color: var(--accent) !important;
+  color: #fff !important;
+  border-color: var(--accent) !important;
+}
+
+/* ── Croix de l'aperçu : juste une croix blanche, sans cadre ── */
+[data-component='event-preview'] button[class*='_closeBtn_'],
+[data-component='event-preview'] button[class*='_closeBtn_']:hover {
+  background: transparent !important;
+  color: #fff !important;
+  box-shadow: none !important;
+}
+
+[data-component='event-preview'] button[class*='_closeBtn_']:hover {
+  opacity: 0.75;
+}
+
+/* ── Aperçu d'événement : le calendrier s'assombrit derrière ── */
+[data-component='event-preview'] {
+  box-shadow: 0 0 0 200vmax rgba(0, 0, 0, 0.5) !important;
+}
+
+/* ── Titre « Dec 14 – 20 » / « December 2026 » : plus petit et centré ── */
+[class*='_monthTitle_'],
+[class*='_viewTitle_'] {
+  font-size: calc(22px * var(--font-scale, 1)) !important;
+  line-height: 1 !important;
+}
+
+[class*='_yearTitle_'] {
+  font-size: calc(16px * var(--font-scale, 1)) !important;
+}
+
+/* Calino descend le titre de 5 px pour son ancienne police ;
+   avec Poppins, on l'aligne au centre du bloc Today */
+[class*='_titleGroup_'] {
+  top: 0 !important;
+  align-self: center !important;
+}
+
+/* ── Menus à onglets : onglet sélectionné vert, texte blanc ── */
+/* Barre Month / Week / Agenda… */
+[data-component='view-switcher-indicator'] {
+  background: var(--accent) !important;
+  box-shadow: none !important;
+}
+
+[data-component='view-switcher'] [class*='_viewTabActive_'] {
+  color: #fff !important;
+}
+
+/* Choix du thème (Auto / Clair / Sombre) dans le menu rapide */
+[data-component='theme-mode-group'] [class*='_themeModeActive_'] {
+  background: var(--accent) !important;
+  color: #fff !important;
+  box-shadow: none !important;
+}
+
+/* Réglages : choix à onglets (12 h / 24 h, etc.) */
+button[class*='_segTabActive_'] {
+  background: var(--accent) !important;
+  color: #fff !important;
+  box-shadow: none !important;
+}
+
+/* Réglages : rubrique sélectionnée dans le menu de gauche (gris) */
+[class*='_navItemActive_'] {
+  background: #424141 !important;
+  color: #fff !important;
+}
+
+/* ── Boutons « vert transparent » → vert plein, texte blanc ── */
+[class*='_categoryChipSelected_'],
+[class*='_reminderChip_'],
+[class*='_viewDropdownItemActive_'],
+[class*='_keywordTag_'],
+[class*='_ruleKeywordTag_'],
+[class*='_ruleCategoryBadge_'] {
+  background: var(--accent) !important;
+  border-color: var(--accent) !important;
+  color: #fff !important;
+}
+
+/* « Back to Calendar » : gris, texte blanc */
+button[class*='_back_'] {
+  background: #424141 !important;
+  border-color: #424141 !important;
+  color: #fff !important;
+}
+
+button[class*='_back_']:hover {
+  background: #4f4e4e !important;
+  box-shadow: none !important;
+}
+
+/* ── Fond des choix à onglets (Saturday / Sunday…) : sombre comme les champs ── */
+[class*='_seg_'],
+[data-component='theme-mode-group'] {
+  background: var(--canvas) !important;
+}
+
+/* ── Événements : sans barre foncée à gauche, plus de place pour le texte ── */
+[data-component='event-card']::before {
+  display: none !important;
+}
+
+[data-component='event-card'] {
+  padding-left: 8px !important;
+}
+
+/* ── Lieu à la ligne, sous l'heure ── */
+[data-component='event-card'] [class*='_meta_'] {
+  flex-wrap: wrap !important;
+  row-gap: 0 !important;
+}
+
+[data-component='event-card'] [class*='_metaDot_'] {
+  display: none !important;
+}
+
+[data-component='event-card'] [class*='_meta_'] [class*='_location_'] {
+  flex-basis: 100% !important;
+}
+
+/* ── Plus d'espace entre la pastille du jour et les événements de la journée ── */
+[class*='_allDayEventsInHeader_'] {
+  margin-top: 8px !important;
+}
+
+/* ── Bouton « + » de « Sometime this week » : croix bien centrée ── */
+[data-component='week-task-add'] {
+  position: relative !important;
+  font-size: 0 !important;
+}
+
+[data-component='week-task-add']::before,
+[data-component='week-task-add']::after {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 9px;
+  height: 1.5px;
+  border-radius: 1px;
+  background: currentColor;
+  transform: translate(-50%, -50%);
+}
+
+[data-component='week-task-add']::after {
+  transform: translate(-50%, -50%) rotate(90deg);
+}
+
+/* ── Fenêtres de choix (récurrence, suppression, modifications non enregistrées) ──
+   Choix en gris avec texte blanc, « Cancel » en bouton rouge */
+button[class*='_actionButton_'] {
+  background: #424141 !important;
+  color: #fff !important;
+  border: none !important;
+}
+
+button[class*='_actionButton_']:hover {
+  background: #4f4e4e !important;
+}
+
+button[class*='_cancelButton_'] {
+  background: #c9483e !important;
+  color: #fff !important;
+  border: 1px solid #c9483e !important;
+}
+
+button[class*='_cancelButton_']:hover {
+  background: #b03d34 !important;
+  border-color: #b03d34 !important;
+}
+
+/* Fenêtre de suppression : les boutons « supprimer » restent rouges,
+   donc « Cancel » y reste gris pour ne pas les confondre */
+button[class*='_deleteButton_'] ~ button[class*='_cancelButton_'] {
+  background: #424141 !important;
+  border-color: #424141 !important;
+}
+
+/* ════════════════ Lot du 14/12 (2) ════════════════ */
+
+/* 1 · Petit espace entre deux événements qui se suivent (vues semaine et jour) */
+[class*='_eventPositioned_'] > [data-component='event-card'],
+[class*='_eventPositioned_'] [data-component='event-card'] {
+  height: calc(100% - 3px) !important;
+}
+
+/* 2 · Pas de flèches « jour précédent / suivant » autour du titre */
+[class*='_weekTitleArrow_'] {
+  display: none !important;
+}
+
+/* 4 · Aperçu : pas de pastille de couleur devant le titre */
+[data-component='event-preview'] [class*='_colorDot_'] {
+  display: none !important;
+}
+
+/* 6 · Listes (heures, fuseaux, rappels…) : élément survolé / sélectionné en vert plein */
+[class*='_timePickerOption_']:hover,
+[class*='_timePickerOptionActive_'],
+[role='option'][aria-selected='true'],
+[role='option']:hover {
+  background: var(--accent) !important;
+  color: #fff !important;
+}
+
+/* 7 · Texte sélectionné : vert du thème */
+::selection {
+  background: var(--accent);
+  color: #fff;
+}
+
+/* 8 · Jours de la récurrence : au survol, juste la bordure verte */
+[class*='_weekdayBtn_']:not([class*='_excluded_']):hover {
+  background: var(--color-bg-secondary) !important;
+  border-color: var(--accent) !important;
+}
+
+/* 9 · Bloc des options avancées : sans fond gris */
+[data-component='event-advanced-options'] [class*='_moreOptionsSection_'] {
+  background: transparent !important;
+  padding-left: 0 !important;
+  padding-right: 0 !important;
+}
+
+/* 10 · Pas de section « Related to » */
+[data-component='event-advanced-options'] [class*='_categoriesContainer_'] {
+  display: none !important;
+}
+
+/* 11 · Pas d'icône crayon à côté du titre */
+[class*='_titleEditIcon_'] {
+  display: none !important;
+}
+
+/* 12 · Pas d'icône de répétition sur les événements du calendrier */
+[data-component='event-card'] [class*='_recurringIcon_'] {
+  display: none !important;
+}
+
+/* 13 · Aperçu : icône de répétition plus grande et plus visible */
+[data-component='event-preview'] [class*='_recurringIcon_'] {
+  opacity: 1 !important;
+  color: var(--ink-2) !important;
+}
+
+[data-component='event-preview'] [class*='_recurringIcon_'] svg {
+  width: 16px !important;
+  height: 16px !important;
+}
+
+/* 14 · Catégories non sélectionnées : gris sombre comme les listes */
+[class*='_categoryChip_']:not([class*='_categoryChipSelected_']) {
+  background: var(--canvas) !important;
+  border-color: transparent !important;
+}
+
+/* ════════════════ Lot du 14/12 (3) ════════════════ */
+
+/* Aperçu d'un événement : titre beaucoup plus grand */
+[data-component='event-preview'] [class*='_title_'] {
+  font-family: var(--font-serif) !important;
+  font-size: calc(22px * var(--font-scale, 1)) !important;
+  line-height: 1.25 !important;
+  white-space: normal !important;
+}
+
+/* Cases à cocher : fond vert et coche blanche */
+input[type='checkbox'] {
+  -webkit-appearance: none;
+  appearance: none;
+  display: inline-grid;
+  place-content: center;
+  border: 1.5px solid #5a5a5a;
+  border-radius: 4px;
+  background-color: var(--canvas);
+  cursor: pointer;
+}
+
+input[type='checkbox']:checked {
+  border-color: var(--accent);
+  background: var(--accent) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='3.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 6 9 17l-5-5'/%3E%3C/svg%3E") center / 75% no-repeat;
+}
+
+/* ── Contacts ── */
+/* Fiche du contact : décollée de la liste, coins arrondis partout */
+[class*='_detailContent_'] {
+  padding-left: 16px !important;
+}
+
+[class*='_detailContent_'] [class*='_hero_'] {
+  border-radius: var(--radius-lg) !important;
+  border-left: 1px solid var(--line) !important;
+  margin-top: 0 !important;
+  margin-bottom: 16px !important;
+}
+
+/* Même espacement partout entre les tuiles */
+[class*='_detailContent_'] [class*='_body_'] {
+  padding-left: 0 !important;
+  gap: 16px !important;
+}
+
+[class*='_bodyMain_'],
+[class*='_bodyAside_'] {
+  gap: 16px !important;
+}
+
+/* Tuile anniversaire : même couleur que les autres tuiles */
+[class*='_birthdayCard_'] {
+  background: var(--panel) !important;
+  border: 1px solid var(--line) !important;
+}
+
+/* Fenêtre de suppression : texte blanc sur les boutons rouges */
+button[class*='_deleteButton_'] {
+  color: #fff !important;
+}
+
+/* ════════════════ Lot du 14/12 (4) ════════════════ */
+
+/* ── Tous les boutons d'enregistrement : tuile verte + coche blanche ── */
+/* Fenêtre d'édition d'un événement et fiche contact : tuile carrée à droite */
+button[class*='_modalSave_'] {
+  position: relative !important;
+  min-width: 0 !important;
+  width: 36px !important;
+  height: 36px !important;
+  padding: 0 !important;
+  margin-left: auto !important;
+  font-size: 0 !important;
+  background: var(--accent) !important;
+  box-shadow: none !important;
+}
+
+button[class*='_modalSave_'] > span:not([class*='Spinner']) {
+  display: none !important;
+}
+
+/* Fenêtre « modifications non enregistrées » : bouton Save pleine largeur */
+[data-component='unsaved-changes-save'] {
+  position: relative !important;
+  font-size: 0 !important;
+  background: var(--accent) !important;
+  color: #fff !important;
+  border: none !important;
+  min-height: 40px;
+}
+
+/* Réglages › Catégories › règle en cours de modification : bouton Save */
+select + button[class*='_actionBtn_'] {
+  position: relative !important;
+  font-size: 0 !important;
+  width: 32px !important;
+  min-width: 32px !important;
+  height: 32px !important;
+  padding: 0 !important;
+  background: var(--accent) !important;
+  border-color: var(--accent) !important;
+}
+
+button[class*='_modalSave_']:not([aria-busy='true'])::after,
+[data-component='unsaved-changes-save']::after,
+select + button[class*='_actionBtn_']::after {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 20px;
+  height: 20px;
+  transform: translate(-50%, -50%);
+  background: #fff;
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 6 9 17l-5-5'/%3E%3C/svg%3E") center / contain no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 6 9 17l-5-5'/%3E%3C/svg%3E") center / contain no-repeat;
+}
+
+/* ── Toutes les croix de fermeture : juste une croix blanche ── */
+button[aria-label='Close'],
+button[aria-label='Fermer'],
+[class*='_modalClose_'] {
+  background: transparent !important;
+  border: none !important;
+  box-shadow: none !important;
+  color: #fff !important;
+}
+
+button[aria-label='Close']:hover,
+button[aria-label='Fermer']:hover,
+[class*='_modalClose_']:hover {
+  background: transparent !important;
+  opacity: 0.75;
+}
+
+/* La croix de la fenêtre d'édition est un caractère « × » mal centré :
+   on la redessine en CSS */
+[class*='_modalClose_'] {
+  position: relative !important;
+  font-size: 0 !important;
+}
+
+[class*='_modalClose_']::before,
+[class*='_modalClose_']::after {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 14px;
+  height: 2px;
+  border-radius: 1px;
+  background: #fff;
+}
+
+[class*='_modalClose_']::before {
+  transform: translate(-50%, -50%) rotate(45deg);
+}
+
+[class*='_modalClose_']::after {
+  transform: translate(-50%, -50%) rotate(-45deg);
+}
+
+/* ── Contacts ── */
+/* Liste : 4 coins arrondis */
+[class*='_clist_'] {
+  border-radius: var(--radius-lg) !important;
+}
+
+/* Ni la liste ni la fiche ne touchent le bas de la page */
+[class*='_contactsPage_'] {
+  padding-bottom: 16px !important;
+  box-sizing: border-box !important;
+}
+
+/* Tuile anniversaire : même arrondi que les autres */
+[class*='_birthdayCard_'] {
+  border-radius: var(--radius-md) !important;
+}
+
+/* ── Barre latérale ── */
+/* Pas de section Tasks */
+[data-component='tasks-section'] {
+  display: none !important;
+}
+
+/* Catégories : toujours affichées, sans flèche ni fond coloré */
+[data-component='category-section-toggle'] {
+  pointer-events: none !important;
+}
+
+[data-component='category-section-toggle'] svg {
+  display: none !important;
+}
+
+[class*='_categoryCard_'] {
+  position: static !important;
+  background: transparent !important;
+  border: none !important;
+  box-shadow: none !important;
+  margin: 0 !important;
+  max-height: none !important;
+}
+
+/* ── Vue List (ex-Agenda) : pas de bordure autour de la page ── */
+[class*='_container_']:has([data-component^='agenda-']) {
+  border: none !important;
+}
+
+/* ── Fenêtre « +N more » : pas de pastille devant les événements ── */
+[data-component='day-events-popup'] [class*='_colorDot_'] {
+  display: none !important;
+}
+
+/* ── Lieux (liens vers la carte) : gris clair, sans soulignement ── */
+a[href*='google.com/maps'],
+a[href*='openstreetmap.org'],
+a[href*='maps.apple.com'],
+a[href*='bing.com/maps'] {
+  color: var(--ink-2) !important;
+  text-decoration: none !important;
+}
+
+a[href*='google.com/maps']:hover,
+a[href*='openstreetmap.org']:hover,
+a[href*='maps.apple.com']:hover,
+a[href*='bing.com/maps']:hover {
+  color: var(--ink) !important;
+}
+
+/* ── Survol et clic sur les cases : le même gris partout ── */
+[class*='_cell_']:hover,
+[class*='_cell_']:active {
+  background: var(--hover-bg) !important;
+}
+
+[class*='_day_']:active {
+  background: var(--day-cell-hover-bg) !important;
+}
+
+[class*='_dropTarget_'],
+[class*='_createSelecting_'] {
+  background: var(--hover-bg) !important;
+}
+
+/* ── Vues semaine et jour : ligne grise à chaque heure (horizontale seulement) ── */
+[class*='_dayColumn_'] [class*='_cell_'],
+[class*='_hourRow_'] {
+  border-bottom: 1px solid #333436 !important;
+}
+
+/* ════════════════ Lot du 15/12 ════════════════ */
+
+/* Clic sur l'en-tête d'un jour (vue semaine) = événement « toute la journée » */
+[data-component='week-day-header'] {
+  cursor: pointer;
+}
+
+/* Poubelle avec confirmation : un « ? » blanc à la place */
+/* Fiche contact */
+[class*='_btnDeleteConfirm_'] {
+  position: relative !important;
+  background: #c9483e !important;
+  color: #fff !important;
+}
+
+[class*='_btnDeleteConfirm_'] > svg,
+[class*='_btnDeleteConfirm_'] > [class*='_btnDeleteLabel_'] {
+  visibility: hidden !important;
+}
+
+/* Fenêtre d'édition d'un événement */
+[class*='_modalDeleteConfirm_'] {
+  position: relative !important;
+  background: #c9483e !important;
+  color: transparent !important;
+  border-color: #c9483e !important;
+}
+
+/* Confirmation de suppression : une coche blanche, même taille que le bouton d'origine */
+[class*='_btnDeleteConfirm_']::after,
+[class*='_modalDeleteConfirm_']::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 6 9 17l-5-5'/%3E%3C/svg%3E") center / 18px no-repeat;
+  visibility: visible;
+}
+
+/* Liste des contacts : l'organisation seulement, jamais l'e-mail */
+[class*='_contactInfo_'] [class*='_contactEmail_'] {
+  display: none !important;
+}
+
+/* Catégories de la barre latérale sur deux colonnes */
+[class*='_categoryCardList_'] {
+  display: grid !important;
+  grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  column-gap: 8px !important;
+}
+
+[class*='_categoryCardList_'] [class*='_categoryItem_'] {
+  min-width: 0 !important;
+}
+
+[class*='_categoryCardList_'] [class*='_categoryItem_'] span:last-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* ════════════════ Lot du 18/12 ════════════════ */
+
+/* Événements du calendrier : pas de lieu (visible dans l'aperçu), l'heure sous le titre */
+[data-component='event-card'] [class*='_location_'] {
+  display: none !important;
+}
+
+/* ── Calendriers de la barre latérale : toujours dépliés, plus serrés ── */
+[data-component='calendar-section-toggle'] {
+  pointer-events: none !important;
+}
+
+[data-component='calendar-section-toggle'] svg {
+  display: none !important;
+}
+
+[class*='_calendarList_'] [class*='_calendarItem_'] {
+  padding-top: 3px !important;
+  padding-bottom: 3px !important;
+}
+
+/* Coche remplacée par un œil : affiché / masqué (la couleur reste sur la pastille) */
+[class*='_calendarItem_'] input[type='checkbox'] {
+  appearance: none !important;
+  width: 18px !important;
+  height: 18px !important;
+  border: none !important;
+  border-radius: 0 !important;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23606060' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M10.73 5.08A10.43 10.43 0 0 1 12 5c4.64 0 8.6 2.9 9.94 6.65a1 1 0 0 1 0 .7 10.8 10.8 0 0 1-1.44 2.49'/%3E%3Cpath d='M14.08 14.16a3 3 0 0 1-4.24-4.24'/%3E%3Cpath d='M17.48 17.5A10.75 10.75 0 0 1 2.06 12.35a1 1 0 0 1 0-.7 10.75 10.75 0 0 1 4.45-5.14'/%3E%3Cpath d='m2 2 20 20'/%3E%3C/svg%3E") center / 18px no-repeat !important;
+}
+
+[class*='_calendarItem_'] input[type='checkbox']:checked {
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23606060' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M2.06 12.35a1 1 0 0 1 0-.7 10.75 10.75 0 0 1 19.88 0 1 1 0 0 1 0 .7 10.75 10.75 0 0 1-19.88 0'/%3E%3Ccircle cx='12' cy='12' r='3'/%3E%3C/svg%3E") center / 18px no-repeat !important;
+}
+
+[class*='_calendarItem_'] input[type='checkbox']::after,
+[class*='_calendarItem_'] input[type='checkbox']:checked::after {
+  display: none !important;
+}
+
+/* ── Description : même police que le reste ── */
+[data-component='event-description-input'],
+[class*='_descriptionText_'],
+[class*='_descriptionText_'] *,
+[class*='_descriptionInput_'] {
+  font-family: var(--font-sans, inherit) !important;
+}
+
+/* ════════════════ Lot du 18/12 (2) ════════════════ */
+
+/* Barre latérale : sans « Privacy » ni « GitHub » */
+[class*='_footer_']:has(> a[href='/privacy']) {
+  display: none !important;
+}
+
+/* Recherche : ligne sélectionnée en vert transparent, texte blanc */
+[data-component='command-palette'] [aria-selected='true'] {
+  background: rgba(125, 188, 37, 0.22) !important;
+  color: #ffffff !important;
+}
+
+[data-component='command-palette'] [aria-selected='true'] * {
+  color: #ffffff !important;
+}
+
+[data-component='command-palette'] [aria-selected='true'] kbd {
+  background: rgba(125, 188, 37, 0.3) !important;
+  border-color: transparent !important;
+}
+
+/* Événements : pas d'icône voiture (le trajet est déjà écrit au-dessus) */
+[data-component='event-card'] [class*='_travelTime_'] {
+  display: none !important;
+}
+
+
+/* Vue List : jour et date en blanc */
+[class*='_agendaDow_'],
+[class*='_agendaDayHeader_'][class*='_isToday_'] [class*='_agendaDow_'] {
+  color: #ffffff !important;
+}
+
+[class*='_agendaDayHeader_'][class*='_isToday_'] [class*='_agendaDate_'] {
+  color: #ffffff !important;
+}
+
+/* Vue List : cartes plus arrondies, barre de couleur plus large */
+[data-component='agenda-event'],
+[data-component='agenda-task'] {
+  border-radius: 10px !important;
+  overflow: hidden !important;
+}
+
+[class*='_agendaEventBar_'],
+[class*='_agendaTaskBar_'] {
+  width: 6px !important;
+}
+
+/* ── Semaine, mois, mini-calendrier : plus de gros bloc gris ──
+   La grille repose sur le fond ; seule la bande des jours reste grise. */
+[class*='_container_']:has([data-component='week-day-header']),
+[class*='_gridPanel_'] {
+  --panel: var(--canvas);
+  --color-bg-secondary: var(--canvas);
+  --color-surface: var(--canvas);
+  background: transparent !important;
+}
+
+[class*='_container_']:has([data-component='week-day-header']) [class*='_body_'],
+[class*='_gridPanel_'] [data-component='calendar-grid'] {
+  background: transparent !important;
+}
+
+[class*='_container_']:has([data-component='week-day-header']) > [class*='_header_'] {
+  background: var(--canvas) !important;
+  border-radius: 0 !important;
+  border-bottom: 1px solid #3a3b3d !important;
+  box-shadow: none !important;
+}
+
+[class*='_container_']:has([data-component='week-day-header']),
+[class*='_gridPanel_'] {
+  border: none !important;
+  box-shadow: none !important;
+}
+
+[class*='_container_']:has([data-component='week-day-header']) > [class*='_header_'] > * {
+  background: transparent !important;
+}
+
+[data-component='calendar-grid-header'] {
+  background: var(--canvas) !important;
+  border-radius: 0 !important;
+  border: none !important;
+  border-bottom: 1px solid #3a3b3d !important;
+}
+
+[data-component='calendar-grid-header'] > * {
+  background: transparent !important;
+}
+
+/* ════════════════ Lot du 18/12 (3) ════════════════ */
+
+/* Semaine : sans « Sometime this week » ni numéro de semaine */
+[data-component='week-tasks-bar'] {
+  display: none !important;
+}
+
+[class*='_weekNumberStack_'] > span:not([class*='_homeZoneLabel_']) {
+  display: none !important;
+}
+
+/* Semaine : pas de traits verticaux entre les jours, seulement les lignes d'heures */
+[class*='_container_']:has([data-component='week-day-header'])
+  :not([data-component='event-card'], [data-component='event-card'] *) {
+  border-left-color: transparent !important;
+  border-right-color: transparent !important;
+}
+
+/* ── Tuiles de la semaine : contenu selon la hauteur réelle (40 px = 1 h) ──
+   Les seuils portent sur l'intérieur de la tuile (hauteur − 6 px de marges/bord) :
+   moins de 22 px (tuile < 28 px, < 42 min)   : titre seul
+   22 à 51 px (tuile 28 à 57 px, ≈ 42 min à 1 h 25) : titre + horaire, texte un peu plus petit
+   52 px et plus (tuile ≥ 58 px, ≈ 1 h 30)     : titre + horaire + lieu */
+[data-component='week-grid'] [data-component='event-card']:not([class*='_task_']) {
+  container: tuile / size;
+  padding-top: 2px !important;
+  padding-bottom: 2px !important;
+}
+
+[data-component='week-grid'] [data-component='event-card'][data-tight]:not([class*='_task_']) [class*='_dragContent_'] {
+  flex-direction: column !important;
+  align-items: stretch !important;
+  justify-content: flex-start !important;
+  gap: 0 !important;
+}
+
+@container tuile (max-height: 21.9px) {
+  [class*='_meta_'] {
+    display: none !important;
+  }
+}
+
+@container tuile (min-height: 22px) and (max-height: 51.9px) {
+  [class*='_title_'] {
+    font-size: 12px !important;
+    line-height: 14px !important;
+  }
+
+  [class*='_meta_'],
+  [class*='_time_'] {
+    font-size: 11px !important;
+    line-height: 12px !important;
+    margin-top: 0 !important;
+  }
+}
+
+@container tuile (min-height: 52px) {
+  [class*='_meta_'] [class*='_location_'] {
+    display: block !important;
+  }
+}
+
+/* Lieu sur une tuile : affiché, pas cliquable (le lien reste dans l'aperçu) */
+[data-component='event-card'] [class*='_location_'] {
+  pointer-events: none !important;
+  cursor: inherit !important;
+}
+
+/* ════════════════ Lot du 18/12 (4) ════════════════ */
+
+/* Liste des calendriers (fenêtre d'édition) : bouton comme l'ancien menu */
+button[data-component='event-calendar-select'] {
+  width: 100%;
+  color: var(--ink) !important;
+  font: inherit;
+  font-size: 13px;
+}
+
+button[data-component='event-calendar-select']:hover,
+button[data-component='event-calendar-select'][aria-expanded='true'] {
+  color: #fff !important;
+}
+
+[data-component='perso-calendar-list'] [role='option'] {
+  background: transparent !important;
+  color: var(--ink) !important;
+}
+
+[data-component='perso-calendar-list'] [role='option'][data-active='true'] {
+  background: rgba(255, 255, 255, 0.08) !important;
+}
+
+/* ════════════════ Lot du 18/12 (5) ════════════════ */
+
+/* Notifications (« All calendars synced »…) : sans bordure, fond gris des tuiles */
+[data-sonner-toaster] [data-sonner-toast],
+[data-sonner-toaster] [data-sonner-toast][data-styled='true'] {
+  background: var(--adjustable-panel) !important;
+  border: none !important;
+  color: var(--ink) !important;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.35) !important;
+}
+
+/* ════════════════ Lot du 18/12 (6) ════════════════ */
+
+/* Semaine / jour : survol par demi-heure (nouveauté de Calino), pas l'heure entière */
+[class*='_cell_']:has(> [class*='_halfSlot_']):hover,
+[class*='_cell_']:has(> [class*='_halfSlot_']):active {
+  background: transparent !important;
+}
+
+[class*='_halfSlot_']:hover,
+[class*='_halfSlot_']:active {
+  background: var(--hover-bg) !important;
+}
+
+/* ════════════════ Lot du 18/12 (7) ════════════════ */
+
+/* Aperçu : bouton « Delete » comme dans la fenêtre d'édition, confirmation par une coche */
+[data-component='event-preview'] button[data-component='preview-delete'] {
+  position: relative !important;
+  width: auto !important;
+  padding: 0 16px !important;
+  font: inherit !important;
+  font-size: 13px !important;
+  font-weight: 500 !important;
+  color: #e0675d !important;
+  background: transparent !important;
+  border: 1px solid #c9483e !important;
+}
+
+[data-component='event-preview'] button[data-component='preview-delete']:hover {
+  background: #c9483e !important;
+  color: #fff !important;
+}
+
+[data-component='event-preview'] button[data-component='preview-delete'][data-confirm='true'] {
+  background: #c9483e !important;
+  color: transparent !important;
+}
+
+[data-component='event-preview'] button[data-component='preview-delete'][data-confirm='true']::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 6 9 17l-5-5'/%3E%3C/svg%3E") center / 18px no-repeat;
+}
+
+/* Barre latérale : pas de bouton d'actualisation par calendrier (même serveur ;
+   le bouton général à côté de « 6/6 » suffit) */
+[class*='_calendarItem_'] [class*='_syncButton_'] {
+  display: none !important;
+}
+
+/* Notifications : sans la petite croix de fermeture */
+[data-sonner-toaster] [data-close-button] {
+  display: none !important;
+}
