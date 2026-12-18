@@ -698,6 +698,7 @@
       "local": "Lokale Änderung",
       "deletion": "Ausstehende Löschung",
       "remote": "Serverversion",
+      "different": "Abweichend",
       "compare": "Versionen vergleichen",
       "loading": "Prüfung…",
       "keepServer": "Serverversion übernehmen",

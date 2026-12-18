@@ -405,6 +405,11 @@ test.describe('queued edits survive failed writes', () => {
         const dialog = page.getByRole('dialog', { name: 'Sync conflicts' })
         await dialog.getByRole('button', { name: 'Compare versions' }).click()
         await expect(dialog.getByText('Other device')).toBeVisible()
+        await expect(dialog.locator('[data-field="title"]').getByText('Different')).toHaveCount(2)
+        const starts = dialog.locator('[data-field="start"]')
+        await expect(starts).toHaveCount(2)
+        await expect(starts.first()).toContainText(/\d+:\d\d/)
+        await expect(starts.first()).not.toContainText(/\d{4}-\d{2}-\d{2}/)
         await dialog.getByRole('button', { name: 'Replace server version' }).click()
         await expect.poll(pending).toHaveLength(0)
         expect(await (await page.request.get(url)).text()).toContain(

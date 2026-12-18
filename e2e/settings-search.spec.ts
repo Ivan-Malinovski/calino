@@ -24,6 +24,24 @@ test.describe('Settings search', () => {
     await expect(setting).toHaveCSS('animation-duration', '2.3s')
   })
 
+  test('arrows select a result and Enter opens that setting', async ({ page }) => {
+    const search = page.getByRole('combobox', { name: 'Search settings' })
+    await search.fill('default')
+    const second = page.getByRole('listbox').getByRole('option').nth(1)
+    await expect(second).toBeVisible()
+    const title = await second.locator('span').first().innerText()
+    await search.press('ArrowDown')
+    await expect(second).toHaveAttribute('aria-selected', 'true')
+    await search.press('ArrowUp')
+    await expect(search).toHaveAttribute('aria-activedescendant', 'settings-search-result-0')
+    await search.press('ArrowDown')
+    await search.press('Enter')
+    await expect(
+      page.locator('[data-component="settings-panel"]').getByText(title, { exact: true }).first()
+    ).toBeVisible()
+    await expect(page.getByRole('listbox')).toHaveCount(0)
+  })
+
   test('Enter opens the top search result', async ({ page }) => {
     const search = page.getByRole('combobox', { name: 'Search settings' })
     await search.fill('Default View')

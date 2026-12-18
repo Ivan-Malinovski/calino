@@ -698,6 +698,7 @@
       "local": "本地修改",
       "deletion": "待删除",
       "remote": "服务器版本",
+      "different": "不同",
       "compare": "比较版本",
       "loading": "正在检查…",
       "keepServer": "使用服务器版本",

@@ -1,5 +1,5 @@
 import type { JSX } from 'react'
-import { Fragment, useMemo, type MouseEvent } from 'react'
+import { Fragment, useMemo, useState, type KeyboardEvent } from 'react'
 import { useNavigate } from 'react-router'
 import {
   format,
@@ -84,21 +84,39 @@ export function YearView(): JSX.Element {
     return keys
   }, [date, events, getEventsForDateRange])
 
+  const [focusedDate, setFocusedDate] = useState(currentDate)
+  const tabDate = focusedDate.slice(0, 4) === currentDate.slice(0, 4) ? focusedDate : currentDate
+  const moveFocus = (day: Date, e: KeyboardEvent<HTMLButtonElement>): void => {
+    if (e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return
+    const steps: Record<string, number> = {
+      ArrowLeft: -1,
+      ArrowRight: 1,
+      ArrowUp: -7,
+      ArrowDown: 7,
+    }
+    if (!steps[e.key]) return
+    e.preventDefault()
+    e.stopPropagation()
+    const key = format(addDays(day, steps[e.key]), 'yyyy-MM-dd')
+    e.currentTarget
+      .closest('[data-component="year-view"]')
+      ?.querySelector<HTMLButtonElement>(`[data-date="${key}"]`)
+      ?.focus()
+  }
+
   const handleMonthClick = (monthStart: Date): void => {
     setCurrentDate(format(monthStart, 'yyyy-MM-dd'))
     setCurrentView('month')
     navigate(VIEW_ROUTES.month, { replace: true })
   }
 
-  const handleDayClick = (day: Date, e: MouseEvent): void => {
-    e.stopPropagation()
+  const handleDayClick = (day: Date): void => {
     setCurrentDate(format(day, 'yyyy-MM-dd'))
     setCurrentView('day')
     navigate(VIEW_ROUTES.day, { replace: true })
   }
 
-  const handleWeekClick = (weekStart: Date, e: MouseEvent): void => {
-    e.stopPropagation()
+  const handleWeekClick = (weekStart: Date): void => {
     setCurrentDate(format(weekStart, 'yyyy-MM-dd'))
     setCurrentView('week')
     navigate(VIEW_ROUTES.week, { replace: true })
@@ -119,21 +137,14 @@ export function YearView(): JSX.Element {
           }
 
           return (
-            <div
-              key={m.toISOString()}
-              className={styles.month}
-              role="button"
-              tabIndex={0}
-              data-component="year-month"
-              onClick={() => handleMonthClick(m)}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter' || e.key === ' ') {
-                  e.preventDefault()
-                  handleMonthClick(m)
-                }
-              }}
-            >
-              <div className={styles.monthHeader}>{formatDisplayDate(m, 'MMMM')}</div>
+            <div key={m.toISOString()} className={styles.month} data-component="year-month">
+              <button
+                type="button"
+                className={styles.monthHeader}
+                onClick={() => handleMonthClick(m)}
+              >
+                {formatDisplayDate(m, 'MMMM')}
+              </button>
               <div className={`${styles.weekdayRow} ${showWeekNumbers ? styles.withWeekNum : ''}`}>
                 {showWeekNumbers && <span className={styles.weekdayInitial} aria-hidden="true" />}
                 {weekdayInitials.map((w, i) => (
@@ -155,7 +166,8 @@ export function YearView(): JSX.Element {
                         <button
                           className={styles.weekNum}
                           title={t('views.year.weekNumber', { number: getISOWeek(thursday) })}
-                          onClick={(e) => handleWeekClick(week[0], e)}
+                          aria-label={`${t('views.year.weekNumber', { number: getISOWeek(thursday) })} · ${formatDisplayDate(week[0], 'PP')}`}
+                          onClick={() => handleWeekClick(week[0])}
                         >
                           {getISOWeek(thursday)}
                         </button>
@@ -178,7 +190,13 @@ export function YearView(): JSX.Element {
                             key={dayKey}
                             className={`${styles.day} ${isTodayDate ? styles.today : ''}`}
                             data-component="year-day"
-                            onClick={(e) => handleDayClick(day, e)}
+                            data-date={dayKey}
+                            aria-label={formatDisplayDate(day, 'PPPP')}
+                            aria-current={isTodayDate ? 'date' : undefined}
+                            tabIndex={dayKey === tabDate ? 0 : -1}
+                            onFocus={() => setFocusedDate(dayKey)}
+                            onKeyDown={(e) => moveFocus(day, e)}
+                            onClick={() => handleDayClick(day)}
                           >
                             {format(day, 'd')}
                             {hasEvents && <span className={styles.eventDot} />}

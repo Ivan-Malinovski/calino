@@ -698,6 +698,7 @@
       "local": "Lokal ændring",
       "deletion": "Afventer sletning",
       "remote": "Serverversion",
+      "different": "Forskellig",
       "compare": "Sammenlign versioner",
       "loading": "Tjekker…",
       "keepServer": "Brug serverversion",

@@ -895,32 +895,60 @@ export function AgendaView({ embedded = false }: { embedded?: boolean } = {}): J
     return () => window.removeEventListener('calino:jumpToToday', onJumpToToday)
   }, [dayGroups, virtualizer])
 
+  const [expandedRange, setExpandedRange] = useState<string>()
   const renderSkipRow = (group: DayGroup): JSX.Element => {
     const first = group.days[0]
     const last = group.days[group.days.length - 1]
-    const freeDays = group.days.length - 1
+    const freeDays = group.days.length
+    const rangeKey = format(first, 'yyyy-MM-dd')
+    const expanded = expandedRange === rangeKey
     const label = `${formatDisplayDate(first, 'EEE MMM d')} – ${formatDisplayDate(last, 'EEE MMM d')} · ${t('views.agenda.freeDays', { count: freeDays })}`
 
     return (
-      <div className={styles.agendaSkip} key={`skip-${format(first, 'yyyy-MM-dd')}`}>
-        <div className={styles.agendaSkipVisual}>
-          <div className={styles.agendaSkipLine} />
-          <span className={styles.agendaSkipLabel} data-component="agenda-free-range">
-            {label}
-          </span>
-          <div className={styles.agendaSkipLine} />
+      <div key={rangeKey}>
+        <div className={styles.agendaSkip}>
+          <button
+            type="button"
+            className={styles.agendaSkipVisual}
+            aria-expanded={expanded}
+            onClick={() => setExpandedRange(expanded ? undefined : rangeKey)}
+          >
+            <span className={styles.agendaSkipLine} />
+            <span className={styles.agendaSkipLabel} data-component="agenda-free-range">
+              {label}
+            </span>
+            <span className={styles.agendaSkipLine} />
+            <span aria-hidden="true">{expanded ? '−' : '+'}</span>
+          </button>
+          {group.days.map((day, index) => (
+            <AgendaDropZone
+              key={format(day, 'yyyy-MM-dd')}
+              dateKey={format(day, 'yyyy-MM-dd')}
+              className={styles.agendaSkipDropZone}
+              style={{
+                left: `${(index / group.days.length) * 100}%`,
+                width: `${100 / group.days.length}%`,
+              }}
+            />
+          ))}
         </div>
-        {group.days.map((day, index) => (
-          <AgendaDropZone
-            key={format(day, 'yyyy-MM-dd')}
-            dateKey={format(day, 'yyyy-MM-dd')}
-            className={styles.agendaSkipDropZone}
-            style={{
-              left: `${(index / group.days.length) * 100}%`,
-              width: `${100 / group.days.length}%`,
-            }}
-          />
-        ))}
+        {expanded && (
+          <div className={styles.freeDates}>
+            {group.days.map((day) => (
+              <button
+                key={day.toISOString()}
+                type="button"
+                className={styles.agendaAdd}
+                data-component="agenda-free-add"
+                data-add-date={format(day, 'yyyy-MM-dd')}
+                aria-label={`${t('views.week.createEvent')} · ${formatDisplayDate(day, 'PPPP')}`}
+                onClick={() => handleCreateEvent(day)}
+              >
+                + {formatDisplayDate(day, 'EEE d')}
+              </button>
+            ))}
+          </div>
+        )}
       </div>
     )
   }
@@ -960,7 +988,7 @@ export function AgendaView({ embedded = false }: { embedded?: boolean } = {}): J
                 action={
                   <button
                     className={styles.agendaAdd}
-                    onClick={() => handleCreateEvent(new Date())}
+                    onClick={() => handleCreateEvent(date)}
                     data-component="agenda-empty-add"
                   >
                     + {t('views.week.createEvent')}
@@ -1005,14 +1033,14 @@ export function AgendaView({ embedded = false }: { embedded?: boolean } = {}): J
                               {formatDisplayDate(day, 'PP')}
                             </span>
                           </div>
-                          {!isEmpty && (
-                            <button
-                              className={styles.agendaAdd}
-                              onClick={() => handleCreateEvent(day)}
-                            >
-                              + {t('common:actions.add')}
-                            </button>
-                          )}
+                          <button
+                            data-component="agenda-day-add"
+                            data-add-date={dateKey}
+                            className={styles.agendaAdd}
+                            onClick={() => handleCreateEvent(day)}
+                          >
+                            + {t('common:actions.add')}
+                          </button>
                         </div>
 
                         {!isEmpty && (

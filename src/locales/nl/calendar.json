@@ -698,6 +698,7 @@
       "local": "Lokale wijziging",
       "deletion": "Geplande verwijdering",
       "remote": "Serverversie",
+      "different": "Verschillend",
       "compare": "Versies vergelijken",
       "loading": "Controleren…",
       "keepServer": "Serverversie gebruiken",

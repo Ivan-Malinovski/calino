@@ -698,6 +698,7 @@
       "local": "Modifica locale",
       "deletion": "Eliminazione in sospeso",
       "remote": "Versione sul server",
+      "different": "Diverso",
       "compare": "Confronta versioni",
       "loading": "Verifica…",
       "keepServer": "Usa versione sul server",

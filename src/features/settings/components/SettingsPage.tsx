@@ -361,6 +361,7 @@ export function SettingsPage(): JSX.Element {
 
   const [activeTab, setActiveTab] = useState<SettingsTab | null>(initialTab)
   const [searchQuery, setSearchQuery] = useState('')
+  const [resultIndex, setResultIndex] = useState(0)
   const [highlightedSetting, setHighlightedSetting] = useState<SettingsSearchResult | null>(null)
   const highlightTimerRef = useRef<number | null>(null)
   const highlightedElementRef = useRef<HTMLElement | null>(null)
@@ -420,6 +421,7 @@ export function SettingsPage(): JSX.Element {
     }
   }
 
+  const activeIndex = Math.min(resultIndex, searchResults.length - 1)
   const selectSearchResult = (result: SettingsSearchResult): void => {
     setActiveTab(result.tab)
     setSearchQuery('')
@@ -503,12 +505,28 @@ export function SettingsPage(): JSX.Element {
         aria-autocomplete="list"
         aria-expanded={searchResults.length > 0}
         aria-controls={searchResults.length > 0 ? 'settings-search-results' : undefined}
-        aria-activedescendant={searchResults.length > 0 ? 'settings-search-result-0' : undefined}
-        onChange={(event) => setSearchQuery(event.target.value)}
+        aria-activedescendant={
+          searchResults.length > 0 ? `settings-search-result-${activeIndex}` : undefined
+        }
+        onChange={(event) => {
+          setResultIndex(0)
+          setSearchQuery(event.target.value)
+        }}
         onKeyDown={(event) => {
-          if (event.key === 'Enter' && searchResults[0]) {
+          if (event.nativeEvent.isComposing) return
+          if ((event.key === 'ArrowDown' || event.key === 'ArrowUp') && searchResults.length) {
             event.preventDefault()
-            selectSearchResult(searchResults[0])
+            event.stopPropagation()
+            const next =
+              (activeIndex + (event.key === 'ArrowDown' ? 1 : -1) + searchResults.length) %
+              searchResults.length
+            setResultIndex(next)
+            document
+              .getElementById(`settings-search-result-${next}`)
+              ?.scrollIntoView({ block: 'nearest' })
+          } else if (event.key === 'Enter' && searchResults[activeIndex]) {
+            event.preventDefault()
+            selectSearchResult(searchResults[activeIndex])
           } else if (event.key === 'Escape' && searchQuery) {
             event.preventDefault()
             event.stopPropagation()
@@ -550,7 +568,8 @@ export function SettingsPage(): JSX.Element {
                 key={`${result.tab}-${result.title}-${index}`}
                 type="button"
                 role="option"
-                aria-selected={index === 0}
+                tabIndex={-1}
+                aria-selected={index === activeIndex}
                 onClick={() => selectSearchResult(result)}
               >
                 <span className={styles.searchResultTitle}>{result.title}</span>

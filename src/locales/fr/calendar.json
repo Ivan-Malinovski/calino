@@ -698,6 +698,7 @@
       "local": "Modification locale",
       "deletion": "Suppression en attente",
       "remote": "Version du serveur",
+      "different": "Différent",
       "compare": "Comparer les versions",
       "loading": "Vérification…",
       "keepServer": "Utiliser la version du serveur",

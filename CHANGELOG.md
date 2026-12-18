@@ -16,6 +16,10 @@ All notable changes to Calino will be documented in this file.
 
 ### Changed
 
+- Navigate Settings search results with ↑ and ↓, then press Enter to open the selected setting. In Year view, use the arrow keys to move by day or week, with full date labels for screen readers.
+
+- Sync conflict comparisons show localized dates and mark differing fields on both copies.
+
 - **The Android app now requires Android 8.0 or later** (API 26), up from Android 7.0. The app now uses Capacitor 9 (#339).
 
 - **Event and journal editors show linked items as compact chips.** Search for tasks and events on the same day when adding a link. The event editor also supports keyboard navigation for travel duration (#322).
@@ -23,6 +27,8 @@ All notable changes to Calino will be documented in this file.
 - **For contributors:** The Playwright release runner builds the app once for browser shards and runs tests that need source modules separately. Pull requests now run focused Vitest and Chromium regression checks (#340).
 
 ### Fixed
+
+- Add an event on an empty Agenda day or expand a free range to pick a date. Free ranges count both endpoints, and adding from an empty month uses the selected date instead of today.
 
 - Store calendar events and contacts in IndexedDB to keep large accounts and offline edits across reloads (#336).
 

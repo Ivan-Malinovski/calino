@@ -108,3 +108,17 @@
   flex-wrap: wrap;
   gap: 8px;
 }
+
+.fieldLabel {
+  color: var(--ink-2);
+}
+.changed {
+  border-inline-start: 3px solid var(--accent);
+  padding-inline-start: 8px;
+  background: color-mix(in srgb, var(--accent) 10%, transparent);
+}
+.changed small {
+  display: inline-block;
+  margin-inline-start: 8px;
+  font-weight: 600;
+}

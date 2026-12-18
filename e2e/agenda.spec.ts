@@ -21,8 +21,7 @@ function otherDate(): string {
   return tomorrow.slice(0, 7) === localDate().slice(0, 7) ? tomorrow : localDate(-1)
 }
 
-async function seedAgendaItems(page: Page): Promise<void> {
-  const today = localDate()
+async function seedAgendaItems(page: Page, today = localDate()): Promise<void> {
   await page.addInitScript(
     ({ calendarKey, today }: { calendarKey: string; today: string }) => {
       try {
@@ -523,4 +522,39 @@ test('agenda collapses consecutive empty dates into a free-range row', async ({ 
   const freeRanges = page.locator('[data-component="agenda-free-range"]')
   await expect(freeRanges.first()).toContainText(/free$/)
   await expect.poll(() => freeRanges.count()).toBeGreaterThan(0)
+})
+
+test('add from a free range opens the chosen date', async ({ page }) => {
+  await clearState(page)
+  await seedAgendaItems(page)
+  await page.goto('/agenda')
+  const range = page.locator('[data-component="agenda-free-range"]').first()
+  await range.click()
+  const dates = page.locator('[data-component="agenda-free-add"]')
+  await expect(dates.first()).toBeVisible()
+  await expect(range).toContainText(`${await dates.count()} days free`)
+  const chosen = dates.nth(1)
+  const iso = await chosen.getAttribute('data-add-date')
+  await chosen.click()
+  await expect(page.locator('[data-component="event-start-date"]')).toHaveValue(
+    iso!.split('-').reverse().join('/')
+  )
+})
+
+test('add from an empty day opens its date', async ({ page }) => {
+  await clearState(page)
+  await page.clock.setFixedTime(new Date(2026, 1, 12, 12))
+  await seedAgendaItems(page, '2026-02-13')
+  await page.goto('/agenda')
+  await page.locator('[data-component="agenda-day-add"][data-add-date="2026-02-12"]').click()
+  await expect(page.locator('[data-component="event-start-date"]')).toHaveValue('12/02/2026')
+})
+
+test('add from an empty month follows navigation instead of using today', async ({ page }) => {
+  await clearState(page)
+  await page.clock.setFixedTime(new Date(2026, 1, 12, 12))
+  await page.goto('/agenda')
+  await page.getByRole('button', { name: 'Next', exact: true }).click()
+  await page.locator('[data-component="agenda-empty-add"]').click()
+  await expect(page.locator('[data-component="event-start-date"]')).toHaveValue('12/03/2026')
 })

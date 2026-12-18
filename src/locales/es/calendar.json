@@ -698,6 +698,7 @@
       "local": "Edición local",
       "deletion": "Eliminación pendiente",
       "remote": "Versión del servidor",
+      "different": "Diferente",
       "compare": "Comparar versiones",
       "loading": "Comprobando…",
       "keepServer": "Usar versión del servidor",
