@@ -101,6 +101,23 @@ test.describe('attendee suggestions', () => {
     await expect(modal).toBeHidden({ timeout: 10_000 })
   })
 
+  test('runtime rules alias suggestions but not typed attendees', async ({page}) => {
+    await page.route('**/calino.config.json', route => route.fulfill({ json: {
+      version: 1, accounts: [], attendeeSuggestions: {domainAliases: [{from: 'example.com', to:'example.net'}]}
+    }}))
+    await page.reload()
+    const modal = await newEvent(page, 'Weekly', 2)
+    const input = modal.getByLabel('Add attendee email')
+    await input.fill('ann')
+    const alias = page.locator('[data-email="ann.example@example.net"]')
+    await expect(alias).toBeVisible()
+    await input.fill(COLLEAGUE)
+    await input.press('Enter')
+    await expect(modal.getByText(COLLEAGUE, { exact: true })).toBeVisible()
+    await input.fill('ann')
+    await expect(alias).toHaveCount(0)
+  })
+
   test('offers a colleague from an earlier meeting, picked with the keyboard', async ({ page }) => {
     const modal = await newEvent(page, 'Weekly', 2)
     const input = modal.getByLabel('Add attendee email')
