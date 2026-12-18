@@ -1,3 +1,4 @@
+import { Paperclip } from 'lucide-react'
 import type { JSX } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { CalendarAttachment } from '@/types'
@@ -171,6 +172,7 @@ export function AttachmentSection({
       )}
 
       <label className={compact ? styles.addAttachmentButtonCompact : styles.addAttachmentButton}>
+        {compact && <Paperclip size={13} strokeWidth={1.75} aria-hidden="true" />}
         <span>{compact ? t('ui.attachments.attach') : t('ui.attachments.add')}</span>
         <input type="file" className={styles.hiddenFileInput} multiple onChange={handleAdd} />
       </label>

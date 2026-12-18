@@ -71,7 +71,8 @@ test.describe('desktop event modal', () => {
       await attendeeInput.fill(email)
       await addAttendee.click()
     }
-    await expect(toggle).toHaveAccessibleName(/6 guests/)
+    await expect(toggle).toHaveAccessibleName('Details')
+    await expect(toggle).toHaveAccessibleDescription('')
 
     const modalBounds = await modal.boundingBox()
     expect(modalBounds?.width).toBeLessThanOrEqual(520)

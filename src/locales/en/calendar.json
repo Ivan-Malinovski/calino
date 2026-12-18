@@ -434,7 +434,7 @@
       "showMoreOptionsWithGuests_other": "Show more options, {{count}} guests",
       "hideMoreOptionsWithGuests_one": "Hide more options, {{count}} guest",
       "hideMoreOptionsWithGuests_other": "Hide more options, {{count}} guests",
-      "more": "More",
+      "more": "Details",
       "travelTime": "Travel time",
       "travelDuration": {
         "none": "None",
@@ -566,6 +566,19 @@
     }
   },
   "ui": {
+    "relatedItems": {
+      "search": "Find a task or event…",
+      "close": "Close link search",
+      "add": "Related to · Add link",
+      "start": "＋ Link task or event",
+      "unlink": "Unlink {{name}}",
+      "less": "Less",
+      "moreCount": "+{{count}} more",
+      "results": "Search results",
+      "link": "Link {{name}}",
+      "more": "Show more",
+      "empty": "No matches for this day"
+    },
     "noTitle": "(No title)",
     "reminderTitle": "Reminder",
     "aiImport": {
@@ -720,7 +733,7 @@
     },
     "attachments": {
       "syncNote": "Attachments will be synced to the CalDAV server when you save.",
-      "attach": "+ Attach",
+      "attach": "Attach files",
       "add": "+ Add attachment",
       "confirmRemove": "Remove \"{{name}}\" from this event? It will be deleted from the server when you save.",
       "fallbackName": "attachment"

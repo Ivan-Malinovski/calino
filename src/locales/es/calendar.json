@@ -566,6 +566,19 @@
     }
   },
   "ui": {
+    "relatedItems": {
+      "search": "Buscar una tarea o un evento…",
+      "close": "Cerrar la búsqueda",
+      "add": "Relacionado con · Añadir enlace",
+      "start": "＋ Vincular tarea o evento",
+      "unlink": "Desvincular {{name}}",
+      "less": "Menos",
+      "moreCount": "+{{count}} más",
+      "results": "Resultados de búsqueda",
+      "link": "Vincular {{name}}",
+      "more": "Mostrar más",
+      "empty": "No hay coincidencias para este día"
+    },
     "noTitle": "(Sin título)",
     "reminderTitle": "Recordatorio",
     "aiImport": {

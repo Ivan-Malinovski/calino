@@ -824,3 +824,8 @@
     font-size: 16px;
   }
 }
+
+.panel,
+.relatedList {
+  overscroll-behavior-y: contain;
+}
