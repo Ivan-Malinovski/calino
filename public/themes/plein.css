@@ -1095,3 +1095,14 @@ button[data-component='event-calendar-select'][aria-expanded='true'] {
 [data-component='perso-calendar-list'] [role='option'][data-active='true'] {
   background: rgba(255, 255, 255, 0.08) !important;
 }
+
+/* ════════════════ Lot du 18/12 (5) ════════════════ */
+
+/* Notifications (« All calendars synced »…) : sans bordure, fond gris des tuiles */
+[data-sonner-toaster] [data-sonner-toast],
+[data-sonner-toaster] [data-sonner-toast][data-styled='true'] {
+  background: var(--adjustable-panel) !important;
+  border: none !important;
+  color: var(--ink) !important;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.35) !important;
+}
