@@ -175,7 +175,16 @@ const appConfig = {
           // The perf spec asserts wall-clock budgets, so it measures whatever
           // else the machine is doing — and the two projects run concurrently.
           // It has no zone dependence, so one run is the whole of its value.
-          exclude: [...configDefaults.exclude, 'e2e/**', '.claude/**', '**/*.perf.test.ts'],
+          // Password derivation is CPU-heavy and independent of local dates.
+          // Keep the full crypto tests (including the worker fallback) in west.
+          exclude: [
+            ...configDefaults.exclude,
+            'e2e/**',
+            '.claude/**',
+            '**/*.perf.test.ts',
+            'src/lib/__tests__/crypto.test.ts',
+            'src/lib/__tests__/cryptoWorker.test.ts',
+          ],
         },
       },
     ],
