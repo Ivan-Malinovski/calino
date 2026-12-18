@@ -59,6 +59,7 @@ import { nextSubtaskSortOrder } from '@/lib/taskSortOrder'
 import { completeTaskAndSync } from '@/lib/taskCompletion'
 import { useTaskCollapse } from '../hooks/useTaskCollapse'
 
+import { colorEmoji } from '@/lib/perso/colorEmoji'
 import styles from './EventModal.module.css'
 
 /** A home-zone wall clock written in the frame a stored item uses. */
@@ -2169,7 +2170,7 @@ export function EventModal(): JSX.Element | null {
                         )}
                       {compatibleCalendars.map((cal) => (
                         <option key={cal.id} value={cal.id}>
-                          {cal.name}
+                          {colorEmoji(cal.color)} {cal.name}
                         </option>
                       ))}
                     </select>

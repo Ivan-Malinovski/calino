@@ -868,3 +868,47 @@ a[href*='bing.com/maps']:hover {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+
+/* ════════════════ Lot du 18/12 ════════════════ */
+
+/* Événements du calendrier : pas de lieu (visible dans l'aperçu), l'heure sous le titre */
+[data-component='event-card'] [class*='_location_'] {
+  display: none !important;
+}
+
+/* ── Calendriers de la barre latérale : toujours dépliés, plus serrés ── */
+[data-component='calendar-section-toggle'] {
+  pointer-events: none !important;
+}
+
+[data-component='calendar-section-toggle'] svg {
+  display: none !important;
+}
+
+[class*='_calendarList_'] [class*='_calendarItem_'] {
+  padding-top: 3px !important;
+  padding-bottom: 3px !important;
+}
+
+/* Coche : grise quand c'est coché, vide sinon (la couleur reste sur la pastille) */
+[class*='_calendarItem_'] input[type='checkbox'] {
+  background: transparent !important;
+  border: 1.5px solid #6a6a6a !important;
+}
+
+[class*='_calendarItem_'] input[type='checkbox']:checked {
+  background: #6a6a6a url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='3.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 6 9 17l-5-5'/%3E%3C/svg%3E") center / 75% no-repeat !important;
+  border-color: #6a6a6a !important;
+}
+
+[class*='_calendarItem_'] input[type='checkbox']:checked::after {
+  display: none !important;
+}
+
+/* ── Description : même police que le reste ── */
+[data-component='event-description-input'],
+[class*='_descriptionText_'],
+[class*='_descriptionText_'] *,
+[class*='_descriptionInput_'] {
+  font-family: var(--font-sans, inherit) !important;
+}

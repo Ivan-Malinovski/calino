@@ -113,7 +113,7 @@ export function Sidebar({
   const [isTasksExpanded, setIsTasksExpanded] = useState(false)
   const hasInitializedTasksExpandedRef = useRef(false)
   const syncAllRequestRef = useRef<Promise<void> | null>(null)
-  const [isCalendarsExpanded, setIsCalendarsExpanded] = useState(false)
+  const [isCalendarsExpanded, setIsCalendarsExpanded] = useState(true)
   const [isCategoriesExpanded, setIsCategoriesExpanded] = useState(true)
   const [colorPickerCalendarId, setColorPickerCalendarId] = useState<string | null>(null)
   const [syncingCalendarId, setSyncingCalendarId] = useState<string | null>(null)
