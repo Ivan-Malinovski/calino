@@ -693,6 +693,18 @@
       "openInMapsTitle": "Openen in Kaarten: {{location}}"
     },
     "sync": {
+      "review": "Bekijk ({{count}})",
+      "conflicts": "Synchronisatieconflicten",
+      "local": "Lokale wijziging",
+      "deletion": "Geplande verwijdering",
+      "remote": "Serverversie",
+      "compare": "Versies vergelijken",
+      "loading": "Controleren…",
+      "keepServer": "Serverversie gebruiken",
+      "keepLocal": "Serverversie vervangen",
+      "deleteServer": "Van server verwijderen",
+      "gone": "Verwijderd van de server",
+      "failed": "Deze versie kon niet worden gecontroleerd. Controleer je verbinding en vergelijk opnieuw.",
       "retrying": "Opnieuw proberen…",
       "retry": "Opnieuw"
     },

@@ -200,7 +200,8 @@ async function replayConditional<T>(
   etag: string,
   current: () => boolean,
   write: (tag: string) => Promise<T>,
-  onConflict: (remote?: string) => void
+  onConflict: (remote?: string) => void,
+  reviewed = false
 ): Promise<{ result: T } | undefined> {
   // DAV must not turn an absent/weak validator into an unconditional write.
   // JMAP uses opaque version tokens rather than HTTP entity tags.
@@ -211,6 +212,10 @@ async function replayConditional<T>(
       if (!current()) return
       if ((err as { status?: number })?.status !== 412) throw err
     }
+  }
+  if (reviewed) {
+    onConflict()
+    return
   }
   const [base, remote] = await Promise.all([
     getRawIcs(href).catch(() => undefined),
@@ -559,7 +564,7 @@ export function useCalDAVInstance(): UseCalDAVReturn {
 
   // Bug 23 fix: prevent concurrent execution of processPendingChanges
   // Process any pending changes that failed in previous sessions
-  const processPendingChanges = useCallback(async (): Promise<void> => {
+  const processPendingChanges = useCallback(async () => {
     if (isProcessingRef.current) return
     isProcessingRef.current = true
 
@@ -669,7 +674,7 @@ export function useCalDAVInstance(): UseCalDAVReturn {
           if (!current()) continue
           const pauseConflict = (remote?: string): void => {
             // Keep the durable payload AND its reconciliation guard until
-            // another edit or explicit retry. No repeated background toasts.
+            // another edit or explicit conflict resolution. No repeated background toasts.
             storage.setPendingConflict(change.id, true)
             storeUpdateEvent(change.eventId, { syncStatus: 'failed' })
             lastAttemptAtByChangeId.delete(change.id)
@@ -764,7 +769,8 @@ export function useCalDAVInstance(): UseCalDAVReturn {
                   useGroup
                     ? engine.updateEventGroup(groupedEvents, tag)
                     : engine.updateEvent({ ...event, etag: tag }, tag),
-                pauseConflict
+                pauseConflict,
+                change.reviewed
               )
               if (!response) continue
               const { url, etag } = response.result
@@ -899,7 +905,8 @@ export function useCalDAVInstance(): UseCalDAVReturn {
                 etag,
                 current,
                 (tag) => engine.deleteEvent(eventUrl, tag),
-                pauseConflict
+                pauseConflict,
+                change.reviewed
               )
               if (!response || !current()) continue
               // Remove from the store: a failed delete re-adds the event with
@@ -965,6 +972,7 @@ export function useCalDAVInstance(): UseCalDAVReturn {
       console.log(
         `[CalDAV] Pending changes processed: ${succeeded} succeeded, ${failed} failed, ${remaining.length} remaining`
       )
+      return { succeeded, failed }
     } finally {
       isProcessingRef.current = false
     }
@@ -3412,11 +3420,6 @@ export function useCalDAVInstance(): UseCalDAVReturn {
 
     const failedEvents = useCalendarStore.getState().events.filter((e) => e.syncStatus === 'failed')
 
-    if (failedEvents.length === 0) {
-      console.log('[CalDAV] No failed events to retry')
-      return { succeeded: 0, failed: 0 }
-    }
-
     console.log(`[CalDAV] Retrying ${failedEvents.length} failed events...`)
 
     let succeeded = 0
@@ -3428,7 +3431,7 @@ export function useCalDAVInstance(): UseCalDAVReturn {
       const existingChange = pendingChanges.find((c) => c.eventId === event.id)
 
       if (existingChange) {
-        if (existingChange.conflict) storage.setPendingConflict(existingChange.id, false)
+        if (existingChange.conflict) continue
         // A pending change already exists; rely on processPendingChanges
         // to retry it, but mark the event as pending in the meantime
         storeUpdateEvent(event.id, { syncStatus: 'pending' })
@@ -3483,17 +3486,14 @@ export function useCalDAVInstance(): UseCalDAVReturn {
       }
     }
 
-    // Also process any pending changes that accumulated
-    await processPendingChanges()
-
+    // Queue-only deletes need replay even if no failed event remains visible.
+    const replay = await processPendingChanges()
     const remaining = storage.getPendingChanges()
     setSyncState((prev) => ({ ...prev, pendingChanges: remaining.length }))
-
-    console.log(
-      `[CalDAV] RetryAll: ${succeeded} succeeded, ${failed} failed, ${remaining.length} pending remaining`
-    )
-
-    return { succeeded, failed }
+    return {
+      succeeded: succeeded + (replay?.succeeded ?? 0),
+      failed: Math.max(remaining.length, replay?.failed ?? failed),
+    }
   }, [caldavDebugMode, storeUpdateEvent, processPendingChanges])
 
   // Calendar management methods

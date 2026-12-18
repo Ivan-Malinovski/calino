@@ -693,6 +693,18 @@
       "openInMapsTitle": "在地图中打开：{{location}}"
     },
     "sync": {
+      "review": "查看 ({{count}})",
+      "conflicts": "同步冲突",
+      "local": "本地修改",
+      "deletion": "待删除",
+      "remote": "服务器版本",
+      "compare": "比较版本",
+      "loading": "正在检查…",
+      "keepServer": "使用服务器版本",
+      "keepLocal": "替换服务器版本",
+      "deleteServer": "从服务器删除",
+      "gone": "已从服务器删除",
+      "failed": "无法验证此版本。请检查连接并重新比较。",
       "retrying": "正在重试…",
       "retry": "重试"
     },

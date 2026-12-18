@@ -693,6 +693,18 @@
       "openInMapsTitle": "Open in Maps: {{location}}"
     },
     "sync": {
+      "review": "Review ({{count}})",
+      "conflicts": "Sync conflicts",
+      "local": "Local edit",
+      "deletion": "Pending deletion",
+      "remote": "Server version",
+      "compare": "Compare versions",
+      "loading": "Checking…",
+      "keepServer": "Use server version",
+      "keepLocal": "Replace server version",
+      "deleteServer": "Delete on server",
+      "gone": "Deleted on the server",
+      "failed": "Could not verify this version. Check your connection and compare again.",
       "retrying": "Retrying…",
       "retry": "Retry"
     },
