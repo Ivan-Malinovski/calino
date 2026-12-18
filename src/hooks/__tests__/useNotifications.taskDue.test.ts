@@ -13,6 +13,7 @@ const mockReconcile = vi.fn()
 const mockCancelAll = vi.fn()
 const mockCheckPermission = vi.fn()
 
+let notificationsEnabled = true
 let isNative = false
 let mirrorStatus = 'idle'
 
@@ -72,7 +73,7 @@ vi.mock('@/store/calendarStore', () => {
 
 vi.mock('@/store/settingsStore', () => {
   const useSettingsStore = (selector: (s: Record<string, unknown>) => unknown) =>
-    selector({ enableDesktopNotifications: true, taskDueDateReminders })
+    selector({ enableDesktopNotifications: notificationsEnabled, taskDueDateReminders })
   useSettingsStore.getState = () => ({ timeFormat: '24h' as const })
   return { useSettingsStore }
 })
@@ -113,6 +114,7 @@ describe('useNotifications - task due-date reminders', () => {
     currentCalendars = [calendar]
     taskDueDateReminders = true
     isNative = false
+    notificationsEnabled = true
     mirrorStatus = 'idle'
     mockCheckPermission.mockResolvedValue(true)
     Object.defineProperty(globalThis, 'Notification', {
@@ -173,6 +175,19 @@ describe('useNotifications - task due-date reminders', () => {
   describe('native', () => {
     beforeEach(() => {
       isNative = true
+    })
+
+    it('clears scheduled alarms on disable, not on subsequent syncs', async () => {
+      const { rerender } = renderHook(() => useNotifications())
+      notificationsEnabled = false
+      rerender()
+      currentEvents = [makeDueTask('t1', new Date(2026, 2, 12, 9, 0))]
+      rerender()
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(2000)
+      })
+      expect(mockReconcile).not.toHaveBeenCalled()
+      expect(mockCancelAll).toHaveBeenCalledTimes(1)
     })
 
     it('schedules task reminders alongside event reminders', async () => {
