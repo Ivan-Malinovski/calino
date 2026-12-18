@@ -75,6 +75,10 @@ Pure logic tests can start with `// @vitest-environment node` to skip jsdom
 and the browser setup. Leave this off tests relying on browser APIs, i18n or
 shared mocks. Full checks still cover both time zones and normal browser CI.
 
+The full release browser runner prebuilds once, then runs source-dependent
+specs separately (see `e2e/AGENTS.md`). Do not use the release runner for a
+focused change. Node 24+ is required for the Capacitor 9 CLI.
+
 ## Verification
 
 For user-visible changes, run the smallest focused check and the broader checks

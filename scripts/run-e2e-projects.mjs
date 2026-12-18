@@ -259,10 +259,10 @@ function flush(project) {
   }
 }
 
-async function runProject(project) {
+async function runProject(project, phase) {
   const appPort = project.appPort + appPortOffset
   const davPort = project.davPort + davPortOffset
-  const outputDir = `${outputRoot}/${project.outputName}`
+  const outputDir = `${outputRoot}/${project.outputName}${phase === 'source' ? '-source' : ''}`
   const portsAvailable = await Promise.all([portIsFree(appPort), portIsFree(davPort)])
   if (!portsAvailable.every(Boolean)) {
     console.error(`[${project.label}] configured app/DAV ports are already in use`)
@@ -283,7 +283,9 @@ async function runProject(project) {
       'test',
       `--project=${project.name}`,
       '--workers=1',
-      ...(shardCount > 1 ? [`--shard=${project.shard + 1}/${shardCount}`] : []),
+      ...(phase !== 'source' && shardCount > 1
+        ? [`--shard=${project.shard + 1}/${shardCount}`]
+        : []),
       ...extraArgs,
     ],
     {
@@ -294,6 +296,7 @@ async function runProject(project) {
         // explicit, avoiding a shared default HMR port across projects.
         CALINO_DEV_HOST: 'localhost',
         PLAYWRIGHT_PARALLEL_RUNNER: '1',
+        E2E_PHASE: phase,
         E2E_PORT: String(appPort),
         DAV_PORT: String(davPort),
         PLAYWRIGHT_OUTPUT_DIR: outputDir,
@@ -355,7 +358,32 @@ console.log(
   `Running ${projects.length} Playwright runs concurrently ` +
     `(${browsers.map(({ name }) => name).join(', ')}; ${shardCount} shard(s) each, one worker per shard)`
 )
-const results = await Promise.all(projects.map(runProject))
+// A filtered invocation may match only one phase. Keep it on dev rather
+// than masking empty selections with --pass-with-no-tests.
+const prebuild = !extraArgs.length && process.env.E2E_PREBUILD !== '0'
+if (prebuild) {
+  const build = spawnSync(
+    pnpm,
+    ['exec', 'vite', 'build', '--outDir', '.vite/e2e', '--logLevel', 'warn'],
+    {
+      env: { ...process.env, CALINO_E2E_MOCK: '1' },
+      stdio: 'inherit',
+    }
+  )
+  if (build.error) throw build.error
+  if (build.status !== 0) process.exit(build.status ?? 1)
+}
+const results = await Promise.all(
+  projects.map((p) => runProject({ ...p }, prebuild ? 'bundle' : ''))
+)
+if (prebuild && !failureDetected && !interrupted) {
+  console.log('Running source-module specs on the dev server (one worker per browser)')
+  results.push(
+    ...(await Promise.all(
+      projects.filter((p) => p.shard === 0).map((p) => runProject({ ...p }, 'source'))
+    ))
+  )
+}
 const failures = results.filter(({ code }) => code !== 0)
 
 if (failures.length > 0) {
