@@ -14,8 +14,8 @@ resolving sync changes.
 
 ## Prerequisites
 
-For a normal Android build, use JDK 21, Android SDK platform/build tools for
-API 36, and the SDK platform tools (`adb`). The Gradle wrapper and Android
+For a normal Android build, use Node 24+, JDK 21, Android SDK platform/build tools for
+API 37 (minimum device Android 8 / API 26), and the SDK platform tools (`adb`). The Gradle wrapper and Android
 Gradle Plugin versions are pinned in this directory, so do not rely on a
 system Gradle installation.
 
