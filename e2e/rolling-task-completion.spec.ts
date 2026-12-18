@@ -465,7 +465,7 @@ test.describe('Rolling completion prompt', () => {
     // A new session completing the next repeat is not asked again.
     await page.reload()
     await completeFirstExercise(page)
-    await page.waitForTimeout(1000)
+    await expect.poll(async () => (await storedTasks(page)).length).toBe(3)
     await expect(prompt).toHaveCount(0)
   })
 })

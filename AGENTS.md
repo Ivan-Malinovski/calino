@@ -63,6 +63,12 @@ Use `--zones` for time-sensitive work, `-g pattern` for one case. Example:
 pnpm test:focus src/lib/__tests__/cacheStorage.test.ts e2e/event-cache-storage.spec.ts
 ```
 
+`pnpm test:changed --list` previews Vitest import dependents and edited browser
+specs against HEAD (including uncommitted changes). Drop `--list` to run; more
+than 12 unit files or 3 specs requires explicit `test:focus` selection. Add
+relevant browser specs explicitly for application changes. Dynamic imports,
+fixtures, deleted modules and config changes can escape dependency selection.
+
 Pure logic tests can start with `// @vitest-environment node` to skip jsdom
 and the browser setup. Leave this off tests relying on browser APIs, i18n or
 shared mocks. Full checks still cover both time zones and normal browser CI.
