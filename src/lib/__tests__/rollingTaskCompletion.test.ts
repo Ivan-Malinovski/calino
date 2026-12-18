@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { useSettingsStore } from '@/store/settingsStore'
 import { describe, it, expect, beforeEach } from 'vitest'
 import { useCalendarStore } from '@/store/calendarStore'

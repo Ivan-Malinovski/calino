@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, it, expect } from 'vitest'
 import { hasRecurrenceChanged, type RecurrenceFormState } from '../recurrenceComparison'
 import { makeEvent, makeTask } from './fixtures'
