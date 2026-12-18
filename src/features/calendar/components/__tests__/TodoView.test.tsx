@@ -24,7 +24,7 @@ describe('TodoView', () => {
     renderWithRouter(<TodoView />)
     expect(screen.getByRole('button', { name: 'All' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Active' })).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Done' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Closed' })).toBeInTheDocument()
   })
 
   it('shows add task button', () => {
@@ -109,7 +109,7 @@ describe('TodoView', () => {
 
     renderWithRouter(<TodoView />)
 
-    await userEvent.click(screen.getByRole('button', { name: 'Done' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Closed' }))
     expect(screen.queryByText('Active Task')).not.toBeInTheDocument()
     expect(screen.getByText('Completed Task')).toBeInTheDocument()
   })

@@ -1,3 +1,4 @@
+import { visibleTaskRecords } from '@/lib/taskStatus'
 import { nextOpenOccurrence, materializeOccurrence } from '@/lib/occurrenceExpansion'
 import type { CalendarEvent } from '@/types'
 
@@ -13,7 +14,10 @@ export function indexTaskOverrides(events: CalendarEvent[]) {
   return overridesByMaster
 }
 
-export function taskOverridesFor(task: CalendarEvent, index: ReturnType<typeof indexTaskOverrides>) {
+export function taskOverridesFor(
+  task: CalendarEvent,
+  index: ReturnType<typeof indexTaskOverrides>
+) {
   return index.get(task.id) ?? index.get(task.uid || '') ?? new Map<string, CalendarEvent>()
 }
 
@@ -30,7 +34,7 @@ export function taskOverridesFor(task: CalendarEvent, index: ReturnType<typeof i
  */
 export function resolveRecurringTasks(events: CalendarEvent[]): CalendarEvent[] {
   const overridesByMaster = indexTaskOverrides(events)
-  return events.flatMap((e): CalendarEvent[] => {
+  return visibleTaskRecords(events).flatMap((e): CalendarEvent[] => {
     if (e.type !== 'task') return [e]
     // A cancelled override exists only to suppress one occurrence.
     if (e.taskStatus === 'CANCELLED') return []

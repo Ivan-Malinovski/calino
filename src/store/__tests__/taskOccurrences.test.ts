@@ -230,7 +230,7 @@ describe('R2.7 recurring task occurrences', () => {
       expect(tasks[0].recurrenceId).toBe('2026-03-10T00:00:00')
     })
 
-    it('drops an occurrence whose override is CANCELLED, leaving no row at all', () => {
+    it('shows only the cancelled override for a cancelled slot', () => {
       addRecurring()
       addOverride('2026-03-10T00:00:00', { taskStatus: 'CANCELLED' })
 
@@ -238,12 +238,8 @@ describe('R2.7 recurring task occurrences', () => {
         .getState()
         .getEventsForDateRange('2026-03-09', '2026-03-11')
         .filter((e) => e.type === 'task')
-      expect(range).toEqual([])
-
-      // ...including on the task grid, which reads a different index. The
-      // cancelled override suppresses the master's slot for that date and must
-      // not then be emitted in its place.
-      expect(getTasksForDay(events(), '2026-03-10')).toEqual([])
+      expect(range.map(task => task.taskStatus)).toEqual(['CANCELLED'])
+      expect(getTasksForDay(events(), '2026-03-10').map(task => task.taskStatus)).toEqual(['CANCELLED'])
       // The rest of the series is untouched.
       expect(getTasksForDay(events(), '2026-03-17')).toHaveLength(1)
     })

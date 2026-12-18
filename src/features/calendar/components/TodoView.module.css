@@ -953,3 +953,20 @@
 .taskNote a:hover {
   color: var(--color-accent-hover, var(--accent));
 }
+
+.cancelled .taskCheck {
+  background: transparent;
+  border-color: currentColor;
+  color: var(--ink-3);
+}
+.cancelled .taskCheck svg { opacity: 1; }
+.statusLabel {
+  font-size: 0.75rem;
+  color: var(--ink-3);
+  padding: 2px 6px;
+  border-radius: 6px;
+  background: color-mix(in srgb, currentColor 8%, transparent);
+}
+.taskCheck[data-status="IN-PROCESS"] {
+  background: linear-gradient(90deg, var(--event-color, var(--accent)) 50%, transparent 50%);
+}

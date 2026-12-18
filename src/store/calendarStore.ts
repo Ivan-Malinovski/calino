@@ -1,3 +1,4 @@
+import { visibleTaskRecords } from '@/lib/taskStatus'
 import { planRollingTaskCompletion } from '@/lib/rollingTaskCompletion'
 import { create } from 'zustand'
 import { persist, createJSONStorage } from 'zustand/middleware'
@@ -25,6 +26,7 @@ import {
   resolveRRuleString,
   materializeOccurrence,
   materializeOccurrenceAt,
+  occurrenceInstant,
   rruleAnchor,
   rruleWindow,
   buildRecurrenceSet,
@@ -221,6 +223,7 @@ function getEventIndex(events: CalendarEvent[]): EventIndex {
   }
   eventIndexHome = home
 
+  const visible = visibleTaskRecords(events)
   const plain: IndexedEvent[] = []
   const recurring: IndexedEvent[] = []
   const masters = new Map<string, CalendarEvent>()
@@ -230,8 +233,15 @@ function getEventIndex(events: CalendarEvent[]): EventIndex {
   const recurringTasks: IndexedEvent[] = []
   const pendingExceptions: { event: CalendarEvent; masterId: string }[] = []
 
-  for (let order = 0; order < events.length; order++) {
-    const event = events[order]
+  for (let order = 0; order < visible.length; order++) {
+    const event = visible[order]
+    if (
+      event.type === 'task' &&
+      event.taskStatus === 'CANCELLED' &&
+      !event.recurrenceId &&
+      (event.rruleString || event.recurrence)
+    )
+      continue
     // Timed spans use the same instant as the grid, or a late floating event
     // falls outside the home-day window. All-day values stay dates.
     const start = event.isAllDay
@@ -275,13 +285,6 @@ function getEventIndex(events: CalendarEvent[]): EventIndex {
 
     if (event.type === 'task' && (event.rruleString || event.recurrence) && !event.recurrenceId) {
       recurringTasks.push(indexed)
-    } else if (event.type === 'task' && event.taskStatus === 'CANCELLED') {
-      // R2.7 — A cancelled override is how RFC 5545 removes a single
-      // occurrence: it exists solely to suppress the master's slot for that
-      // date (which the exception map already does). Emitting it as a task in
-      // its own right would put the cancelled occurrence back on screen.
-      // Cancelled non-recurring tasks are dropped at sync, so this is the
-      // override case in practice.
     } else if (event.type === 'task' && event.dueDate) {
       const dayKey = taskDayKey(event)
       let bucket = tasksByDueDate.get(dayKey)
@@ -850,6 +853,7 @@ export const useCalendarStore = create<CalendarStore>()(
             for (const event of events) {
               if (
                 event.type === 'task' &&
+                event.taskStatus !== 'CANCELLED' &&
                 event.parentTaskId &&
                 affectedIds.has(event.parentTaskId) &&
                 !affectedIds.has(event.id)
@@ -904,6 +908,7 @@ export const useCalendarStore = create<CalendarStore>()(
         const uid = master.uid || master.id
         const existing = events.find(
           (event) =>
+            event.calendarId === master.calendarId &&
             event.recurrenceId === occurrenceStart &&
             (event.uid === uid || event.recurrenceMasterId === masterId)
         )
@@ -914,7 +919,22 @@ export const useCalendarStore = create<CalendarStore>()(
           // master says", so dropping it is the correct way to un-complete —
           // unless the user also edited the occurrence, in which case those
           // edits must survive and only the status flips back.
-          if (overrideHasUserEdits(existing, master)) {
+          // The next-open walk starts after the last completion. An earlier
+          // cancelled slot must stay explicit or reopening it would hide it.
+          const slot = occurrenceInstant(master, occurrenceStart)
+          const behindCursor =
+            existing.taskStatus === 'CANCELLED' &&
+            (slot < occurrenceInstant(master, master.start) ||
+              events.some(
+                (e) =>
+                  e.calendarId === master.calendarId &&
+                  e.recurrenceId &&
+                  e.completed &&
+                  e.taskStatus !== 'CANCELLED' &&
+                  (e.uid === uid || e.recurrenceMasterId === masterId) &&
+                  occurrenceInstant(master, e.recurrenceId) > slot
+              ))
+          if (behindCursor || overrideHasUserEdits(existing, master)) {
             return {
               master,
               override: {
@@ -1565,13 +1585,6 @@ export const useCalendarStore = create<CalendarStore>()(
             continue
           }
           if (event.eventStatus === 'CANCELLED') {
-            continue
-          }
-          // R2.7 — the VTODO equivalent: a CANCELLED override cancels its one
-          // occurrence, and it has already suppressed the master's slot for
-          // that date via the exception map, so simply not emitting it here is
-          // what makes the occurrence disappear.
-          if (event.type === 'task' && event.taskStatus === 'CANCELLED') {
             continue
           }
           const categorySource = event.recurrenceId

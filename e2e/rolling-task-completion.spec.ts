@@ -161,7 +161,7 @@ test('lists the finished repeat under Done at the date it was due', async ({ pag
 
   await page
     .locator('[data-component="todo-segmented"]')
-    .getByRole('button', { name: 'Done' })
+    .getByRole('button', { name: 'Closed' })
     .click()
 
   const doneRows = page.locator('[data-component="task-row"]').filter({ hasText: 'Exercise' })

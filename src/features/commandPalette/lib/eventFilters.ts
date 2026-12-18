@@ -475,6 +475,10 @@ export function getFilteredEvents(
   }
 
   for (const event of events) {
+    if (event.taskStatus === 'CANCELLED') {
+      if (eventMatchesText(event, filter) && (!hasDateConstraint(range) || overlaps(eventBounds(event), range))) matches.push({event})
+      continue
+    }
     if (isCancelled(event)) continue
     if (event.recurrenceMasterId && matchedMasterIds.has(event.recurrenceMasterId)) continue
     if (isRecurring(event)) continue

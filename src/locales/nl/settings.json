@@ -145,7 +145,7 @@
       "desc": "Toon de kalender van een taak bij aanwijzen of toetsenbordfocus wanneer meerdere taakkalenders zijn ingeschakeld."
     },
     "hideCompletedTasks": {
-      "label": "Voltooide taken verbergen",
+      "label": "Voltooide of geannuleerde taken verbergen",
       "desc": "Voltooide taken niet tonen in het agendaraster"
     },
     "reminders": "Herinneringen",

@@ -1,3 +1,4 @@
+import { isClosed, visibleTaskRecords, statusOf } from '@/lib/taskStatus'
 import type { JSX } from 'react'
 import { MarkdownView } from '@/lib/markdown'
 import { useMemo, useState, useRef, useEffect, useLayoutEffect, useCallback } from 'react'
@@ -116,6 +117,7 @@ function getDueLabel(
 ): { text: string; className: string } {
   if (!task.dueDate) return { text: '—', className: '' }
 
+  if (isClosed(task)) return { text: formatDisplayDate(task.dueDate, 'MMM d'), className: '' }
   const diffDays = daysBetween(
     homeDayKey(new Date()),
     storedDayKey(task.dueDate, task.timezone, task.isAllDay)
@@ -315,11 +317,12 @@ export function TodoView(): JSX.Element {
     )
     // Keep cancelled overrides in the index so they suppress their slots.
     const overridesByMaster = indexTaskOverrides(calendarTasks)
-    // Completed overrides remain separate tasks under the Completed filter.
-    const allTasks = calendarTasks.filter((task) => task.taskStatus !== 'CANCELLED')
+    // Closed history includes individual exceptions, unless their whole series is cancelled.
+    const allTasks = visibleTaskRecords(calendarTasks)
 
     const withColor = (task: CalendarEvent): TaskWithColor => ({
       ...task,
+      completed: statusOf(task) === 'COMPLETED',
       calendarColor: calendarMap.get(task.calendarId) || '#888',
     })
 
@@ -332,9 +335,10 @@ export function TodoView(): JSX.Element {
       if (task.uid) mastersById.set(task.uid, task)
     }
 
-    return allTasks.map((task) => {
+    return allTasks.map((task): TaskWithColor | null => {
       const isRecurringMaster = Boolean((task.rruleString || task.recurrence) && !task.recurrenceId)
 
+      if (isRecurringMaster && task.taskStatus === 'CANCELLED') return withColor(task)
       if (!isRecurringMaster) {
         if (!task.recurrenceId) return withColor(task)
         // A detached occurrence — describe the series it came out of.
@@ -356,6 +360,8 @@ export function TodoView(): JSX.Element {
       ).length
       const next = nextOpenOccurrence(task, overrides)
       if (!next) {
+        // A series whose remaining slots were cancelled has no extra completion to count.
+        if ([...overrides.values()].some(o => o.taskStatus === 'CANCELLED')) return null
         // Series exhausted — every occurrence has been dealt with. Show the row
         // as completed rather than stranding an undated master in the list.
         return {
@@ -384,7 +390,7 @@ export function TodoView(): JSX.Element {
             : t('ui.todo.noneCompleted'),
         ].join('\n'),
       }
-    })
+    }).filter((task): task is TaskWithColor => task !== null)
   }, [events, calendars, t])
 
   const taskCollapse = useTaskCollapse(events)
@@ -401,7 +407,7 @@ export function TodoView(): JSX.Element {
     [projectFilter, tasks]
   )
   const activeCount = useMemo(
-    () => filteredTasks.filter((task) => !task.completed).length,
+    () => filteredTasks.filter((task) => !isClosed(task)).length,
     [filteredTasks]
   )
   const completedCount = useMemo(
@@ -506,7 +512,7 @@ export function TodoView(): JSX.Element {
   const showRootDropHint = draggedTaskHasParent && isOverBlankSpace
 
   const groupedTasks = useMemo((): TaskGroup[] => {
-    const active = filteredTasks.filter((t) => !t.completed || recentlyCompleted.has(t.id))
+    const active = filteredTasks.filter((t) => !isClosed(t) || recentlyCompleted.has(t.id))
     const done = filteredTasks.filter((t) => t.completed && !recentlyCompleted.has(t.id))
 
     const result: TaskGroup[] = []
@@ -549,6 +555,10 @@ export function TodoView(): JSX.Element {
       }
     }
 
+    const cancelled = filteredTasks.filter(task => task.taskStatus === 'CANCELLED')
+    if (filter !== 'active' && cancelled.length) {
+      result.push({key: 'cancelled', label: t('ui.task.cancelled'), tasks: cancelled})
+    }
     if (filter !== 'active' && done.length > 0) {
       // Sort completed: most recently done first
       const sortedDone = [...done].sort((a, b) => {
@@ -579,7 +589,7 @@ export function TodoView(): JSX.Element {
   const handleToggleComplete = useCallback(
     async (task: TaskWithColor): Promise<void> => {
       if (isCalendarReadOnly(task.calendarId)) return
-      const newCompleted = !task.completed
+      const newCompleted = !isClosed(task)
       // If uncompleting, trigger unstrike animation
       if (task.completed && !newCompleted) {
         setUnstriking((prev) => new Set(prev).add(task.id))
@@ -1121,7 +1131,8 @@ export function TodoView(): JSX.Element {
               const rowClass = [
                 styles.taskRow,
                 item.depth > 0 ? styles.taskSubtask : '',
-                task.completed ? styles.taskDone : '',
+                isClosed(task) ? styles.taskDone : '',
+                task.taskStatus === 'CANCELLED' ? styles.cancelled : '',
                 unstriking.has(task.id) ? styles.unstriking : '',
                 fadingOut.has(task.id) ? styles.fadingOut : '',
                 isOver && !insertZone ? styles.taskRowDropTarget : '',
@@ -1163,6 +1174,8 @@ export function TodoView(): JSX.Element {
                   <button
                     className={styles.taskCheck}
                     data-component="task-checkbox"
+                    title={task.taskStatus === 'CANCELLED' ? t('ui.task.reopen') : undefined}
+                    data-status={task.taskStatus}
                     onClick={(e) => {
                       e.stopPropagation()
                       handleToggleComplete(task)
@@ -1172,7 +1185,7 @@ export function TodoView(): JSX.Element {
                     // double-fire as a drag start.
                     onPointerDown={(e) => e.stopPropagation()}
                     aria-label={
-                      task.completed ? t('surface.markIncomplete') : t('surface.markComplete')
+                      task.taskStatus === 'CANCELLED' ? t('ui.task.reopen') : task.completed ? t('surface.markIncomplete') : t('surface.markComplete')
                     }
                   >
                     <svg
@@ -1183,7 +1196,7 @@ export function TodoView(): JSX.Element {
                       strokeLinecap="round"
                       strokeLinejoin="round"
                     >
-                      <path d="M3 7.5l2.5 2.5L11 4" />
+                      <path d={task.taskStatus === 'CANCELLED' ? 'M2 12L12 2' : 'M3 7.5l2.5 2.5L11 4'} />
                     </svg>
                   </button>
                   <div
@@ -1200,6 +1213,7 @@ export function TodoView(): JSX.Element {
                       <div className={styles.taskTitle} data-component="task-title">
                         {task.title}
                       </div>
+                      {task.taskStatus === 'CANCELLED' && <span className={styles.statusLabel}>{t('ui.task.cancelled')}</span>}
                       {taskCollapse.hasSubtasks(task.id) && item.hasLocalSubtasks && (
                         <TaskCollapseToggle
                           taskTitle={task.title}
@@ -1354,8 +1368,8 @@ export function TodoView(): JSX.Element {
                 onClick={() => setFilter('completed')}
               >
                 {t('ui.todo.filterDone')}
-                {isMobile && completedCount > 0 && (
-                  <span className={styles.tabCount}>{completedCount}</span>
+                {isMobile && filteredTasks.length > activeCount && (
+                  <span className={styles.tabCount}>{filteredTasks.length - activeCount}</span>
                 )}
               </button>
             </div>

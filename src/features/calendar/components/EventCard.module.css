@@ -952,3 +952,13 @@
 .card[data-category-sketch]:not(.dragging):not(.resizing) {
   z-index: 2;
 }
+
+.task.isDone .taskCheckbox[data-status='CANCELLED'] {
+  border-radius: 50%;
+  border-color: var(--ink-3);
+  background: transparent;
+}
+
+.task.isDone .taskCheckbox[data-status='CANCELLED'] svg {
+  color: var(--ink-3);
+}

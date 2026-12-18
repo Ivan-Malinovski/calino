@@ -41,6 +41,7 @@ export interface CalendarOwner {
 }
 
 export interface CalDAVCalendar {
+  taskStatusVersion?: number
   id: string
   accountId?: string // Set by caller, not by CalDAV client
   url: string

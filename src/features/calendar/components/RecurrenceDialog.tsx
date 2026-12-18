@@ -12,6 +12,8 @@ interface RecurrenceDialogProps {
   onConfirm: (mode: RecurrenceEditMode) => void
   /** Word the choices as "tasks" rather than "events". */
   isTask?: boolean
+  cancellingTask?: boolean
+  seriesOnly?: boolean
 }
 
 export function RecurrenceDialog({
@@ -19,6 +21,8 @@ export function RecurrenceDialog({
   onClose,
   onConfirm,
   isTask = false,
+  cancellingTask = false,
+  seriesOnly = false,
 }: RecurrenceDialogProps): JSX.Element | null {
   const { t } = useTranslation('calendar')
   const context = isTask ? 'task' : 'event'
@@ -64,16 +68,24 @@ export function RecurrenceDialog({
             <button type="button" className={styles.actionButton} onClick={() => onConfirm('all')}>
               {t('ui.recurrence.all', { context })}
             </button>
-            <button
-              type="button"
-              className={styles.actionButton}
-              onClick={() => onConfirm('future')}
-            >
-              {t('ui.recurrence.future', { context })}
-            </button>
-            <button type="button" className={styles.actionButton} onClick={() => onConfirm('this')}>
-              {t('ui.recurrence.this', { context })}
-            </button>
+            {!cancellingTask && (
+              <button
+                type="button"
+                className={styles.actionButton}
+                onClick={() => onConfirm('future')}
+              >
+                {t('ui.recurrence.future', { context })}
+              </button>
+            )}
+            {!seriesOnly && (
+              <button
+                type="button"
+                className={styles.actionButton}
+                onClick={() => onConfirm('this')}
+              >
+                {t('ui.recurrence.this', { context })}
+              </button>
+            )}
             <button type="button" className={styles.cancelButton} onClick={requestClose}>
               {t('actions.cancel', { ns: 'common' })}
             </button>

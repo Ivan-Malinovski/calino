@@ -174,7 +174,7 @@ export function EventPreviewPopup({
 
   const handleTaskCompletion = async (task: CalendarEvent): Promise<void> => {
     if (calendars.find((calendar) => calendar.id === task.calendarId)?.readOnly === true) return
-    if (task.id === currentTask.id) setTaskCompleted(!task.completed)
+    if (task.id === currentTask.id) setTaskCompleted(!task.completed && task.taskStatus !== 'CANCELLED')
     try {
       await completeTaskAndSync(task, !task.completed, {
         completeTask,
@@ -1098,7 +1098,12 @@ export function EventPreviewPopup({
                 </div>
 
                 <div className={styles.content} ref={scrollRef}>
-                  {isTask && (
+                  {isTask && currentTask.taskStatus === 'CANCELLED' && (
+                    <button className={styles.taskCompletion} disabled={isReadOnlyCalendar} onClick={() => void handleTaskCompletion(currentTask)}>
+                      ⊘ {t('ui.task.cancelled')} · {t('ui.task.reopen')}
+                    </button>
+                  )}
+                  {isTask && currentTask.taskStatus !== 'CANCELLED' && (
                     <label
                       className={styles.taskCompletion}
                       data-component="task-preview-completion"

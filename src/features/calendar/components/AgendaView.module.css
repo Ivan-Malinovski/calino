@@ -658,3 +658,9 @@
   font-weight: 500;
   pointer-events: none;
 }
+
+.agendaTaskCompleted .agendaTaskIcon[data-status='CANCELLED'] {
+  border-color: var(--ink-3);
+  background: transparent;
+  color: var(--ink-3);
+}

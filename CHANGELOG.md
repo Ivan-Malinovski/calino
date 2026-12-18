@@ -6,6 +6,8 @@ All notable changes to Calino will be documented in this file.
 
 ### Added
 
+- Cancel and reopen tasks, individual occurrences or whole series without deleting them (#311). Rolling calendars support whole-series cancellation only.
+
 - Deployments can hide or alias attendee suggestions in runtime configuration without rewriting typed addresses (#250).
 
 - **The day and week grids highlight half-hour slots.** Hovering an empty time slot highlights the 30 minutes under the pointer instead of the whole hour, and clicking or dragging there starts the new event at :00 or :30, as Google Calendar does.

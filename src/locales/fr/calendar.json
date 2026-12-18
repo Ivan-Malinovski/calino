@@ -86,8 +86,8 @@
       "failedToDeleteCalendar": "Échec de la suppression du calendrier",
       "hideTasksInViews": "Masquer les tâches dans les vues",
       "showTasksInViews": "Afficher les tâches dans les vues",
-      "showCompletedTasks": "Afficher les tâches terminées",
-      "hideCompletedTasks": "Masquer les tâches terminées",
+      "showCompletedTasks": "Afficher les tâches terminées ou annulées",
+      "hideCompletedTasks": "Masquer les tâches terminées ou annulées",
       "exportCalendar": "Exporter le calendrier (.ics)",
       "exportedEvents_one": "{{count}} événement exporté depuis {{calendarName}}",
       "exportedEvents_other": "{{count}} événements exportés depuis {{calendarName}}",
@@ -137,7 +137,7 @@
       "dark": "Sombre"
     },
     "weekNumbers": "Numéros de semaine",
-    "hideCompletedTasks": "Masquer les tâches terminées",
+    "hideCompletedTasks": "Masquer les tâches terminées ou annulées",
     "allSettings": "Tous les paramètres →",
     "lockCalino": "Verrouiller Calino",
     "lock": "Verrouiller",
@@ -689,6 +689,14 @@
       "nextWeek": "Déplacer à la semaine prochaine"
     },
     "task": {
+      "status": "Statut",
+      "open": "Ouverte",
+      "progress": "En cours",
+      "cancelled": "Annulée",
+      "reopen": "Rouvrir la tâche",
+      "cancelTask": "Annuler la tâche",
+      "cancelOccurrence": "Annuler cette occurrence",
+      "cancelSeries": "Annuler toute la série",
       "markDone": "Marquer comme faite",
       "markNotDone": "Marquer comme non faite",
       "moveUp": "Monter",
@@ -819,7 +827,7 @@
       "doneCount": "{{count}} faites",
       "filterAll": "Toutes",
       "filterActive": "Actives",
-      "filterDone": "Faites",
+      "filterDone": "Clôturées",
       "addShort": "Ajouter",
       "createTask": "+ Créer une tâche",
       "activeLabel": "actives"

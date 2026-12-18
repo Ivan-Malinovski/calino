@@ -145,7 +145,7 @@
       "desc": "Mostra il calendario di un'attività al passaggio del mouse o con il focus della tastiera quando sono attivati più calendari di attività."
     },
     "hideCompletedTasks": {
-      "label": "Nascondi attività completate",
+      "label": "Nascondi attività completate o annullate",
       "desc": "Non mostrare le attività svolte nella griglia del calendario"
     },
     "reminders": "Promemoria",

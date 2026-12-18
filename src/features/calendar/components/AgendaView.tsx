@@ -1088,7 +1088,7 @@ export function AgendaView({ embedded = false }: { embedded?: boolean } = {}): J
                                       <AgendaDraggableItem
                                         event={event}
                                         className={`${styles.agendaTask} ${
-                                          event.completed ? styles.agendaTaskCompleted : ''
+                                          event.completed || event.taskStatus === 'CANCELLED' ? styles.agendaTaskCompleted : ''
                                         }`}
                                         dataComponent="agenda-task"
                                         accentColor={getEventBarColor(event)}
@@ -1142,10 +1142,10 @@ export function AgendaView({ embedded = false }: { embedded?: boolean } = {}): J
                                             </span>
                                             <button
                                               type="button"
-                                              className={styles.agendaTaskIcon}
+                                              className={styles.agendaTaskIcon} data-status={event.taskStatus}
                                               role="checkbox"
                                               aria-checked={!!event.completed}
-                                              aria-label={t(
+                                              aria-label={event.taskStatus === 'CANCELLED' ? t('ui.task.reopen') : t(
                                                 event.completed
                                                   ? 'modals.eventPreview.markIncomplete'
                                                   : 'modals.eventPreview.markComplete',
@@ -1168,7 +1168,7 @@ export function AgendaView({ embedded = false }: { embedded?: boolean } = {}): J
                                                 strokeLinejoin="round"
                                                 aria-hidden="true"
                                               >
-                                                <path d="M3 7.5l2.5 2.5L11 4" />
+                                                <path d={event.taskStatus === 'CANCELLED' ? 'M2 12L12 2' : 'M3 7.5l2.5 2.5L11 4'} />
                                               </svg>
                                             </button>
                                             <button

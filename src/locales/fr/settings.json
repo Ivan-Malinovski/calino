@@ -145,7 +145,7 @@
       "desc": "Affiche le calendrier d'une tâche au survol ou au focus clavier lorsque plusieurs calendriers de tâches sont activés."
     },
     "hideCompletedTasks": {
-      "label": "Masquer les tâches terminées",
+      "label": "Masquer les tâches terminées ou annulées",
       "desc": "Ne pas afficher les tâches terminées dans la grille du calendrier"
     },
     "reminders": "Rappels",

@@ -655,6 +655,8 @@ export function useCalDAVInstance(): UseCalDAVReturn {
                 ? state.events.filter(
                     (candidate) =>
                       candidate.calendarId === change.calendarId &&
+                      (!candidate.resourceHref ||
+                        candidate.resourceHref === event.resourceHref) &&
                       Boolean(candidate.recurrenceId) &&
                       (candidate.uid === uid || candidate.recurrenceMasterId === event.id)
                   )
@@ -1715,7 +1717,11 @@ export function useCalDAVInstance(): UseCalDAVReturn {
         for (const cal of calendarsToSync) {
           try {
             const fresh = freshCursors.get(cal.id) ?? { ctag: null, syncToken: null }
-            const storedToken = cal.syncToken ?? null
+            // Earlier clients discarded cancelled masters even after advancing the cursor.
+            const recoverTasks =
+              !cal.taskStatusVersion &&
+              (!cal.supportedComponents?.length || cal.supportedComponents.includes('VTODO'))
+            const storedToken = recoverTasks ? null : (cal.syncToken ?? null)
 
             // ctag is a change hint, not a tombstone authority — and it is
             // only trusted to mean "skip" when we also hold a sync token, i.e.
@@ -1854,18 +1860,6 @@ export function useCalDAVInstance(): UseCalDAVReturn {
               useCalendarStore.getState().addDuplicateUidIssue(issue)
             }
 
-            // R2.7 — UIDs whose *master* VTODO is cancelled. A cancelled master
-            // takes its whole series with it, overrides included, per RFC 5545
-            // §3.8.1.11: STATUS applies to the component it appears on, and the
-            // master defines the recurrence set the overrides belong to.
-            const cancelledTaskUids = new Set<string>()
-            for (const item of parsedWithHref) {
-              const e = item.event
-              if (e.type === 'task' && !e.recurrenceId && e.taskStatus === 'CANCELLED') {
-                cancelledTaskUids.add(e.uid || e.id)
-              }
-            }
-
             for (const item of parsedWithHref) {
               const parsedEvent = keepStoredOverrideId(item.event, calendarEventsById)
 
@@ -1877,26 +1871,6 @@ export function useCalDAVInstance(): UseCalDAVReturn {
               // Do not overwrite a local change waiting to be pushed.
               if (pendingLocalChangeIds.has(parsedEvent.id)) {
                 serverEventIds.add(parsedEvent.id)
-                continue
-              }
-
-              // Some CalDAV task clients retain deleted VTODO resources with
-              // STATUS:CANCELLED instead of issuing DELETE. Treat that as a
-              // remote deletion so the task does not remain in Calino.
-              //
-              // R2.7 — but only for a *master*. A cancelled detached override is
-              // the RFC-blessed way to cancel a single occurrence of a recurring
-              // task; dropping it here would let the master regenerate that
-              // occurrence, so the cancellation would silently undo itself on
-              // every sync. Overrides only go when their master goes.
-              if (parsedEvent.type === 'task' && parsedEvent.taskStatus === 'CANCELLED') {
-                if (!parsedEvent.recurrenceId) continue
-              }
-              if (
-                parsedEvent.type === 'task' &&
-                parsedEvent.recurrenceId &&
-                cancelledTaskUids.has(parsedEvent.uid || parsedEvent.recurrenceMasterId || '')
-              ) {
                 continue
               }
 
@@ -2011,6 +1985,7 @@ export function useCalDAVInstance(): UseCalDAVReturn {
             }
             if (!hadParseFailures && !hadComponentFailures) {
               commitCursors(cal.id, nextToken, fresh.ctag)
+              if (recoverTasks) storage.updateCalendar(cal.id, { taskStatusVersion: 1 })
             } else {
               // The cursors stay where they are: advancing them would retire
               // the server's only mention of a resource we could not read. A
@@ -2706,6 +2681,7 @@ export function useCalDAVInstance(): UseCalDAVReturn {
         .events.filter(
           (event) =>
             event.id !== exception?.id &&
+            (!event.resourceHref || event.resourceHref === master.resourceHref) &&
             !removedExceptionIds.includes(event.id) &&
             event.calendarId === calendarId &&
             Boolean(event.recurrenceId) &&
@@ -3050,6 +3026,8 @@ export function useCalDAVInstance(): UseCalDAVReturn {
                 // either side — otherwise the series loses its exceptions.
                 (candidate.calendarId === calendarId ||
                   (isMove && candidate.calendarId === sourceCalendar?.id)) &&
+                (!candidate.resourceHref ||
+                  candidate.resourceHref === eventWithSequence.resourceHref) &&
                 Boolean(candidate.recurrenceId) &&
                 (candidate.uid === uid || candidate.recurrenceMasterId === eventWithSequence.id)
             )

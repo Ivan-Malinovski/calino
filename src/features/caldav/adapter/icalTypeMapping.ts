@@ -1457,12 +1457,6 @@ export function icalVtodoToCalendarEvent(vtodo: ICAL.Component, calendarId: stri
     completed = percentComplete >= 100
   }
 
-  // R2.5 — Read raw STATUS, preserving IN-PROCESS / CANCELLED / NEEDS-ACTION
-  // (the old code collapsed all non-COMPLETED to `completed: false`,
-  // losing the distinction). Map to UI's boolean:
-  //  - COMPLETED / CANCELLED → completed = true (per product decision,
-  //    CANCELLED renders as completed but flagged for deletion)
-  //  - IN-PROCESS / NEEDS-ACTION → completed = false
   let taskStatus: 'NEEDS-ACTION' | 'IN-PROCESS' | 'COMPLETED' | 'CANCELLED' = 'NEEDS-ACTION'
   if (statusProp) {
     const status = statusProp.getFirstValue() as string
@@ -1474,10 +1468,10 @@ export function icalVtodoToCalendarEvent(vtodo: ICAL.Component, calendarId: stri
     ) {
       taskStatus = status
     }
-    if (status === 'COMPLETED' || status === 'CANCELLED') {
-      completed = true
-    }
+    if (status === 'CANCELLED') completed = false
+    if (status === 'COMPLETED') completed = true
   }
+  if (completed) taskStatus = 'COMPLETED'
 
   // R2.5 — Read the COMPLETED timestamp (UTC DATE-TIME per RFC 5545 §3.8.2.1).
   const completedProp = vtodo.getFirstProperty('completed')
@@ -1543,11 +1537,11 @@ export function icalVtodoToCalendarEvent(vtodo: ICAL.Component, calendarId: stri
     completed,
     // R2.5 — Carry the raw status and original completion timestamp.
     taskStatus,
-    completedAt,
+    completedAt: completed ? completedAt : undefined,
     parentTaskId: typeof parentTaskId === 'string' ? parentTaskId : undefined,
     sortOrder,
     priority,
-    percentComplete,
+    percentComplete: taskStatus === 'CANCELLED' ? undefined : percentComplete,
     sequence,
     // R2.7 — Recurrence, mirroring the VEVENT path.
     recurrence,
@@ -1631,7 +1625,7 @@ function syncTaskDueAlarm(
   const newDue = readDueInstant(vtodo.getFirstProperty('due'))
 
   const eligible = Boolean(
-    newDue && !task.completed && !task.recurrence && !task.rruleString && !task.recurrenceId
+    newDue && !task.completed && task.taskStatus !== 'CANCELLED' && !task.recurrence && !task.rruleString && !task.recurrenceId
   )
   // Only remove alarms we created. Imported alarms may express an independent
   // reminder and must survive changes to the task's date mode or status.
@@ -1813,10 +1807,6 @@ export function calendarEventToIcalVtodo(
   // Derive BOTH STATUS and PERCENT-COMPLETE from a single serializeStatus based
   // on `completed`; only a genuine IN-PROCESS / CANCELLED status is preserved.
   //
-  // CANCELLED is checked FIRST, before `completed`: the parser maps CANCELLED to
-  // `completed = true` (it renders as done but flagged for deletion), so keying
-  // off `completed` would rewrite every foreign client's cancelled task as
-  // COMPLETED and lose the flag the deletion flow keys on.
   const serializeStatus =
     task.taskStatus === 'CANCELLED'
       ? 'CANCELLED'
@@ -1841,7 +1831,7 @@ export function calendarEventToIcalVtodo(
 
   vtodo.updatePropertyWithValue('status', serializeStatus)
 
-  if (task.completed) {
+  if (serializeStatus === 'COMPLETED') {
     // R2.5 — Preserve the original COMPLETED timestamp on re-serialize
     // (was always overwritten with `ICAL.Time.now()` before). The
     // COMPLETED property MUST be UTC DATE-TIME per RFC 5545 §3.8.2.1,

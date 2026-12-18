@@ -930,6 +930,31 @@ describe('useCalDAV', () => {
         taskStatus: 'COMPLETED',
       }
 
+      it('does not pull a separately addressed task into a grouped cancellation', async () => {
+        const separate = { ...taskOverride, resourceHref: `${mockCalendar.url}exception.ics` }
+        act(() => {
+          useCalendarStore.getState().addEvent(taskMaster)
+          useCalendarStore.getState().addEvent(separate)
+        })
+        const { result } = renderHook(() => useCalDAV())
+        await waitFor(() => expect(result.current.accounts.length).toBe(1))
+        const cancelled: CalendarEvent = {
+          ...taskOverride,
+          id: 'later',
+          recurrenceId: '2026-04-22T09:00:00Z',
+          completed: false,
+          taskStatus: 'CANCELLED',
+        }
+        await act(async () => {
+          await result.current.updateEvent('cal-1', cancelled)
+        })
+        const group: CalendarEvent[] = mockSyncEngineInstance.updateEventGroup.mock.calls[0][0]
+        expect(group.map((e) => e.id)).toEqual(['gym', 'later'])
+        expect(
+          useCalendarStore.getState().events.find((e) => e.id === separate.id)?.resourceHref
+        ).toBe(separate.resourceHref)
+      })
+
       it('writes master + override as one group instead of a standalone PUT', async () => {
         act(() => {
           useCalendarStore.getState().addEvent(taskMaster)
@@ -1950,6 +1975,7 @@ describe('useCalDAV', () => {
     const STORED: CalDAVCalendar = {
       ...mockCalendar,
       ctag: 'ctag-old',
+      taskStatusVersion: 1,
       syncToken: 'http://example.com/ns/sync/100',
     }
 
@@ -2013,6 +2039,21 @@ describe('useCalDAV', () => {
         await result.current.syncAccount('acc-1')
       })
     }
+
+    it('recovers cancellations once even when an old cursor has an unchanged ctag', async () => {
+      const legacy = {
+        ...STORED,
+        taskStatusVersion: undefined,
+        supportedComponents: ['VTODO'] as CalDAVCalendar['supportedComponents'],
+      }
+      seedAccount(legacy)
+      const client = mockClient({ fetchCalendars: vi.fn().mockResolvedValue([legacy]) })
+      await runSync()
+      expect(client.fetchEvents).toHaveBeenCalled()
+      expect(mockAccountStorage.updateCalendar).toHaveBeenCalledWith(legacy.id, {
+        taskStatusVersion: 1,
+      })
+    })
 
     it('makes no per-calendar fetch when the ctag is unchanged', async () => {
       seedAccount()
@@ -2658,7 +2699,7 @@ describe('useCalDAV', () => {
       expect(ids).not.toContain('gone-remotely')
     })
 
-    it('removes a task marked cancelled by another CalDAV client', async () => {
+    it('retains a task marked cancelled by another CalDAV client', async () => {
       const localTask: CalendarEvent = {
         id: 'cancelled-task',
         calendarId: 'cal-1',
@@ -2673,7 +2714,7 @@ describe('useCalDAV', () => {
       })
       const iCalendarAdapter = await import('../../adapter/iCalendarAdapter')
       vi.mocked(iCalendarAdapter.parseICALData).mockReturnValue([
-        { ...localTask, completed: true, taskStatus: 'CANCELLED' },
+        { ...localTask, completed: false, taskStatus: 'CANCELLED' },
       ])
       mockCalDAVClient.createCalDAVClient.mockResolvedValue({
         fetchEvents: vi.fn().mockResolvedValue([{ url: 'https://...', data: 'ical-data' }]),
@@ -2686,7 +2727,9 @@ describe('useCalDAV', () => {
         await result.current.syncAccount('acc-1')
       })
 
-      expect(useCalendarStore.getState().events.find((e) => e.id === localTask.id)).toBeUndefined()
+      expect(
+        useCalendarStore.getState().events.find((e) => e.id === localTask.id)?.taskStatus
+      ).toBe('CANCELLED')
     })
 
     it('still adds events returned by the server', async () => {

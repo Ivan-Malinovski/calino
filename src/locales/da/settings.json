@@ -145,7 +145,7 @@
       "desc": "Vis opgavens kalender ved markør eller tastaturfokus, når flere opgavekalendere er aktiveret."
     },
     "hideCompletedTasks": {
-      "label": "Skjul fuldførte opgaver",
+      "label": "Skjul afsluttede eller annullerede opgaver",
       "desc": "Vis ikke afsluttede opgaver i kalendergitteret"
     },
     "reminders": "Påmindelser",

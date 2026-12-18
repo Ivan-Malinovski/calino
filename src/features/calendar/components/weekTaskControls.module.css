@@ -98,3 +98,8 @@
 .addInput::placeholder {
   color: var(--muted, rgba(var(--ink-raw), 0.55));
 }
+
+.check[data-status='CANCELLED'] {
+  border-color: var(--ink-3);
+  background: linear-gradient(135deg, transparent 43%, var(--ink-3) 44% 56%, transparent 57%);
+}

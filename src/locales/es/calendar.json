@@ -86,8 +86,8 @@
       "failedToDeleteCalendar": "No se pudo eliminar el calendario",
       "hideTasksInViews": "Ocultar tareas en las vistas",
       "showTasksInViews": "Mostrar tareas en las vistas",
-      "showCompletedTasks": "Mostrar tareas completadas",
-      "hideCompletedTasks": "Ocultar tareas completadas",
+      "showCompletedTasks": "Mostrar tareas completadas o canceladas",
+      "hideCompletedTasks": "Ocultar tareas completadas o canceladas",
       "exportCalendar": "Exportar calendario (.ics)",
       "exportedEvents_one": "Se exportó {{count}} evento de {{calendarName}}",
       "exportedEvents_other": "Se exportaron {{count}} eventos de {{calendarName}}",
@@ -137,7 +137,7 @@
       "dark": "Oscuro"
     },
     "weekNumbers": "Números de semana",
-    "hideCompletedTasks": "Ocultar tareas completadas",
+    "hideCompletedTasks": "Ocultar tareas completadas o canceladas",
     "allSettings": "Todos los ajustes →",
     "lockCalino": "Bloquear Calino",
     "lock": "Bloquear",
@@ -689,6 +689,14 @@
       "nextWeek": "Mover a la semana próxima"
     },
     "task": {
+      "status": "Estado",
+      "open": "Abierta",
+      "progress": "En curso",
+      "cancelled": "Cancelada",
+      "reopen": "Reabrir tarea",
+      "cancelTask": "Cancelar tarea",
+      "cancelOccurrence": "Cancelar esta repetición",
+      "cancelSeries": "Cancelar toda la serie",
       "markDone": "Marcar como hecha",
       "markNotDone": "Marcar como no hecha",
       "moveUp": "Subir",
@@ -819,7 +827,7 @@
       "doneCount": "{{count}} hechas",
       "filterAll": "Todas",
       "filterActive": "Activas",
-      "filterDone": "Hechas",
+      "filterDone": "Cerradas",
       "addShort": "Añadir",
       "createTask": "+ Crear tarea",
       "activeLabel": "activas"

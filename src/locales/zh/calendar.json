@@ -86,8 +86,8 @@
       "failedToDeleteCalendar": "删除日历失败",
       "hideTasksInViews": "在视图中隐藏任务",
       "showTasksInViews": "在视图中显示任务",
-      "showCompletedTasks": "显示已完成任务",
-      "hideCompletedTasks": "隐藏已完成任务",
+      "showCompletedTasks": "显示已完成或已取消的任务",
+      "hideCompletedTasks": "隐藏已完成或已取消的任务",
       "exportCalendar": "导出日历（.ics）",
       "exportedEvents_one": "已从 {{calendarName}} 导出 {{count}} 个日程",
       "exportedEvents_other": "已从 {{calendarName}} 导出 {{count}} 个日程",
@@ -137,7 +137,7 @@
       "dark": "深色"
     },
     "weekNumbers": "周数",
-    "hideCompletedTasks": "隐藏已完成任务",
+    "hideCompletedTasks": "隐藏已完成或已取消的任务",
     "allSettings": "全部设置 →",
     "lockCalino": "锁定 Calino",
     "lock": "锁定",
@@ -689,6 +689,14 @@
       "nextWeek": "移到下周"
     },
     "task": {
+      "status": "状态",
+      "open": "未开始",
+      "progress": "进行中",
+      "cancelled": "已取消",
+      "reopen": "重新打开任务",
+      "cancelTask": "取消任务",
+      "cancelOccurrence": "取消本次任务",
+      "cancelSeries": "取消整个系列",
       "markDone": "标记为已完成",
       "markNotDone": "标记为未完成",
       "moveUp": "上移",
@@ -819,7 +827,7 @@
       "doneCount": "已完成 {{count}} 个",
       "filterAll": "全部",
       "filterActive": "进行中",
-      "filterDone": "已完成",
+      "filterDone": "已关闭",
       "addShort": "添加",
       "createTask": "+ 新建任务",
       "activeLabel": "进行中"
