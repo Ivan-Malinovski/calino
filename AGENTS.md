@@ -91,3 +91,7 @@ the production build; it does not run E2E tests.
 push, tag, and create a release. Read its `--help` output and
 `docs/RELEASE_CHECKLIST.md` before using it. Docker and Android release details
 are in `docs/DOCKER.md` and `android/CLAUDE.md`.
+
+PR regression CI runs a small, fixed selection of west Vitest files and
+Chromium startup, editing, navigation and sync-queue tests. It does not
+replace targeted tests for the changed feature or full release checks.

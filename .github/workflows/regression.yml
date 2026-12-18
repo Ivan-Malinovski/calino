@@ -1,0 +1,46 @@
+name: PR regressions
+on:
+  pull_request:
+    branches: [main]
+    paths-ignore:
+      - '**.md'
+      - 'docs/**'
+      - 'LICENSE'
+permissions:
+  contents: read
+concurrency:
+  group: regressions-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+jobs:
+  regression:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@v6.1.1
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Test persistence, iCalendar mapping and sync policy
+        run: >-
+          pnpm test:focus
+          src/lib/__tests__/cacheStorage.test.ts
+          src/features/caldav/adapter/__tests__/icalTypeMapping.test.ts
+          src/features/caldav/sync/__tests__/pendingChangePolicy.test.ts
+          src/features/caldav/sync/__tests__/pendingChanges.test.ts
+      - run: pnpm exec playwright install --with-deps --only-shell chromium
+      - name: Build isolated browser bundle
+        run: pnpm exec vite build --outDir .vite/e2e --logLevel warn
+        env:
+          CALINO_E2E_MOCK: '1'
+      - name: Check startup, event editing, navigation and offline recovery
+        env:
+          E2E_PHASE: bundle
+        run: >-
+          pnpm exec playwright test e2e/smoke.spec.ts e2e/sync-queue.spec.ts
+          --project=chromium --workers=1 --retries=0
+          --grep 'app boots|settings page opens|event modal opens|view switcher navigates|queued edits survive failed writes'
