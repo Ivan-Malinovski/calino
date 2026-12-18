@@ -7,6 +7,16 @@ export const MINUTE_SNAP_INTERVAL = 15
 const MINUTES_PER_DAY = 24 * 60
 const LAST_SNAP_MINUTE = MINUTES_PER_DAY - MINUTE_SNAP_INTERVAL
 
+/**
+ * Which 30-minute half of an hour cell a pointer is over: 0 for the top half,
+ * 30 for the bottom. A zero-height cell (keyboard events, unlaid-out DOM)
+ * falls back to the top of the hour.
+ */
+export function halfHourOffset(clientY: number, cellTop: number, cellHeight: number): 0 | 30 {
+  if (cellHeight <= 0) return 0
+  return clientY >= cellTop + cellHeight / 2 ? 30 : 0
+}
+
 /** A timed droppable cell in the week/day grid, e.g. `2026-07-09-09:00`. */
 export interface TimeSlot {
   dateKey: string

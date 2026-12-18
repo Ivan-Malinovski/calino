@@ -23,13 +23,39 @@ export function readShownReminders(cutoff: number): Map<string, number> {
   return history
 }
 
-export function recordShownReminders(fired: Map<string, number>, cutoff: number): void {
-  // Merge just this batch rather than overwriting another tab's entire history.
-  const history = readShownReminders(cutoff)
-  for (const [id, timestamp] of fired) history.set(id, timestamp)
+function writeShownReminders(history: Map<string, number>): void {
   try {
     localStorage.setItem(SHOWN_REMINDERS_KEY, JSON.stringify([...history]))
   } catch {
     // Storage quota or policy must not prevent notification delivery.
   }
+}
+
+export function recordShownReminders(fired: Map<string, number>, cutoff: number): void {
+  // Merge just this batch rather than overwriting another tab's entire history.
+  const history = readShownReminders(cutoff)
+  for (const [id, timestamp] of fired) history.set(id, timestamp)
+  writeShownReminders(history)
+}
+
+// Current keys end in `-<minutesBefore>-<method>` (see `createNotificationId`).
+// Older ones ended in the alarm's `Reminder.id`, a UUID regenerated on every
+// CalDAV parse, so they can never match a reminder again.
+const CURRENT_KEY = /-\d+-(?:popup|email|audio)$/
+
+/**
+ * Drop shown-reminder records written under the old id-based keys. Returns
+ * whether any were found, so the caller can avoid announcing, as new, alarms
+ * those records had already covered. Storage is only rewritten when needed.
+ */
+export function purgeLegacyShownReminders(cutoff: number): boolean {
+  const history = readShownReminders(cutoff)
+  let found = false
+  for (const key of [...history.keys()]) {
+    if (CURRENT_KEY.test(key)) continue
+    history.delete(key)
+    found = true
+  }
+  if (found) writeShownReminders(history)
+  return found
 }

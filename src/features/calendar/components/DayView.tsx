@@ -73,6 +73,7 @@ import {
   MINUTE_SNAP_INTERVAL,
   snapMinuteOfDay,
   computeDropPreview,
+  halfHourOffset,
   isSameDropPreview,
   type DropPreview,
 } from '../lib/dragSnap'
@@ -135,6 +136,11 @@ function HourCell({
     )
   }
 
+  const slotTimeForPointer = (e: React.MouseEvent<HTMLDivElement>): Date => {
+    const rect = e.currentTarget.getBoundingClientRect()
+    return addMinutes(hour, halfHourOffset(e.clientY, rect.top, rect.height))
+  }
+
   return (
     <div className={styles.hourRow}>
       <div className={styles.timeLabel}>{timeContent}</div>
@@ -149,8 +155,8 @@ function HourCell({
         // today, so its calendar date goes stale as soon as the user navigates.
         aria-label={`${formatDisplayDate(parseISO(dateStr), 'EEEE, MMMM d, yyyy')} ${formatTime(hour, timeFormat, 'hour')}`}
         tabIndex={isFocusAnchor ? 0 : -1}
-        onClick={() => onCellClick(hour)}
-        onMouseDown={(e) => onDragStart(hour, e)}
+        onClick={(e) => onCellClick(slotTimeForPointer(e))}
+        onMouseDown={(e) => onDragStart(slotTimeForPointer(e), e)}
         onKeyDown={(e) => {
           // Enter/Space on a focused hour slot starts the same quick-create as
           // a click. (A focused event card handles its own Enter via EventCard.)
@@ -160,7 +166,10 @@ function HourCell({
             onCellClick(hour)
           }
         }}
-      />
+      >
+        <span className={styles.halfSlot} aria-hidden="true" />
+        <span className={styles.halfSlot} aria-hidden="true" />
+      </div>
     </div>
   )
 }

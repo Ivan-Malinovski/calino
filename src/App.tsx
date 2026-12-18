@@ -1090,6 +1090,7 @@ function App(): JSX.Element {
 }
 
 function ThemedToaster(): JSX.Element {
+  const { t } = useTranslation('common')
   const { effectiveMode } = useTheme()
   const isMobile = useIsMobile()
   return (
@@ -1097,6 +1098,8 @@ function ThemedToaster(): JSX.Element {
       theme={effectiveMode}
       // No richColors: saturated red/green is off-palette for a system with a
       // single accent. Toasts inherit the theme surface instead.
+      closeButton
+      toastOptions={{ closeButtonAriaLabel: t('actions.close') }}
       position={isMobile ? 'bottom-center' : 'bottom-right'}
       duration={5000}
       // On mobile the floating nav pill owns the bottom of the screen, so lift

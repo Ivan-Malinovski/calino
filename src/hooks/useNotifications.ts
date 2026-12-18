@@ -20,7 +20,11 @@ import {
   cancelAllNativeReminders,
 } from '@/lib/nativeReminders'
 import { useCalendarMirrorStore, mirrorOwnsReminders } from '@/store/calendarMirrorStore'
-import { readShownReminders, recordShownReminders } from '@/lib/shownReminders'
+import {
+  purgeLegacyShownReminders,
+  readShownReminders,
+  recordShownReminders,
+} from '@/lib/shownReminders'
 import { toEventInstant } from '@/lib/datetime'
 import { buildTaskDueReminderEvents } from '@/lib/taskReminders'
 import { parseISO, isWithinInterval, addMinutes, addHours, addDays, isAfter } from 'date-fns'
@@ -101,6 +105,13 @@ export function useNotifications(): void {
   // Track reminder ID → scheduled trigger timestamp so we can re-fire
   // when the event is edited (trigger time changes).
   const shownReminders = useRef<Map<string, number>>(new Map())
+  // Shown-reminder records written before the key change (see
+  // `purgeLegacyShownReminders`) can't be matched to today's keys. When the
+  // first check finds some, it remembers that moment here, and catch-up only
+  // records, without announcing, triggers from before it. Otherwise every
+  // alarm already shown in the last 12 hours would be announced again after upgrading.
+  const legacyChecked = useRef(false)
+  const legacyCatchUpFloor = useRef(0)
 
   // Native: real OS-scheduled notifications (fire even with the app closed),
   // replacing the setInterval-based polling below, which only runs while the
@@ -189,6 +200,10 @@ export function useNotifications(): void {
       const cutoff = catchUpCutoff.getTime()
       const history = shownReminders.current
       for (const [id, timestamp] of history) if (timestamp <= cutoff) history.delete(id)
+      if (!legacyChecked.current) {
+        legacyChecked.current = true
+        if (purgeLegacyShownReminders(cutoff)) legacyCatchUpFloor.current = now.getTime()
+      }
       const persisted = readShownReminders(cutoff)
       const fired = new Map<string, number>()
       reminderEvents.forEach((event) => {
@@ -209,9 +224,9 @@ export function useNotifications(): void {
             : toEventInstant(event.start, event.timezone)
           const reminderTime = new Date(startInstant.getTime() - reminder.minutesBefore * 60_000)
 
-          const reminderId = createNotificationId(event.id, reminder.id)
+          const notificationId = createNotificationId(event.id, reminder)
           const triggerTimestamp = reminderTime.getTime()
-          const previousTimestamp = history.get(reminderId) ?? persisted.get(reminderId)
+          const previousTimestamp = history.get(notificationId) ?? persisted.get(notificationId)
           const neverShown = previousTimestamp === undefined
 
           const inLiveWindow = isWithinInterval(reminderTime, {
@@ -231,8 +246,11 @@ export function useNotifications(): void {
             (neverShown || previousTimestamp !== triggerTimestamp)
 
           if (shouldFire) {
-            history.set(reminderId, triggerTimestamp)
-            fired.set(reminderId, triggerTimestamp)
+            history.set(notificationId, triggerTimestamp)
+            fired.set(notificationId, triggerTimestamp)
+
+            // Already announced under the old key format: record it, stay quiet.
+            if (inCatchUpWindow && triggerTimestamp <= legacyCatchUpFloor.current) return
 
             const body = reminderBody(event)
 
@@ -240,6 +258,7 @@ export function useNotifications(): void {
 
             // Show in-app snooze toast
             toast(`⏰ ${event.title}`, {
+              id: notificationId,
               description: body,
               duration: 10000,
               action: {
@@ -260,6 +279,7 @@ export function useNotifications(): void {
       due.forEach((snoozed) => {
         showNotification(snoozed.title, snoozed.body, snoozed.eventId, snoozed.eventDate)
         toast(`⏰ ${snoozed.title}`, {
+          id: `snoozed-${snoozed.eventId}-${snoozed.eventDate}`,
           description: snoozed.body,
           duration: 8000,
           action: {

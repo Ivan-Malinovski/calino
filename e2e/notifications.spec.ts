@@ -75,3 +75,104 @@ test('does not replay a shown browser reminder after reload while catching up a 
   await page.reload()
   await expect.poll(titles).toEqual(['Missed reminder'])
 })
+
+/** Seed one reminder event and report its toast. `startOffsetMs` is from load time. */
+async function seedReminder(
+  page: import('@playwright/test').Page,
+  now: Date,
+  event: { id: string; title: string; startOffsetMs: number; minutesBefore: number }
+): Promise<void> {
+  const { clearState, STORAGE_KEYS } = await import('./fixtures/localstorage')
+  await clearState(page)
+  await page.clock.install({ time: now })
+  await page.addInitScript(
+    ({ key, event }) => {
+      if (!sessionStorage.getItem('__calino_test_reminder_seeded')) {
+        sessionStorage.setItem('__calino_test_reminder_seeded', '1')
+        const start = new Date(Date.now() + event.startOffsetMs)
+        const seeded = {
+          id: event.id,
+          calendarId: 'default',
+          title: event.title,
+          start: start.toISOString(),
+          end: new Date(start.getTime() + 60 * 60 * 1000).toISOString(),
+          isAllDay: false,
+          type: 'event',
+          reminders: [{ id: 'server-a', minutesBefore: event.minutesBefore, method: 'popup' }],
+        }
+        const raw = localStorage.getItem(key)
+        const data = raw ? JSON.parse(raw) : { state: {}, version: 2 }
+        localStorage.setItem(
+          key,
+          JSON.stringify({ ...data, state: { ...data.state, events: [...(data.state?.events ?? []), seeded] } })
+        )
+      }
+      class MockNotification {
+        static permission = 'granted'
+        constructor() {}
+        close() {}
+      }
+      Object.defineProperty(window, 'Notification', { value: MockNotification, configurable: true })
+    },
+    { key: STORAGE_KEYS.calendar, event }
+  )
+}
+
+test('a CalDAV re-parse that assigns a new reminder id does not re-announce it', async ({ page }) => {
+  const { STORAGE_KEYS } = await import('./fixtures/localstorage')
+  const now = new Date('2026-09-23T12:00:00')
+  // Catch-up trigger: the alarm fired 2h15m ago.
+  await seedReminder(page, now, {
+    id: 'reparsed-reminder',
+    title: 'Reparsed appointment',
+    startOffsetMs: -2 * 60 * 60 * 1000,
+    minutesBefore: 15,
+  })
+
+  await page.goto('/')
+  const toast = page.locator('[data-sonner-toast]', { hasText: 'Reparsed appointment' })
+  await expect(toast).toBeVisible()
+
+  // Simulate the parser: a VALARM carries no id, so a re-parse hands the same
+  // alarm a brand-new Reminder.id. A control reminder, never shown before, is
+  // added too: its toast proves the post-reload check ran, so the missing
+  // repeat below can't just be a check that hasn't happened yet.
+  await page.evaluate((key) => {
+    const raw = JSON.parse(localStorage.getItem(key) ?? '{}')
+    const event = raw.state.events.find((e: { id: string }) => e.id === 'reparsed-reminder')
+    event.reminders[0].id = `server-${Date.now()}`
+    const start = new Date(Date.now() - 2 * 60 * 60 * 1000)
+    raw.state.events.push({
+      ...event,
+      id: 'control-reminder',
+      title: 'Control appointment',
+      start: start.toISOString(),
+      end: new Date(start.getTime() + 60 * 60 * 1000).toISOString(),
+    })
+    localStorage.setItem(key, JSON.stringify(raw))
+  }, STORAGE_KEYS.calendar)
+
+  await page.reload()
+
+  await expect(page.locator('[data-sonner-toast]', { hasText: 'Control appointment' })).toBeVisible()
+  await expect(page.locator('[data-sonner-toast]', { hasText: 'Reparsed appointment' })).toHaveCount(0)
+})
+
+test('a reminder toast can be dismissed with its close button', async ({ page }) => {
+  const now = new Date('2026-09-23T12:00:00')
+  // Starts in 15 minutes with a 15-minute reminder: fires in the live window.
+  await seedReminder(page, now, {
+    id: 'live-reminder',
+    title: 'Live appointment',
+    startOffsetMs: 15 * 60 * 1000,
+    minutesBefore: 15,
+  })
+
+  await page.goto('/')
+  const toast = page.locator('[data-sonner-toast]', { hasText: 'Live appointment' })
+  await expect(toast).toBeVisible()
+
+  await toast.getByRole('button', { name: 'Close', exact: true }).click()
+
+  await expect(toast).toHaveCount(0)
+})
