@@ -86,8 +86,8 @@
       "failedToDeleteCalendar": "Agenda verwijderen mislukt",
       "hideTasksInViews": "Taken verbergen in weergaven",
       "showTasksInViews": "Taken tonen in weergaven",
-      "showCompletedTasks": "Voltooide taken tonen",
-      "hideCompletedTasks": "Voltooide taken verbergen",
+      "showCompletedTasks": "Voltooide of geannuleerde taken tonen",
+      "hideCompletedTasks": "Voltooide of geannuleerde taken verbergen",
       "exportCalendar": "Agenda exporteren (.ics)",
       "exportedEvents_one": "{{count}} gebeurtenis geëxporteerd uit {{calendarName}}",
       "exportedEvents_other": "{{count}} gebeurtenissen geëxporteerd uit {{calendarName}}",
@@ -137,7 +137,7 @@
       "dark": "Donker"
     },
     "weekNumbers": "Weeknummers",
-    "hideCompletedTasks": "Voltooide taken verbergen",
+    "hideCompletedTasks": "Voltooide of geannuleerde taken verbergen",
     "allSettings": "Alle instellingen →",
     "lockCalino": "Calino vergrendelen",
     "lock": "Vergrendelen",
@@ -689,6 +689,14 @@
       "nextWeek": "Naar volgende week verplaatsen"
     },
     "task": {
+      "status": "Status",
+      "open": "Open",
+      "progress": "Bezig",
+      "cancelled": "Geannuleerd",
+      "reopen": "Taak heropenen",
+      "cancelTask": "Taak annuleren",
+      "cancelOccurrence": "Deze herhaling annuleren",
+      "cancelSeries": "Hele reeks annuleren",
       "markDone": "Markeren als gedaan",
       "markNotDone": "Markeren als niet gedaan",
       "moveUp": "Omhoog",
@@ -819,7 +827,7 @@
       "doneCount": "{{count}} klaar",
       "filterAll": "Alles",
       "filterActive": "Actief",
-      "filterDone": "Klaar",
+      "filterDone": "Gesloten",
       "addShort": "Toevoegen",
       "createTask": "+ Taak maken",
       "activeLabel": "actief"

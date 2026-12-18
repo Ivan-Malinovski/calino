@@ -1,3 +1,4 @@
+import { isClosed } from '@/lib/taskStatus'
 import type { CSSProperties, JSX } from 'react'
 import React, { useMemo, useState, useRef, useCallback, useEffect, useLayoutEffect } from 'react'
 import { useNavigate } from 'react-router'
@@ -711,7 +712,7 @@ export function CalendarGrid(): JSX.Element {
           // filed by due date they'd read as due that Sunday. They live in the
           // row's gutter badge instead.
           !isWeekScopedTask(event) &&
-          !(hideCompletedTasksInMonthView && event.completed) &&
+          !(hideCompletedTasksInMonthView && isClosed(event)) &&
           (selectedCategoryNames.length === 0 ||
             event.categories?.some((c) => selectedCategoryNames.includes(c)))
       )
@@ -738,7 +739,7 @@ export function CalendarGrid(): JSX.Element {
         allowedCalendarIds
       ).filter(
         (task) =>
-          !(hideCompletedTasksInMonthView && task.completed) &&
+          !(hideCompletedTasksInMonthView && isClosed(task)) &&
           (selectedCategoryNames.length === 0 ||
             task.categories?.some((c) => selectedCategoryNames.includes(c)))
       )

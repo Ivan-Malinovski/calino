@@ -15,6 +15,7 @@
     "save": "Opslaan"
   },
   "ui": {
+    "waitingForTab": "Calino is geopend in een ander tabblad. Sluit het om hier verder te gaan.",
     "errorBoundary": {
       "title": "Er is iets misgegaan",
       "unexpected": "Er is een onverwachte fout opgetreden",

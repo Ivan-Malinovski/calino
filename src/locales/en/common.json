@@ -15,6 +15,7 @@
     "save": "Save"
   },
   "ui": {
+    "waitingForTab": "Calino is open in another tab. Close it to continue here.",
     "errorBoundary": {
       "title": "Something went wrong",
       "unexpected": "An unexpected error occurred",

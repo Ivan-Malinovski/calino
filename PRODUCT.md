@@ -17,7 +17,7 @@ Both are calendar power users dissatisfied with bloated enterprise suites (Googl
 
 ## Product Purpose
 
-Calino is a lightweight, browser-based CalDAV calendar client. It connects directly to the user's own CalDAV (and CardDAV) server — no Calino account, no intermediary backend, no data lock-in. All user data, including credentials, lives in the browser's `localStorage`; there is no central Calino server for user data. Success means a calendar client people choose over the bloated suite they were using before, that "just works" with sensible automatic defaults and stays fast.
+Calino is a lightweight, browser-based CalDAV calendar client. It connects directly to the user's own CalDAV (and CardDAV) server — no Calino account, no intermediary backend, no data lock-in. All user data, including credentials, lives in the browser's own storage (`localStorage` and IndexedDB); there is no central Calino server for user data. Success means a calendar client people choose over the bloated suite they were using before, that "just works" with sensible automatic defaults and stays fast.
 
 ## Positioning
 

@@ -182,54 +182,69 @@ export function useCardDAV(): UseCardDAVReturn {
       const replayedIds: string[] = []
 
       for (const change of changes) {
+        const current = () => getLiveState().pendingChanges.some((c) => c.id === change.id)
+        if (!current()) continue
         try {
           // Read from LIVE store, not the snapshot, so we get the updated contact
           const contact = useContactStore
             .getState()
             .contacts.find((ct) => ct.id === change.contactId)
 
+          const book = (id: string) =>
+            getLiveState().addressBooks.find((ab) => ab.id === id && ab.accountId === accountId)
           if (change.type === 'delete') {
-            // Prefer the snapshot taken at delete time; the contact itself is gone.
             const snapshot = parseDeleteSnapshot(change)
             const url = snapshot?.url ?? contact?.url
-            const etag = snapshot?.etag ?? contact?.etag
-            const addressBookId = snapshot?.addressBookId ?? change.addressBookId
-            const ab = getLiveState().addressBooks.find((a) => a.id === addressBookId)
-
-            if (url && ab) {
-              // etag may legitimately be missing (server never exposed it through CORS);
-              // deleteContact then issues an unconditional DELETE.
-              await client.deleteContact(ab, url, etag)
+            if (url) {
+              const ab = book(snapshot?.addressBookId ?? change.addressBookId)
+              if (!ab) continue
+              await client.deleteContact(ab, url, snapshot?.etag ?? contact?.etag)
+            } else if (!snapshot) {
+              // Only an explicit never-uploaded snapshot proves there's nothing to delete.
+              continue
             }
-            // If there is nothing to delete on the server (never synced, or the book
-            // is gone) the change is done — fall through and drop it from the queue
-            // instead of retrying forever.
-          } else if (change.type === 'create' && contact) {
-            const ab = getLiveState().addressBooks.find((a) => a.id === change.addressBookId)
-            if (ab) {
-              const filename = `${contact.id}.vcf`
-              const result = await client.createContact(ab, contact, filename)
-              useContactStore.getState().updateContact(contact.id, {
-                url: result.url,
-                etag: result.etag,
-                syncStatus: 'synced',
-              })
-            }
-          } else if (change.type === 'update' && contact) {
-            if (contact.url) {
-              const ab = getLiveState().addressBooks.find((a) => a.id === contact.addressBookId)
-              if (ab) {
-                const result = await client.updateContact(ab, contact, contact.url, contact.etag)
-                useContactStore.getState().updateContact(contact.id, {
-                  etag: result.etag,
-                  syncStatus: 'synced',
-                })
+          } else {
+            if (!contact) continue
+            const ab = book(change.type === 'create' ? change.addressBookId : contact.addressBookId)
+            if (!ab) continue
+            if (change.type === 'update' && !contact.url) continue
+            const result =
+              change.type === 'create'
+                ? await client.createContact(ab, contact, `${contact.id}.vcf`)
+                : await client.updateContact(ab, contact, contact.url!, contact.etag)
+            const url = result.url ?? contact.url
+            // A save during the request is a new intent. Hand it the server
+            // identity, but never mark the new content synced or create twice.
+            useContactStore.setState((state) => {
+              const replacement = state.pendingChanges.find(
+                (c) =>
+                  c.contactId === contact.id &&
+                  c.addressBookId === ab.id &&
+                  c.type === change.type &&
+                  c.id !== change.id
+              )
+              if (!replacement && !current()) return state
+              return {
+                contacts: state.contacts.map((c) =>
+                  c.id === contact.id
+                    ? {
+                        ...c,
+                        url,
+                        etag: result.etag,
+                        syncStatus: replacement ? ('pending' as const) : ('synced' as const),
+                      }
+                    : c
+                ),
+                pendingChanges: state.pendingChanges.map((c) =>
+                  c === replacement ? { ...c, type: 'update' as const } : c
+                ),
               }
-            }
+            })
           }
 
           replayedIds.push(change.id)
         } catch (err) {
+          if (!current()) continue
           console.warn(`[CardDAV] Failed to replay change ${change.id}:`, err)
           // A 403 is the server's final word (a book shared read-only): retrying won't
           // change it, and keeping the local edit would show what the server refused.

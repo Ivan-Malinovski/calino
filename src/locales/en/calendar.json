@@ -86,8 +86,8 @@
       "failedToDeleteCalendar": "Failed to delete calendar",
       "hideTasksInViews": "Hide Tasks in Views",
       "showTasksInViews": "Show Tasks in Views",
-      "showCompletedTasks": "Show Completed Tasks",
-      "hideCompletedTasks": "Hide Completed Tasks",
+      "showCompletedTasks": "Show completed or cancelled tasks",
+      "hideCompletedTasks": "Hide completed or cancelled tasks",
       "exportCalendar": "Export Calendar (.ics)",
       "exportedEvents_one": "Exported {{count}} event from {{calendarName}}",
       "exportedEvents_other": "Exported {{count}} events from {{calendarName}}",
@@ -137,7 +137,7 @@
       "dark": "Dark"
     },
     "weekNumbers": "Week numbers",
-    "hideCompletedTasks": "Hide completed tasks",
+    "hideCompletedTasks": "Hide completed or cancelled tasks",
     "allSettings": "All settings →",
     "lockCalino": "Lock Calino",
     "lock": "Lock",
@@ -689,6 +689,14 @@
       "nextWeek": "Move to next week"
     },
     "task": {
+      "status": "Status",
+      "open": "Open",
+      "progress": "In progress",
+      "cancelled": "Cancelled",
+      "reopen": "Reopen task",
+      "cancelTask": "Cancel task",
+      "cancelOccurrence": "Cancel this occurrence",
+      "cancelSeries": "Cancel entire series",
       "markDone": "Mark as done",
       "markNotDone": "Mark as not done",
       "moveUp": "Move up",
@@ -819,7 +827,7 @@
       "doneCount": "{{count}} done",
       "filterAll": "All",
       "filterActive": "Active",
-      "filterDone": "Done",
+      "filterDone": "Closed",
       "addShort": "Add",
       "createTask": "+ Create task",
       "activeLabel": "active"

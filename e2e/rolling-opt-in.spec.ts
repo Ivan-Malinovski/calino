@@ -47,7 +47,10 @@ async function seed(page: Page, master: Record<string, unknown>): Promise<void> 
   )
 }
 const state = (page: Page) =>
-  page.evaluate((k) => JSON.parse(localStorage.getItem(k)!).state, STORAGE_KEYS.calendar)
+  page.evaluate(
+    async (k) => JSON.parse((await window.readStored(k))!).state,
+    STORAGE_KEYS.calendar
+  )
 
 async function complete(page: Page): Promise<void> {
   await page.goto('/tasks')
@@ -57,6 +60,7 @@ async function complete(page: Page): Promise<void> {
     .first()
     .getByLabel('Mark as complete')
     .click()
+  await expect.poll(async () => (await state(page)).events.length).toBe(2)
 }
 
 test('field absent + Tasks.org PRODID: override shape, prompt only, nothing switched', async ({
@@ -66,7 +70,6 @@ test('field absent + Tasks.org PRODID: override shape, prompt only, nothing swit
   await complete(page)
   const prompt = page.locator('[data-sonner-toast]', { hasText: 'edited by Tasks.org' })
   await expect(prompt).toHaveCount(1)
-  await page.waitForTimeout(1500)
   const s = await state(page)
   const tasks = s.events.filter((e: { type: string }) => e.type === 'task')
   const master = tasks.find((t: { recurrenceId?: string }) => !t.recurrenceId)
@@ -83,7 +86,6 @@ test('field absent + no recognised client: no prompt, override shape, mode untou
 }) => {
   await seed(page, MASTER)
   await complete(page)
-  await page.waitForTimeout(1500)
   await expect(page.locator('[data-sonner-toast]', { hasText: 'Tasks.org' })).toHaveCount(0)
   const s = await state(page)
   const tasks = s.events.filter((e: { type: string }) => e.type === 'task')

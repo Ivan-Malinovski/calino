@@ -145,8 +145,8 @@
       "desc": "Show a task's calendar on hover or keyboard focus when multiple task calendars are enabled."
     },
     "hideCompletedTasks": {
-      "label": "Hide Completed Tasks",
-      "desc": "Don't show done tasks in the calendar grid"
+      "label": "Hide completed or cancelled tasks",
+      "desc": "Applies to the calendar grid"
     },
     "reminders": "Reminders",
     "taskDueDateReminders": {

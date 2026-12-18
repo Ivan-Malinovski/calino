@@ -121,8 +121,8 @@ test.describe('iCalendar fidelity through the UI', () => {
     await expect
       .poll(
         () =>
-          page.evaluate(() => {
-            const stored = JSON.parse(localStorage.getItem('calino-storage') ?? '{}')
+          page.evaluate(async () => {
+            const stored = JSON.parse((await window.readStored('calino-storage')) ?? '{}')
             return (stored.state?.events ?? []).map((event: { title: string }) => event.title)
           }),
         { timeout: 15_000 }

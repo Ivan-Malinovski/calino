@@ -129,6 +129,23 @@ test.describe('diagnostics against a real server', () => {
     await expect(check(page, 'write-roundtrip')).toHaveAttribute('data-status', 'pass')
   })
 
+  test('uses a positive start and warns when the test event cannot be removed', async ({ page }) => {
+    await diagnoseSeededAccount(page, '/good/')
+    let body = ''
+    await page.route('**/calino-diagnostics-*.ics', route => {
+      const req = route.request()
+      if (req.method() === 'PUT') body = req.postData() ?? ''
+      return req.method() === 'DELETE' ? route.fulfill({ status: 403 }) : route.continue()
+    })
+    await page.locator('[data-action="run-write-test"]').click()
+    const result = check(page, 'write-roundtrip')
+    await expect(result).toHaveAttribute('data-status', 'warn')
+    await result.getByRole('button').click()
+    await expect(result).toContainText('HTTP 403')
+    await expect(result).toContainText('manually')
+    expect(body).toContain('DTSTART:19700101T000001Z')
+  })
+
   test('at a server root the write test uses one of the account’s calendars', async ({ page }) => {
     // The account URL is a SabreDAV root, which accepts no PUT itself; the
     // test runs against the account's (default) Personal calendar instead.

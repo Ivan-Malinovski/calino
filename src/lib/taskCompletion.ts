@@ -20,7 +20,10 @@ interface TaskCompletionDeps {
     masterId: string,
     occurrenceStart: string
   ) => import('@/types').RollingTaskCompletionPlan | null
-  saveRollingTaskCompletion: (calendarId: string, plan: import('@/types').RollingWritePlan) => Promise<void>
+  saveRollingTaskCompletion: (
+    calendarId: string,
+    plan: import('@/types').RollingWritePlan
+  ) => Promise<void>
   getCalendar: (id: string) => import('@/types').Calendar | undefined
 }
 
@@ -30,6 +33,7 @@ export async function completeTaskAndSync(
   completed: boolean,
   deps: TaskCompletionDeps
 ): Promise<void> {
+  if (task.taskStatus === 'CANCELLED') completed = false
   const occurrenceTarget = task.occurrenceStart
     ? { masterId: task.id, occurrenceStart: task.occurrenceStart }
     : task.occurrenceMasterId
@@ -59,6 +63,18 @@ export async function completeTaskAndSync(
       occurrenceTarget.occurrenceStart,
       completed
     )
+    // Detached VTODOs may be separate resources (e.g. Nextcloud Tasks).
+    // Keep an explicit open override there, preserving its own href and edits.
+    if (
+      task.recurrenceId &&
+      task.taskStatus === 'CANCELLED' &&
+      (!plan || (task.resourceHref && task.resourceHref !== plan.master.resourceHref))
+    ) {
+      const [reopened] = deps.completeTask(task.id, false)
+      if (reopened)
+        await safeCalDAVUpdate(deps.updateCalDAVEvent, reopened.calendarId, reopened, {})
+      return
+    }
     if (!plan) return
     // R2.8: completing a repeat is when the override shape is about to bite a
     // list edited by Tasks.org/OpenTasks, so that is when to offer the other one.

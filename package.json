@@ -12,6 +12,8 @@
     "typecheck": "tsc -b",
     "format": "prettier --write \"src/**/*.{ts,tsx}\"",
     "test": "vitest",
+    "test:changed": "node scripts/test-focus.mjs --changed",
+    "test:focus": "node scripts/test-focus.mjs",
     "test:run": "vitest --run",
     "test:coverage": "vitest --coverage",
     "test:e2e": "playwright test",

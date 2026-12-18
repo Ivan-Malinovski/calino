@@ -1,6 +1,6 @@
 import { create } from 'zustand'
 import { persist, createJSONStorage } from 'zustand/middleware'
-import { safeLocalStorage } from '@/lib/storage'
+import { blockCache, cacheStorage, createHydrationGate } from '@/lib/cacheStorage'
 import type { Contact, AddressBook, PendingContactChange } from '@/features/carddav/types'
 
 export interface ContactStore {
@@ -43,6 +43,9 @@ export interface ContactStore {
   getFilteredContacts: () => Contact[]
   getContactById: (id: string) => Contact | undefined
 }
+
+const hydrationGate = createHydrationGate()
+export const contactStoreHydrated = hydrationGate.hydrated
 
 export const useContactStore = create<ContactStore>()(
   persist(
@@ -150,7 +153,12 @@ export const useContactStore = create<ContactStore>()(
             const queuedCreate = forContact.find((c) => c.type === 'create')
             if (queuedCreate) {
               // The create replays from the live contact, so it already carries this edit.
-              return { pendingChanges: [...others, queuedCreate] }
+              return {
+                pendingChanges: [
+                  ...others,
+                  { ...queuedCreate, id: change.id, timestamp: change.timestamp, retryCount: 0 },
+                ],
+              }
             }
             // Supersede any earlier update; replay reads the live contact anyway.
             const queuedDeletes = forContact.filter((c) => c.type === 'delete')
@@ -224,7 +232,11 @@ export const useContactStore = create<ContactStore>()(
     }),
     {
       name: 'calino-contacts',
-      storage: createJSONStorage(() => safeLocalStorage),
+      storage: createJSONStorage(() => cacheStorage),
+      onRehydrateStorage: () => (_state, error) => {
+        if (error) blockCache('calino-contacts', error)
+        hydrationGate.settle()
+      },
       version: 3,
       migrate: (persistedState: unknown) => {
         const state = persistedState as Record<string, unknown> | undefined

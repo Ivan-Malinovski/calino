@@ -111,8 +111,8 @@ async function dragDownBy(
 
 /** The persisted event, read back out of the calendar store's localStorage. */
 async function readEvent(page: Page): Promise<{ start: string; end: string }> {
-  return page.evaluate((id: string) => {
-    const parsed = JSON.parse(localStorage.getItem('calino-storage') ?? '{}')
+  return page.evaluate(async (id: string) => {
+    const parsed = JSON.parse((await window.readStored('calino-storage')) ?? '{}')
     const event = (parsed.state?.events ?? []).find((e: { id: string }) => e.id === id)
     if (!event) throw new Error('event missing from store')
     return { start: event.start, end: event.end }

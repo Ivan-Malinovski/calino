@@ -173,7 +173,7 @@ Calino is a static React app — host it anywhere that serves HTML/JS.
 1. Build: `pnpm build`
 2. Serve the `dist/` folder (make sure SPA fallback is configured — see below)
 
-Most user data, including CalDAV account metadata and credentials, lives in the browser's `localStorage`; large raw ICS documents, attachments, and contact photos use IndexedDB. There is no backend or central Calino application server.
+CalDAV account metadata, credentials, and settings live in the browser's `localStorage`; events, contacts, raw ICS documents, attachments, and contact photos use IndexedDB. There is no backend or central Calino application server.
 
 For a private-network deployment that must connect directly to a plain-HTTP
 CalDAV server, build with `CALINO_SELF_HOSTED=true pnpm build`. The DAV server

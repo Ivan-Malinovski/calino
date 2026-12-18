@@ -1,3 +1,4 @@
+import { loadAttendeeRules } from '@/lib/attendeeRules'
 import { afterEach, describe, it, expect, vi } from 'vitest'
 import type { CalendarEvent } from '@/types'
 import { parseICALData } from '@/features/caldav/adapter/iCalendarAdapter'
@@ -310,5 +311,51 @@ describe('matchAttendeeSuggestions', () => {
 
   it('matches nothing for a query nobody fits', () => {
     expect(matchAttendeeSuggestions(list, 'zzz')).toEqual([])
+  })
+})
+
+describe('deployment rules', () => {
+  it('aliases before scoring and exclusion and drops hidden or invalid suggestions', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    const rules = loadAttendeeRules({
+      hidden: ['hidden@cal.org', 'other@example.org', 'bad'],
+      domainAliases: [
+        { from: 'cal.org.evil.*', to: 'example.org' },
+        { from: 'CAL.org', to: 'example.org', plusDomain: true },
+      ],
+    })
+    expect(warn).toHaveBeenCalledTimes(2)
+    warn.mockRestore()
+    const events = [
+      meeting('1', NOW.toISOString(), {
+        attendees: [['bob@cal.org'], ['bob@example.org'], ['ana+vendor.org@cal.org']],
+      }),
+      meeting('2', NOW.toISOString(), { organizer: ['bob@example.org'] }),
+    ]
+    const result = collectAttendeeSuggestions({
+      events,
+      rules,
+      now: NOW,
+      ownAddresses: ['me@cal.org'],
+      calendarOwners: [{ email: 'owner@cal.org' }],
+      contacts: [
+        'me@example.org',
+        'hidden@cal.org',
+        'other@cal.org',
+        'bad+domain@cal.org',
+        'pat@cal.org',
+        'pat@cal.org.evil.net',
+      ].map((email) => ({ email })),
+    })
+    expect(result.map((s) => s.email)).toEqual([
+      'bob@example.org',
+      'ana@vendor.org',
+      'owner@example.org',
+      'pat@cal.org.evil.net',
+      'pat@example.org',
+    ])
+    expect(result[0].score).toBe(4)
+    expect(matchAttendeeSuggestions(result, 'bob', ['bob@cal.org'], 8, rules)).toEqual([])
+    expect(events[0].attendees?.[0].email).toBe('bob@cal.org')
   })
 })

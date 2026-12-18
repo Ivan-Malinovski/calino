@@ -10,6 +10,8 @@ import { useContactStore } from '@/store/contactStore'
 import { useCalDAV } from '@/features/caldav/hooks/useCalDAV'
 import { useCardDAV } from '@/features/carddav/hooks/useCardDAV'
 import { exportAllEventsIcs, exportCalendarIcs } from '@/lib/icsExport'
+import { reportStorageError } from '@/lib/storage'
+import { clearCacheStorage } from '@/lib/cacheStorage'
 import { IcsImportModal } from '@/features/calendar/components/IcsImportModal'
 import {
   parseVCardFile,
@@ -254,6 +256,12 @@ export function DataSettings({ searchControl }: { searchControl?: JSX.Element })
 
   const handleClearData = async (): Promise<void> => {
     if (!confirm(t('data.resetApp.confirm'))) return
+    try {
+      await clearCacheStorage()
+    } catch (error) {
+      reportStorageError('calino-cache', error)
+      return
+    }
     localStorage.clear()
     sessionStorage.clear()
     window.location.reload()

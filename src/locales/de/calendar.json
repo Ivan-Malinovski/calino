@@ -86,8 +86,8 @@
       "failedToDeleteCalendar": "Kalender konnte nicht gelöscht werden",
       "hideTasksInViews": "Aufgaben in Ansichten ausblenden",
       "showTasksInViews": "Aufgaben in Ansichten anzeigen",
-      "showCompletedTasks": "Erledigte Aufgaben anzeigen",
-      "hideCompletedTasks": "Erledigte Aufgaben ausblenden",
+      "showCompletedTasks": "Erledigte oder abgebrochene Aufgaben anzeigen",
+      "hideCompletedTasks": "Erledigte oder abgebrochene Aufgaben ausblenden",
       "exportCalendar": "Kalender exportieren (.ics)",
       "exportedEvents_one": "{{count}} Termin aus {{calendarName}} exportiert",
       "exportedEvents_other": "{{count}} Termine aus {{calendarName}} exportiert",
@@ -473,7 +473,7 @@
       "dark": "Dunkel"
     },
     "weekNumbers": "Wochennummern",
-    "hideCompletedTasks": "Erledigte Aufgaben ausblenden",
+    "hideCompletedTasks": "Erledigte oder abgebrochene Aufgaben ausblenden",
     "allSettings": "Alle Einstellungen →",
     "lockCalino": "Calino sperren",
     "lock": "Sperren",
@@ -689,6 +689,14 @@
       "nextWeek": "Auf nächste Woche verschieben"
     },
     "task": {
+      "status": "Status",
+      "open": "Offen",
+      "progress": "In Bearbeitung",
+      "cancelled": "Abgebrochen",
+      "reopen": "Aufgabe wieder öffnen",
+      "cancelTask": "Aufgabe abbrechen",
+      "cancelOccurrence": "Diesen Termin abbrechen",
+      "cancelSeries": "Ganze Serie abbrechen",
       "markDone": "Als erledigt markieren",
       "markNotDone": "Als nicht erledigt markieren",
       "moveUp": "Nach oben",
@@ -819,7 +827,7 @@
       "doneCount": "{{count}} erledigt",
       "filterAll": "Alle",
       "filterActive": "Aktiv",
-      "filterDone": "Erledigt",
+      "filterDone": "Geschlossen",
       "addShort": "Hinzufügen",
       "createTask": "+ Aufgabe erstellen",
       "activeLabel": "aktiv"

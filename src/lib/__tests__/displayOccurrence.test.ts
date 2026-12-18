@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, it, expect } from 'vitest'
 import { displayOccurrence } from '../occurrenceExpansion'
 import type { CalendarEvent } from '@/types'

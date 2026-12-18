@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import { pendingGuardedEventIds } from '../pendingChanges'
+import type { CalendarEvent } from '@/types'
 import type { PendingChange } from '../../types'
 
 function change(overrides: Partial<PendingChange>): PendingChange {
@@ -15,6 +16,40 @@ function change(overrides: Partial<PendingChange>): PendingChange {
 }
 
 describe('pendingGuardedEventIds', () => {
+  it.each([true, false])('guards the master of a queued exception (shared href: %s)', (shared) => {
+    const master = {
+      id: 'series',
+      uid: 'uid',
+      calendarId: 'cal-1',
+      resourceHref: '/series.ics',
+    } as CalendarEvent
+    const override = {
+      ...master,
+      id: 'one',
+      recurrenceId: '2026-07-02',
+      resourceHref: shared ? master.resourceHref : '/one.ics',
+    }
+    const ids = pendingGuardedEventIds(
+      [change({ eventId: override.id, data: JSON.stringify(override) })],
+      [master, override]
+    )
+    expect(ids).toEqual(new Set(['series', 'one']))
+  })
+
+  it('guards incoming siblings removed locally while a master update waits', () => {
+    const master = {
+      id: 'series',
+      calendarId: 'cal-1',
+      resourceHref: '/series.ics',
+    } as CalendarEvent
+    const removed = { ...master, id: 'removed', recurrenceId: '2026-07-02' }
+    const ids = pendingGuardedEventIds(
+      [change({ eventId: master.id, data: JSON.stringify(master) })],
+      [master, removed]
+    )
+    expect(ids.has('removed')).toBe(true)
+  })
+
   it('guards the event id of ordinary changes', () => {
     const ids = pendingGuardedEventIds([
       change({ eventId: 'a', type: 'update' }),

@@ -254,7 +254,7 @@ export function Sidebar({
     if (!hasInitializedTasksExpandedRef.current) {
       const events = useCalendarStore.getState().events
       if (events.length > 0) {
-        setIsTasksExpanded(events.some((e) => e.type === 'task' && !e.completed))
+        setIsTasksExpanded(events.some((e) => e.type === 'task' && !e.completed && e.taskStatus !== 'CANCELLED'))
         hasInitializedTasksExpandedRef.current = true
       }
     }

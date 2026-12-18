@@ -1,3 +1,4 @@
+import { taskStatusPatch } from '@/lib/taskStatus'
 import { useCallback } from 'react'
 import { completeTaskAndSync } from '@/lib/taskCompletion'
 import type { ContextMenuItem } from '@/components/common/ContextMenu'
@@ -78,7 +79,7 @@ export function useTaskContextMenuItems(
     async (override?: TaskMenuTarget): Promise<void> => {
       const subject = override ?? task
       if (!subject || isCalendarReadOnly(subject.calendarId)) return
-      
+
       try {
         await completeTaskAndSync(subject, !subject.completed, {
           completeTask,
@@ -93,7 +94,16 @@ export function useTaskContextMenuItems(
         // error handled by useCalDAV
       }
     },
-    [task, completeTask, completeTaskOccurrence, completeTaskOccurrenceRolling, getCalendar, saveRecurrenceOverride, saveRollingTaskCompletion, updateCalDAVEvent]
+    [
+      task,
+      completeTask,
+      completeTaskOccurrence,
+      completeTaskOccurrenceRolling,
+      getCalendar,
+      saveRecurrenceOverride,
+      saveRollingTaskCompletion,
+      updateCalDAVEvent,
+    ]
   )
 
   const items: ContextMenuItem[] = []
@@ -148,10 +158,52 @@ export function useTaskContextMenuItems(
     }
   }
 
+  const cancelled = task.taskStatus === 'CANCELLED'
+  const occurrence =
+    task.occurrenceStart ?? task.recurrenceId ?? (task.occurrenceMasterId ? task.start : undefined)
+  const masterId = task.occurrenceMasterId || task.recurrenceMasterId || task.id
+
+  const cancel = async (single: boolean) => {
+    onAfterAction?.()
+    const patch = taskStatusPatch('CANCELLED')
+    if (single && task.recurrenceId) {
+      updateEvent(task.id, patch)
+      await safeCalDAVUpdate(updateCalDAVEvent, task.calendarId, task, patch)
+      return
+    }
+    if (single && occurrence) {
+      // Materialize the slot without triggering rolling completion or its prompt.
+      const plan = completeTaskOccurrence(masterId, occurrence, true)
+      if (plan?.override)
+        await saveRecurrenceOverride(task.calendarId, plan.master, { ...plan.override, ...patch })
+      return
+    }
+    const master = useCalendarStore.getState().events.find((e) => e.id === masterId)
+    if (!master) return
+    updateEvent(master.id, patch)
+    await safeCalDAVUpdate(updateCalDAVEvent, master.calendarId, master, patch)
+  }
+  if (!cancelled) {
+    if (occurrence && getCalendar(task.calendarId)?.taskCompletionMode !== 'rolling')
+      items.push({
+        label: i18n.t('calendar:ui.task.cancelOccurrence'),
+        onClick: () =>
+          void cancel(true).catch(() => showToast(i18n.t('errors:sync.genericSyncRetry'))),
+      })
+    items.push({
+      label:
+        occurrence || task.recurrence || task.rruleString
+          ? i18n.t('calendar:ui.task.cancelSeries')
+          : i18n.t('calendar:ui.task.cancelTask'),
+      onClick: () => void cancel(false),
+    })
+  }
   items.push({
-    label: task.completed
-      ? i18n.t('calendar:ui.task.markNotDone')
-      : i18n.t('calendar:ui.task.markDone'),
+    label: cancelled
+      ? i18n.t('calendar:ui.task.reopen')
+      : task.completed
+        ? i18n.t('calendar:ui.task.markNotDone')
+        : i18n.t('calendar:ui.task.markDone'),
     onClick: () => {
       hapticIfEnabled('light')
       void toggleComplete()

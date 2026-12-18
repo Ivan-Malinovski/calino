@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, expect, it } from 'vitest'
 import type { CalendarEvent } from '@/types'
 import { isWeekScopedTask, weekScopedTasksInRange } from '../weekTasks'

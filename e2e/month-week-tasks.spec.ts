@@ -18,8 +18,8 @@ const task = (id: string, title: string, start: string, due: string, extra = {})
 })
 
 const storedTask = (page: Page, id: string) =>
-  page.evaluate((taskId) => {
-    const raw = JSON.parse(localStorage.getItem('calino-storage') ?? '{}')
+  page.evaluate(async (taskId) => {
+    const raw = JSON.parse((await window.readStored('calino-storage')) ?? '{}')
     return raw.state.events.find((e: { id: string }) => e.id === taskId)
   }, id)
 
@@ -141,8 +141,8 @@ test.describe('Month view: sometime-this-week tasks', () => {
       popover.locator('[data-component="week-task-pill"]', { hasText: 'Sort the garage' })
     ).toBeVisible()
     await expect(badge(page)).toHaveText(/^3/)
-    const stored = await page.evaluate(() => {
-      const raw = JSON.parse(localStorage.getItem('calino-storage') ?? '{}')
+    const stored = await page.evaluate(async () => {
+      const raw = JSON.parse((await window.readStored('calino-storage')) ?? '{}')
       return raw.state.events.find((e: { title: string }) => e.title === 'Sort the garage')
     })
     expect(stored.start).toBe('2026-09-28T00:00:00')

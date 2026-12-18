@@ -86,8 +86,8 @@
       "failedToDeleteCalendar": "Kunne ikke slette kalenderen",
       "hideTasksInViews": "Skjul opgaver i visninger",
       "showTasksInViews": "Vis opgaver i visninger",
-      "showCompletedTasks": "Vis fuldførte opgaver",
-      "hideCompletedTasks": "Skjul fuldførte opgaver",
+      "showCompletedTasks": "Vis afsluttede eller annullerede opgaver",
+      "hideCompletedTasks": "Skjul afsluttede eller annullerede opgaver",
       "exportCalendar": "Eksportér kalender (.ics)",
       "exportedEvents_one": "Eksporterede {{count}} begivenhed fra {{calendarName}}",
       "exportedEvents_other": "Eksporterede {{count}} begivenheder fra {{calendarName}}",
@@ -473,7 +473,7 @@
       "dark": "Mørk"
     },
     "weekNumbers": "Ugenumre",
-    "hideCompletedTasks": "Skjul afsluttede opgaver",
+    "hideCompletedTasks": "Skjul afsluttede eller annullerede opgaver",
     "allSettings": "Alle indstillinger →",
     "lockCalino": "Lås Calino",
     "lock": "Lås",
@@ -689,6 +689,14 @@
       "nextWeek": "Flyt til næste uge"
     },
     "task": {
+      "status": "Status",
+      "open": "Åben",
+      "progress": "I gang",
+      "cancelled": "Annulleret",
+      "reopen": "Genåbn opgave",
+      "cancelTask": "Annuller opgave",
+      "cancelOccurrence": "Annuller denne forekomst",
+      "cancelSeries": "Annuller hele serien",
       "markDone": "Markér som udført",
       "markNotDone": "Markér som ikke udført",
       "moveUp": "Flyt op",
@@ -819,7 +827,7 @@
       "doneCount": "{{count}} færdige",
       "filterAll": "Alle",
       "filterActive": "Aktive",
-      "filterDone": "Færdige",
+      "filterDone": "Lukkede",
       "addShort": "Tilføj",
       "createTask": "+ Opret opgave",
       "activeLabel": "aktive"

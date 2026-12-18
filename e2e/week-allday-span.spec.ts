@@ -112,8 +112,8 @@ test.describe('Week view multi-day all-day events', () => {
     ).toBeVisible()
     await dragCardToCell(page, weekStartDate(1))
 
-    const stored = await page.evaluate((id) => {
-      const parsed = JSON.parse(localStorage.getItem('calino-storage') ?? '{}')
+    const stored = await page.evaluate(async (id) => {
+      const parsed = JSON.parse((await window.readStored('calino-storage')) ?? '{}')
       return (parsed.state?.events ?? []).find((event: { id: string }) => event.id === id)
     }, EVENT_ID)
 
@@ -130,8 +130,8 @@ test.describe('Week view multi-day all-day events', () => {
 
     await expect
       .poll(async () =>
-        page.evaluate((id) => {
-          const parsed = JSON.parse(localStorage.getItem('calino-storage') ?? '{}')
+        page.evaluate(async (id) => {
+          const parsed = JSON.parse((await window.readStored('calino-storage')) ?? '{}')
           const event = (parsed.state?.events ?? []).find((e: { id: string }) => e.id === id)
           return event && { start: event.start, end: event.end, isAllDay: event.isAllDay }
         }, EVENT_ID)
@@ -164,8 +164,8 @@ test.describe('Week view legacy all-day events', () => {
     ).toBeVisible()
     await expect
       .poll(() =>
-        page.evaluate((id) => {
-          const { state } = JSON.parse(localStorage.getItem('calino-storage')!)
+        page.evaluate(async (id) => {
+          const { state } = JSON.parse((await window.readStored('calino-storage'))!)
           const event = state.events.find((item: { id: string }) => item.id === id)
           return [event.start, event.end]
         }, EVENT_ID)

@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, it, expect } from 'vitest'
 import { MAX_REMINDER_MINUTES, parseReminderInput, splitReminderMinutes } from '../reminderUnits'
 

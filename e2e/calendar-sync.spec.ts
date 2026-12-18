@@ -266,8 +266,8 @@ END:VCALENDAR`,
     await expect
       .poll(
         () =>
-          page.evaluate(() => {
-            const stored = JSON.parse(localStorage.getItem('calino-storage') ?? '{}')
+          page.evaluate(async () => {
+            const stored = JSON.parse((await window.readStored('calino-storage')) ?? '{}')
             return (stored.state?.events ?? []).map((event: { title: string }) => event.title)
           }),
         { timeout: 10_000 }
@@ -474,9 +474,9 @@ END:VCALENDAR`,
     await expect
       .poll(() =>
         page.evaluate(
-          () =>
+          async () =>
             (
-              JSON.parse(localStorage.getItem('calino-storage')!).state.events as {
+              JSON.parse((await window.readStored('calino-storage'))!).state.events as {
                 title: string
                 recurrenceId?: string
               }[]

@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, expect, it } from 'vitest'
 import { buildTaskMovePatch, taskMoveTargets } from '../taskScheduling'
 import type { CalendarEvent } from '@/types'

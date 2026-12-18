@@ -6,9 +6,18 @@ All notable changes to Calino will be documented in this file.
 
 ### Added
 
+- Cancel and reopen tasks, individual occurrences or whole series without deleting them (#311). Rolling calendars support whole-series cancellation only.
+
+- Deployments can hide or alias attendee suggestions in runtime configuration without rewriting typed addresses (#250).
+
 - **The day and week grids highlight half-hour slots.** Hovering an empty time slot highlights the 30 minutes under the pointer instead of the whole hour, and clicking or dragging there starts the new event at :00 or :30, as Google Calendar does.
 
 ### Fixed
+
+- Store calendar events and contacts in IndexedDB to keep large accounts and offline edits across reloads (#336).
+
+- Settings sync works with Baïkal on PostgreSQL (#337). DAV diagnostics now warn if a test event or contact could not be removed.
+- Turning off notifications clears pending Android reminders.
 
 - **Reminders no longer repeat after a sync re-parses them.** CalDAV assigns a new internal id to every alarm on each parse, so the saved “already shown” record never matched and the alert fired again on reload. Records are now keyed by the alarm’s offset and method, which survive a re-parse.
 

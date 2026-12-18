@@ -1356,8 +1356,8 @@ END:VCALENDAR`,
 
       // Required Calino settings fields
       expect(iCalString).toMatch(/DTSTAMP:\d{8}T\d{6}Z\r\n/)
-      expect(iCalString).toContain('DTSTART:19700101T000000Z')
-      expect(iCalString).toContain('DTEND:19700101T000001Z')
+      expect(iCalString).toContain('DTSTART:19700101T000001Z')
+      expect(iCalString).toContain('DTEND:19700101T000002Z')
       expect(iCalString).toContain('SUMMARY:Calino Settings')
       expect(iCalString).toContain('TRANSP:TRANSPARENT')
       expect(iCalString).toContain('CLASS:PRIVATE')

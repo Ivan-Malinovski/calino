@@ -121,7 +121,7 @@ export function WeekTasksPopover({
                 key={task.id}
                 task={task}
                 disabled={readOnly}
-                className={`${styles.row} ${task.completed ? controls.done : ''}`}
+                className={`${styles.row} ${task.completed || task.taskStatus === 'CANCELLED' ? controls.done : ''}`}
                 style={
                   calendar?.color
                     ? ({ '--event-color': calendar.color } as React.CSSProperties)
@@ -134,9 +134,10 @@ export function WeekTasksPopover({
                 <input
                   type="checkbox"
                   className={controls.check}
+                  data-status={task.taskStatus}
                   checked={!!task.completed}
                   disabled={readOnly}
-                  aria-label={task.title}
+                  aria-label={task.taskStatus === 'CANCELLED' ? t('ui.task.reopen') : task.title}
                   onChange={() => void toggle(task)}
                 />
                 <button type="button" className={controls.title} onClick={() => openTask(task.id)}>

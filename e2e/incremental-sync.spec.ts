@@ -86,8 +86,8 @@ async function storedCalendars(
 }
 
 async function storedEventTitles(page: Page): Promise<string[]> {
-  return page.evaluate(() => {
-    const stored = JSON.parse(localStorage.getItem('calino-storage') ?? '{}')
+  return page.evaluate(async () => {
+    const stored = JSON.parse((await window.readStored('calino-storage')) ?? '{}')
     return ((stored.state?.events ?? []) as Array<{ title: string }>).map((e) => e.title)
   })
 }
@@ -147,10 +147,10 @@ test.describe('incremental sync (RFC 6578)', () => {
     await expect.poll(() => storedEventTitles(page), { timeout: 15_000 }).toContain('Quiet event')
 
     const before = (await mock.requests(INC)).length
-    await syncAll(page)
-    // Give a stray request time to show up — asserting an absence immediately
-    // would pass even if the fetch were merely slow.
-    await page.waitForTimeout(1500)
+    // A manual sync's success toast is emitted only after all accounts settle.
+    // An "already syncing" toast alone would not prove the absence of REPORTs.
+    await page.locator('[data-component="sync-all-calendars"]').click()
+    await expect(page.getByText('All calendars synced.')).toBeVisible({ timeout: 20_000 })
 
     // A cheap metadata PROPFIND still goes out — that is how the ctag is
     // re-read, and re-reading it is what makes the skip possible. What must

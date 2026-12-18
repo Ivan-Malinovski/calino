@@ -1,4 +1,5 @@
 import { SHOWN_REMINDERS_KEY } from './shownReminders'
+import { CACHE_DB_NAME, hasCachedData } from './cacheStorage'
 
 const OWNER_KEY = 'calino.hostedProfile'
 
@@ -40,6 +41,10 @@ export async function bindHostedProfile(
       if (DATA_KEYS.some((key) => localStorage.getItem(key) !== null)) return 'otherProfile'
       const databases = await indexedDB.databases()
       if (databases.some(({ name }) => name && CALINO_DATABASES.has(name))) return 'otherProfile'
+      // Opening the app creates the cache database, so only its contents count.
+      if (databases.some(({ name }) => name === CACHE_DB_NAME) && (await hasCachedData())) {
+        return 'otherProfile'
+      }
 
       localStorage.setItem(OWNER_KEY, verifiedUser)
       return 'ok'

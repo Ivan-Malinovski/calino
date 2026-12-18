@@ -100,10 +100,38 @@ test.describe('CalDAV task due alarms', () => {
     // The wall time stays 16:30, but Copenhagen has advanced one hour.
     expect(triggers(todo)).toEqual(['TRIGGER;VALUE=DATE-TIME:20270328T143000Z'])
     await row.click()
-    await modal.getByRole('checkbox', { name: 'Completed', exact: true }).check()
+    await modal.locator('[data-component="task-status"]').selectOption('COMPLETED')
     todo = await save(page)
     expect(todo.getFirstPropertyValue('status')).toBe('COMPLETED')
     expect(triggers(todo)).toEqual([])
+  })
+
+  test('cancellation and reopening preserve the CalDAV task and reconcile its alarm', async ({
+    page,
+  }) => {
+    await openTasks(page)
+    await create(page, 'Cancel a timed task')
+    const original = await save(page)
+    const row = page
+      .locator('[data-component="task-row"]')
+      .filter({ hasText: 'Cancel a timed task' })
+    await row.click()
+    const status = page.locator('[data-component="task-status"]')
+    await status.selectOption('CANCELLED')
+    const cancelled = await save(page)
+    expect(cancelled.getFirstPropertyValue('uid')).toBe(original.getFirstPropertyValue('uid'))
+    expect(cancelled.getFirstPropertyValue('status')).toBe('CANCELLED')
+    expect(cancelled.hasProperty('completed')).toBe(false)
+    expect(cancelled.hasProperty('percent-complete')).toBe(false)
+    expect(triggers(cancelled)).toEqual([])
+    await page.reload()
+    await page.getByRole('button', { name: 'Closed', exact: true }).click()
+    await row.click()
+    await expect(status).toHaveValue('CANCELLED')
+    await status.selectOption('NEEDS-ACTION')
+    const reopened = await save(page)
+    expect(reopened.getFirstPropertyValue('status')).toBe('NEEDS-ACTION')
+    expect(triggers(reopened)).toEqual(triggers(original))
   })
 
   test('preserves imported alarms and their offsets when the task is rescheduled', async ({
@@ -179,7 +207,7 @@ test.describe('CalDAV task due alarms', () => {
       if (mode === 'recurring')
         await modal.locator('[data-component="task-recurrence"]').getByRole('checkbox').check()
       if (mode === 'completed')
-        await modal.getByRole('checkbox', { name: 'Completed', exact: true }).check()
+        await modal.locator('[data-component="task-status"]').selectOption('COMPLETED')
       const todo = await save(page)
       expect(triggers(todo)).toEqual([])
       if (mode === 'date-only') expect(todo.toString()).toContain('DUE;VALUE=DATE:20270327')

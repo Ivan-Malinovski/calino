@@ -189,8 +189,8 @@ test('advances to the next occurrence when one is ticked, keeping the series', a
 
   // And the completed occurrence is recorded as its own component sharing the
   // master's UID — the master itself is never marked complete.
-  const stored = await page.evaluate(() => {
-    const raw = localStorage.getItem('calino-storage')
+  const stored = await page.evaluate(async () => {
+    const raw = (await window.readStored('calino-storage'))
     const events = raw ? JSON.parse(raw).state.events : []
     return events
       .filter((e: { type?: string }) => e.type === 'task')

@@ -129,7 +129,7 @@ export function MiniTasksSection({ isExpanded, onToggle }: MiniTasksSectionProps
     return [...tasks, ...overdue].slice(0, 10)
   }, [calendars, events])
 
-  const activeCount = events.filter(
+  const activeCount = resolveRecurringTasks(events).filter(
     (e) =>
       e.type === 'task' &&
       !e.parentTaskId &&
@@ -145,7 +145,7 @@ export function MiniTasksSection({ isExpanded, onToggle }: MiniTasksSectionProps
   const subtaskCountsByParent = useMemo(() => {
     const childrenByParent = new Map<string, CalendarEvent[]>()
     for (const e of events) {
-      if (e.type !== 'task' || !e.parentTaskId || e.completed) continue
+      if (e.type !== 'task' || !e.parentTaskId || e.completed || e.taskStatus === 'CANCELLED') continue
       const bucket = childrenByParent.get(e.parentTaskId) ?? []
       bucket.push(e)
       childrenByParent.set(e.parentTaskId, bucket)

@@ -4,7 +4,7 @@ import { clearState, STORAGE_KEYS } from './fixtures/localstorage'
 const movedSettings = [
   {
     setting: 'hide-completed-tasks',
-    label: 'Hide Completed Tasks',
+    label: 'Hide completed or cancelled tasks',
     key: 'hideCompletedTasksInMonthView',
     initial: true,
   },

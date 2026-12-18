@@ -1,3 +1,4 @@
+import { loadAttendeeRules, type AttendeeRules } from './attendeeRules'
 import { Capacitor } from '@capacitor/core'
 import { z } from 'zod'
 import { loadLinkSchemes } from './appLinks'
@@ -44,6 +45,7 @@ declare const __CALINO_CONFIG__: Record<string, unknown> | null
 
 export interface LoadedConfig {
   config: CalinoConfig | null
+  attendeeSuggestions?: AttendeeRules
   linkSchemes: Record<string, string>
   requiresSignIn?: true
   perUser?: true
@@ -83,6 +85,7 @@ const PreconfiguredWebcalSchema = z.object({
 })
 
 const CalinoConfigEnvelopeSchema = z.object({
+  attendeeSuggestions: z.unknown().optional(),
   version: z.literal(1),
   unlockWithSignIn: z.literal(true).optional(),
   accounts: z.array(z.unknown()).default([]),
@@ -226,6 +229,7 @@ function parseConfig(raw: unknown): LoadedConfig | null {
           }
         : null,
     linkSchemes: loadLinkSchemes(raw),
+    attendeeSuggestions: loadAttendeeRules(envelope.data.attendeeSuggestions),
   }
 }
 

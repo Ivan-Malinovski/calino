@@ -20,8 +20,10 @@ import { initI18nAsync, setLanguage } from '@/lib/i18n'
  */
 export async function startI18n(): Promise<void> {
   const language = useSettingsStore.getState().language
-  await initI18nAsync(language)
-  if (typeof document !== 'undefined') document.documentElement.lang = language
+  // The waiting-tab notice may already have initialized the browser locale.
+  const i18n = await initI18nAsync(language)
+  if (i18n.language !== language) await setLanguage(language)
+  else if (typeof document !== 'undefined') document.documentElement.lang = language
 
   useSettingsStore.subscribe((state, prev) => {
     if (state.language !== prev.language) {

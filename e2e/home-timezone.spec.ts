@@ -127,8 +127,8 @@ test.describe('home timezone', () => {
     await dragDownBy(page, 60)
     await expect(london).toContainText('11:00')
 
-    const stored = await page.evaluate(() => {
-      const parsed = JSON.parse(localStorage.getItem('calino-storage') ?? '{}')
+    const stored = await page.evaluate(async () => {
+      const parsed = JSON.parse((await window.readStored('calino-storage')) ?? '{}')
       return (parsed.state?.events ?? []).find(
         (event: { id: string }) => event.id === 'home-london'
       )

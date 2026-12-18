@@ -145,7 +145,7 @@
       "desc": "Zeigt den Kalender einer Aufgabe beim Darüberfahren oder bei Tastaturfokus, wenn mehrere Aufgabenkalender aktiviert sind."
     },
     "hideCompletedTasks": {
-      "label": "Erledigte Aufgaben ausblenden",
+      "label": "Erledigte oder abgebrochene Aufgaben ausblenden",
       "desc": "Erledigte Aufgaben nicht im Kalenderraster anzeigen"
     },
     "reminders": "Erinnerungen",

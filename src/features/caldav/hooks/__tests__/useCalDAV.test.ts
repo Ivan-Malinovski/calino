@@ -2,6 +2,7 @@ import { describe, it, expect, beforeEach, vi } from 'vitest'
 import { renderHook, waitFor, act } from '@testing-library/react'
 import { useCalendarStore } from '@/store/calendarStore'
 import { useSettingsStore } from '@/store/settingsStore'
+import * as rawIcs from '@/lib/rawIcsStore'
 import { showToast } from '@/lib/toast'
 import type { CalendarEvent } from '@/types'
 import type { CalDAVCalendar } from '../../types'
@@ -10,13 +11,19 @@ import type { CalDAVClient } from '../../client/CalDAVClient'
 // ---------------------------------------------------------------------------
 // Mock every module that useCalDAV imports from
 // ---------------------------------------------------------------------------
+vi.mock('@/lib/rawIcsStore')
 vi.mock('../../client/discovery')
 vi.mock('@/features/jmap/backend/JmapCalendarBackend', () => ({
   createJmapCalendarBackend: vi.fn(),
 }))
 
 vi.mock('../../client/credentials')
-vi.mock('../../sync/accountStorage')
+vi.mock('../../sync/accountStorage', async (importOriginal) => {
+  const storage = vi.mockObject(await importOriginal<typeof import('../../sync/accountStorage')>())
+  // The calendar store checks cursors during module hydration, before beforeEach.
+  storage.getAllCalendars.mockReturnValue([])
+  return storage
+})
 vi.mock('../../adapter/iCalendarAdapter')
 vi.mock('../../client/CalDAVClient', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../../client/CalDAVClient')>()
@@ -145,6 +152,10 @@ describe('useCalDAV', () => {
 
   beforeEach(() => {
     vi.clearAllMocks()
+    vi.mocked(rawIcs.getRawIcs).mockResolvedValue(undefined)
+    vi.mocked(rawIcs.putRawIcs).mockResolvedValue(undefined)
+    vi.mocked(rawIcs.deleteRawIcs).mockResolvedValue(undefined)
+    vi.mocked(rawIcs.deleteRawIcsForCalendar).mockResolvedValue(undefined)
     vi.mocked(iCalendarAdapter.parseICALDataAsync).mockImplementation((data, calendarId) =>
       Promise.resolve(iCalendarAdapter.parseICALData(data, calendarId))
     )
@@ -930,6 +941,31 @@ describe('useCalDAV', () => {
         taskStatus: 'COMPLETED',
       }
 
+      it('does not pull a separately addressed task into a grouped cancellation', async () => {
+        const separate = { ...taskOverride, resourceHref: `${mockCalendar.url}exception.ics` }
+        act(() => {
+          useCalendarStore.getState().addEvent(taskMaster)
+          useCalendarStore.getState().addEvent(separate)
+        })
+        const { result } = renderHook(() => useCalDAV())
+        await waitFor(() => expect(result.current.accounts.length).toBe(1))
+        const cancelled: CalendarEvent = {
+          ...taskOverride,
+          id: 'later',
+          recurrenceId: '2026-04-22T09:00:00Z',
+          completed: false,
+          taskStatus: 'CANCELLED',
+        }
+        await act(async () => {
+          await result.current.updateEvent('cal-1', cancelled)
+        })
+        const group: CalendarEvent[] = mockSyncEngineInstance.updateEventGroup.mock.calls[0][0]
+        expect(group.map((e) => e.id)).toEqual(['gym', 'later'])
+        expect(
+          useCalendarStore.getState().events.find((e) => e.id === separate.id)?.resourceHref
+        ).toBe(separate.resourceHref)
+      })
+
       it('writes master + override as one group instead of a standalone PUT', async () => {
         act(() => {
           useCalendarStore.getState().addEvent(taskMaster)
@@ -1298,10 +1334,9 @@ describe('useCalDAV', () => {
 
       renderHook(() => useCalDAV())
 
-      // Should not have called pushEvent since no calendar/account found
-      await waitFor(() => {
-        expect(mockAccountStorage.updatePendingChangeRetry).toHaveBeenCalled()
-      })
+      expect(mockAccountStorage.getPendingChanges).toHaveBeenCalled()
+      expect(mockAccountStorage.updatePendingChangeRetry).not.toHaveBeenCalled()
+      expect(mockAccountStorage.removePendingChange).not.toHaveBeenCalled()
 
       expect(mockSyncEngineInstance.pushEvent).not.toHaveBeenCalled()
     })
@@ -1638,6 +1673,8 @@ describe('useCalDAV', () => {
         id: 'cal-new',
         url: 'https://caldav.example.com/cal/new/',
         name: 'New Calendar',
+        ctag: 'ctag-new',
+        syncToken: 'token-new',
       }
 
       const { result } = await renderWithAccount()
@@ -1661,9 +1698,13 @@ describe('useCalDAV', () => {
 
       // The calendar the new principal no longer has is dropped...
       expect(mockAccountStorage.deleteCalendar).toHaveBeenCalledWith('cal-old')
-      // ...the new one is added...
+      // ...the new one is added, without cursors: its events have not been
+      // fetched, and holding the server's would make the sync skip it...
       expect(mockAccountStorage.saveCalendar).toHaveBeenCalledWith(
-        expect.objectContaining({ id: 'cal-new', accountId: 'acc-1' })
+        expect.objectContaining({ id: 'cal-new', accountId: 'acc-1', ctag: null, syncToken: null })
+      )
+      expect(mockAccountStorage.saveCalendar).not.toHaveBeenCalledWith(
+        expect.objectContaining({ syncToken: 'token-new' })
       )
       // ...and the survivor is left alone, so its local color/visibility persist.
       expect(mockAccountStorage.saveCalendar).not.toHaveBeenCalledWith(
@@ -1950,6 +1991,7 @@ describe('useCalDAV', () => {
     const STORED: CalDAVCalendar = {
       ...mockCalendar,
       ctag: 'ctag-old',
+      taskStatusVersion: 1,
       syncToken: 'http://example.com/ns/sync/100',
     }
 
@@ -2013,6 +2055,45 @@ describe('useCalDAV', () => {
         await result.current.syncAccount('acc-1')
       })
     }
+
+    it('recovers cancellations once even when an old cursor has an unchanged ctag', async () => {
+      const legacy = {
+        ...STORED,
+        taskStatusVersion: undefined,
+        supportedComponents: ['VTODO'] as CalDAVCalendar['supportedComponents'],
+      }
+      seedAccount(legacy)
+      const client = mockClient({ fetchCalendars: vi.fn().mockResolvedValue([legacy]) })
+      await runSync()
+      expect(client.fetchEvents).toHaveBeenCalled()
+      expect(mockAccountStorage.updateCalendar).toHaveBeenCalledWith(legacy.id, {
+        taskStatusVersion: 1,
+      })
+    })
+
+    it('does not advance task recovery or cursors when the cache cannot be saved', async () => {
+      const cache = await import('@/lib/cacheStorage')
+      const saved = vi.spyOn(cache, 'isCacheSaved').mockResolvedValue(false)
+      try {
+        const legacy = {
+          ...STORED,
+          taskStatusVersion: undefined,
+          supportedComponents: ['VTODO'] as CalDAVCalendar['supportedComponents'],
+        }
+        seedAccount(legacy)
+        mockClient({ fetchCalendars: vi.fn().mockResolvedValue([SERVER_CHANGED]) })
+        await runSync()
+        expect(saved).toHaveBeenCalledWith('calino-storage')
+        for (const field of ['taskStatusVersion', 'syncToken', 'ctag']) {
+          expect(mockAccountStorage.updateCalendar).not.toHaveBeenCalledWith(
+            legacy.id,
+            expect.objectContaining({ [field]: expect.anything() })
+          )
+        }
+      } finally {
+        saved.mockRestore()
+      }
+    })
 
     it('makes no per-calendar fetch when the ctag is unchanged', async () => {
       seedAccount()
@@ -2658,7 +2739,7 @@ describe('useCalDAV', () => {
       expect(ids).not.toContain('gone-remotely')
     })
 
-    it('removes a task marked cancelled by another CalDAV client', async () => {
+    it('retains a task marked cancelled by another CalDAV client', async () => {
       const localTask: CalendarEvent = {
         id: 'cancelled-task',
         calendarId: 'cal-1',
@@ -2673,7 +2754,7 @@ describe('useCalDAV', () => {
       })
       const iCalendarAdapter = await import('../../adapter/iCalendarAdapter')
       vi.mocked(iCalendarAdapter.parseICALData).mockReturnValue([
-        { ...localTask, completed: true, taskStatus: 'CANCELLED' },
+        { ...localTask, completed: false, taskStatus: 'CANCELLED' },
       ])
       mockCalDAVClient.createCalDAVClient.mockResolvedValue({
         fetchEvents: vi.fn().mockResolvedValue([{ url: 'https://...', data: 'ical-data' }]),
@@ -2686,7 +2767,9 @@ describe('useCalDAV', () => {
         await result.current.syncAccount('acc-1')
       })
 
-      expect(useCalendarStore.getState().events.find((e) => e.id === localTask.id)).toBeUndefined()
+      expect(
+        useCalendarStore.getState().events.find((e) => e.id === localTask.id)?.taskStatus
+      ).toBe('CANCELLED')
     })
 
     it('still adds events returned by the server', async () => {
@@ -3509,6 +3592,139 @@ describe('useCalDAV', () => {
       mockAccountStorage.getPendingChanges.mockReturnValue([change] as any)
     }
 
+    it('waits through ten locked-credential ticks and replays after unlock', async () => {
+      queueWith(queuedCreate)
+      mockAccountStorage.getAllAccounts.mockReturnValue([mockAccount])
+      mockAccountStorage.getAllCalendars.mockReturnValue([mockCalendar])
+      mockCredentials.getCredentialById.mockResolvedValue(undefined)
+      renderHook(() => useCalDAV())
+      const online = async () => {
+        await act(async () => {
+          window.dispatchEvent(new Event('online'))
+        })
+      }
+      for (let i = 0; i < 10; i++) await online()
+      expect(mockCredentials.getCredentialById.mock.calls.length).toBeGreaterThanOrEqual(10)
+      expect(mockAccountStorage.updatePendingChangeRetry).not.toHaveBeenCalled()
+      expect(mockAccountStorage.removePendingChange).not.toHaveBeenCalled()
+      mockCredentials.getCredentialById.mockResolvedValue({
+        username: 'fixture',
+        password: 'fixture',
+      })
+      await online()
+      expect(mockSyncEngineInstance.pushEvent).toHaveBeenCalledTimes(1)
+      expect(mockAccountStorage.removePendingChange).toHaveBeenCalledWith(queuedCreate.id)
+    })
+
+    it('does not acknowledge a replacement edit made while PUT is in flight', async () => {
+      const event = { ...mockEvent, etag: '"base"', syncStatus: 'failed' as const }
+      useCalendarStore.getState().addEvent(event)
+      const update = {
+        ...queuedCreate,
+        eventId: event.id,
+        type: 'update',
+        data: JSON.stringify(event),
+      }
+      queueWith(update)
+      mockAccountStorage.getAllAccounts.mockReturnValue([mockAccount])
+      mockAccountStorage.getAllCalendars.mockReturnValue([mockCalendar])
+      let complete!: () => void
+      mockSyncEngineInstance.updateEvent.mockReturnValueOnce(
+        new Promise((resolve) => {
+          complete = () => resolve({ url: mockCalendar.url + 'event.ics', etag: '"first"' })
+        })
+      )
+      renderHook(() => useCalDAV())
+      await waitFor(() => expect(mockSyncEngineInstance.updateEvent).toHaveBeenCalled())
+      await act(async () => {
+        useCalendarStore.getState().updateEvent(event.id, { title: 'second', syncStatus: 'failed' })
+        queueWith({
+          ...update,
+          id: 'replacement',
+          data: JSON.stringify({ ...event, title: 'second' }),
+        })
+        complete()
+      })
+      expect(accountStorage.rebasePendingWrite).toHaveBeenCalledWith(
+        update,
+        mockCalendar.url + 'event.ics',
+        '"first"'
+      )
+      expect(mockAccountStorage.removePendingChange).not.toHaveBeenCalled()
+      expect(useCalendarStore.getState().events.find((e) => e.id === event.id)).toMatchObject({
+        title: 'second',
+        syncStatus: 'failed',
+      })
+    })
+
+    it.each(['', 'W/"old"'])(
+      'checks the remote body before replay with validator %j',
+      async (etag) => {
+        useSettingsStore.getState().updateSettings({ conflictResolution: 'server-wins' })
+        queueWith({
+          ...queuedCreate,
+          eventId: mockEvent.id,
+          type: 'update',
+          data: JSON.stringify({ ...mockEvent, etag, resourceHref: mockCalendar.url + 'edit.ics' }),
+        })
+        mockAccountStorage.getAllAccounts.mockReturnValue([mockAccount])
+        mockAccountStorage.getAllCalendars.mockReturnValue([mockCalendar])
+        vi.mocked(rawIcs.getRawIcs).mockResolvedValue({ etag, ics: 'original' })
+        const readCalendarObject = vi.fn().mockResolvedValue({ etag: '"new"', data: 'other edit' })
+        mockCalDAVClient.createCalDAVClient.mockResolvedValue({ readCalendarObject } as any)
+        renderHook(() => useCalDAV())
+        await waitFor(() =>
+          expect(mockAccountStorage.setPendingConflict).toHaveBeenCalledWith(queuedCreate.id, true)
+        )
+        expect(readCalendarObject).toHaveBeenCalled()
+        expect(mockSyncEngineInstance.updateEvent).not.toHaveBeenCalled()
+        expect(mockAccountStorage.removePendingChange).not.toHaveBeenCalled()
+      }
+    )
+
+    it.each(['server-wins', 'ask'] as const)(
+      'protects a changed recurrence resource under %s',
+      async (policy) => {
+        useSettingsStore.getState().updateSettings({ conflictResolution: policy })
+        const master = {
+          ...mockEvent,
+          uid: 'shared',
+          etag: '"old"',
+          resourceHref: mockCalendar.url + 'group.ics',
+        }
+        const exception = {
+          ...master,
+          id: 'override',
+          recurrenceMasterId: master.id,
+          recurrenceId: master.start,
+        }
+        useCalendarStore.getState().addEvent(master)
+        useCalendarStore.getState().addEvent(exception)
+        queueWith({
+          ...queuedCreate,
+          eventId: exception.id,
+          type: 'update',
+          data: JSON.stringify(exception),
+        })
+        mockAccountStorage.getAllAccounts.mockReturnValue([mockAccount])
+        mockAccountStorage.getAllCalendars.mockReturnValue([mockCalendar])
+        mockSyncEngineInstance.updateEventGroup.mockRejectedValueOnce({ status: 412 })
+        vi.mocked(rawIcs.getRawIcs).mockResolvedValue({ etag: '"old"', ics: 'original' })
+        mockCalDAVClient.createCalDAVClient.mockResolvedValue({
+          readCalendarObject: vi
+            .fn()
+            .mockResolvedValue({ etag: '"new"', data: 'changed exception' }),
+        } as any)
+        const { result } = renderHook(() => useCalDAV())
+        await waitFor(() =>
+          expect(mockAccountStorage.setPendingConflict).toHaveBeenCalledWith(queuedCreate.id, true)
+        )
+        expect(mockSyncEngineInstance.updateEventGroup).toHaveBeenCalledTimes(1)
+        expect(mockAccountStorage.removePendingChange).not.toHaveBeenCalled()
+        expect(result.current.syncState.conflicts).toHaveLength(policy === 'ask' ? 1 : 0)
+      }
+    )
+
     it('does not attempt queued writes while the browser is offline', async () => {
       const original = navigator.onLine
       Object.defineProperty(navigator, 'onLine', { configurable: true, value: false })
@@ -3582,11 +3798,12 @@ describe('useCalDAV', () => {
           url: 'https://caldav.example.com/cal/main/evt-412.ics',
           etag: '"fresh"',
         })
-      const fetchEtag = vi.fn().mockResolvedValue('"fresh"')
+      vi.mocked(rawIcs.getRawIcs).mockResolvedValue({ etag: '"stale"', ics: 'original' })
+      const readCalendarObject = vi.fn().mockResolvedValue({ etag: '"fresh"', data: 'original' })
       mockCalDAVClient.createCalDAVClient.mockResolvedValue({
         fetchEvents: vi.fn().mockResolvedValue([]),
         fetchCalendars: vi.fn().mockResolvedValue([]),
-        fetchEtag,
+        readCalendarObject,
       } as any)
 
       renderHook(() => useCalDAV())
@@ -3600,14 +3817,14 @@ describe('useCalDAV', () => {
       expect(mockSyncEngineInstance.updateEvent).toHaveBeenCalledTimes(2)
       expect(mockSyncEngineInstance.updateEvent.mock.calls[0][1]).toBe('"stale"')
       expect(mockSyncEngineInstance.updateEvent.mock.calls[1][1]).toBe('"fresh"')
-      expect(fetchEtag).toHaveBeenCalledWith('https://caldav.example.com/cal/main/evt-412.ics')
+      expect(readCalendarObject).toHaveBeenCalledWith(
+        mockCalendar.url,
+        'https://caldav.example.com/cal/main/evt-412.ics'
+      )
       expect(mockAccountStorage.updatePendingChangeRetry).not.toHaveBeenCalled()
     })
 
-    // #163 — a 412 queues a snapshot carrying the etag the server just
-    // rejected. Replaying that etag cannot succeed and spends the single
-    // stale-etag recovery attempt, so the live store's etag has to win.
-    it('replays a queued update with the live store etag, not the one that already failed', async () => {
+    it('never substitutes a newer live etag for the queued base', async () => {
       const href = 'https://caldav.example.com/cal/main/evt-163.ics'
       useCalendarStore.getState().addEvent({
         ...mockEvent,
@@ -3645,13 +3862,14 @@ describe('useCalDAV', () => {
         expect(mockAccountStorage.removePendingChange).toHaveBeenCalledWith('pc-163')
       })
 
-      // One PUT, against the live etag. No 412, so no recovery PROPFIND.
+      // One PUT, against the queued etag. No 412, so no recovery PROPFIND.
       expect(mockSyncEngineInstance.updateEvent).toHaveBeenCalledTimes(1)
-      expect(mockSyncEngineInstance.updateEvent.mock.calls[0][1]).toBe('"current"')
+      expect(mockSyncEngineInstance.updateEvent.mock.calls[0][1]).toBe('"dead"')
       expect(fetchEtag).not.toHaveBeenCalled()
     })
 
     it('writes the etag recovery re-fetched back to the live store', async () => {
+      useSettingsStore.getState().updateSettings({ conflictResolution: 'local-wins' })
       const href = 'https://caldav.example.com/cal/main/evt-163b.ics'
       // Store and snapshot agree on a dead etag — nothing refreshed either
       // between the failed direct write and this replay, so recovery runs.
@@ -3687,7 +3905,7 @@ describe('useCalDAV', () => {
       mockCalDAVClient.createCalDAVClient.mockResolvedValue({
         fetchEvents: vi.fn().mockResolvedValue([]),
         fetchCalendars: vi.fn().mockResolvedValue([]),
-        fetchEtag: vi.fn().mockResolvedValue('"propfind"'),
+        readCalendarObject: vi.fn().mockResolvedValue({ etag: '"propfind"', data: 'changed' }),
       } as any)
 
       renderHook(() => useCalDAV())
@@ -3704,7 +3922,8 @@ describe('useCalDAV', () => {
       expect(stored?.syncStatus).toBe('synced')
     })
 
-    it('drops an update that still 412s after a fresh etag, keeping the local edit', async () => {
+    it('pauses an update that still 412s after a fresh etag, keeping the local edit', async () => {
+      vi.mocked(rawIcs.getRawIcs).mockResolvedValue({ etag: '"stale"', ics: 'original' })
       const updateEvent = {
         ...mockEvent,
         id: 'evt-412b',
@@ -3733,15 +3952,16 @@ describe('useCalDAV', () => {
       mockCalDAVClient.createCalDAVClient.mockResolvedValue({
         fetchEvents: vi.fn().mockResolvedValue([]),
         fetchCalendars: vi.fn().mockResolvedValue([]),
-        fetchEtag: vi.fn().mockResolvedValue('"fresh"'),
+        readCalendarObject: vi.fn().mockResolvedValue({ etag: '"fresh"', data: 'original' }),
       } as any)
 
       renderHook(() => useCalDAV())
 
       await waitFor(() => {
-        expect(mockAccountStorage.removePendingChange).toHaveBeenCalledWith('pc-412b')
+        expect(mockAccountStorage.setPendingConflict).toHaveBeenCalledWith('pc-412b', true)
+        expect(mockAccountStorage.removePendingChange).not.toHaveBeenCalled()
       })
-      // One stale attempt + one fresh attempt, then it is dropped — no loop.
+      // One stale attempt + one fresh attempt, then it is paused — no loop.
       expect(mockSyncEngineInstance.updateEvent).toHaveBeenCalledTimes(2)
       expect(showToast).toHaveBeenCalledWith(expect.stringContaining('changed on the server'))
     })
@@ -3961,7 +4181,8 @@ describe('useCalDAV', () => {
       expect(fetchEvents).toHaveBeenCalled()
     })
 
-    it('drops a delete that still 412s after a fresh etag, keeping the local event', async () => {
+    it('pauses a delete that still 412s after a fresh etag, keeping the local event', async () => {
+      vi.mocked(rawIcs.getRawIcs).mockResolvedValue({ etag: '"stale"', ics: 'original' })
       const deleteEvent = {
         ...mockEvent,
         id: 'evt-del-412',
@@ -3995,16 +4216,17 @@ describe('useCalDAV', () => {
       mockCalDAVClient.createCalDAVClient.mockResolvedValue({
         fetchEvents: vi.fn().mockResolvedValue([]),
         fetchCalendars: vi.fn().mockResolvedValue([]),
-        fetchEtag: vi.fn().mockResolvedValue('"fresh"'),
+        readCalendarObject: vi.fn().mockResolvedValue({ etag: '"fresh"', data: 'original' }),
       } as any)
 
       renderHook(() => useCalDAV())
 
       await waitFor(() => {
-        expect(mockAccountStorage.removePendingChange).toHaveBeenCalledWith('pc-del-412')
+        expect(mockAccountStorage.setPendingConflict).toHaveBeenCalledWith('pc-del-412', true)
+        expect(mockAccountStorage.removePendingChange).not.toHaveBeenCalled()
       })
 
-      // Stale attempt + fresh attempt, then dropped — no loop, no retry count.
+      // Stale attempt + fresh attempt, then paused — no loop, no retry count.
       expect(mockSyncEngineInstance.deleteEvent).toHaveBeenCalledTimes(2)
       expect(mockSyncEngineInstance.deleteEvent.mock.calls[0][1]).toBe('"stale"')
       expect(mockSyncEngineInstance.deleteEvent.mock.calls[1][1]).toBe('"fresh"')

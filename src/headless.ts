@@ -25,6 +25,7 @@
 import type { Calendar, CalendarEvent } from '@/types'
 import type { CalDAVCalendar } from '@/features/caldav/types'
 import { getHeadlessBridge } from '@/lib/headlessBridge'
+import { readCache } from '@/lib/cacheStorage'
 import { getAllAccounts, getAllCalendars } from '@/features/caldav/sync/accountStorage'
 import { getAllCredentials } from '@/features/caldav/client/credentials'
 import { unwrapFetchEvents } from '@/features/caldav/client/CalDAVClient'
@@ -38,14 +39,11 @@ import { CALDAV_FETCH_CONCURRENCY, mapWithConcurrency } from '@/lib/mapWithConcu
 const DAY_MS = 24 * 60 * 60 * 1000
 
 /** Mirrors the app's `zustand/persist` key. Read, never written. */
-function readPersisted<T>(key: string): Partial<T> {
-  try {
-    const raw = localStorage.getItem(key)
-    if (!raw) return {}
-    return ((JSON.parse(raw) as { state?: Partial<T> }).state ?? {}) as Partial<T>
-  } catch {
-    return {}
-  }
+async function readPersisted<T>(key: string): Promise<Partial<T>> {
+  // A read failure must not look like the user hid every mirrored calendar.
+  const raw = await readCache(key)
+  if (!raw) return {}
+  return ((JSON.parse(raw) as { state?: Partial<T> }).state ?? {}) as Partial<T>
 }
 
 interface HeadlessResult {
@@ -71,8 +69,11 @@ export async function runHeadlessSync(): Promise<HeadlessResult> {
 
   // Visibility and colour live only in the app's store, so it is the authority
   // on what gets mirrored — the same source the foreground pass uses.
-  const storeCalendars = readPersisted<{ calendars: Calendar[] }>('calino-storage').calendars ?? []
-  const cachedEvents = readPersisted<{ events: CalendarEvent[] }>('calino-storage').events ?? []
+  const persisted = await readPersisted<{ calendars: Calendar[]; events: CalendarEvent[] }>(
+    'calino-storage'
+  )
+  const storeCalendars = persisted.calendars ?? []
+  const cachedEvents = persisted.events ?? []
   const visibleById = new Map(storeCalendars.filter((c) => c.isVisible).map((c) => [c.id, c]))
   const now = Date.now()
   const rangeStart = new Date(now - MIRROR_PAST_DAYS * DAY_MS).toISOString()
