@@ -1598,16 +1598,20 @@ export function useCalDAVInstance(): UseCalDAVReturn {
             owners ? { owner: owners.get(davUrlKey(url)) } : {}
 
           const storedByUrl = new Map(accountCalendars.map((calendar) => [calendar.url, calendar]))
-          const serverUrls = new Set(serverCalendars.map((calendar) => calendar.url))
-          const discoveredCalendars = accountCalendars.filter((calendar) =>
-            serverUrls.has(calendar.url)
-          )
+          const byUrl = new Map(serverCalendars.map((calendar) => [calendar.url, calendar]))
+          // Use today's capabilities for task recovery, but keep the last *committed*
+          // cursors. Otherwise discovery can cause a second full listing next sync.
+          const discoveredCalendars = accountCalendars.flatMap<CalDAVCalendar>((calendar) => {
+            const fresh = byUrl.get(calendar.url)
+            if (!fresh) return []
+            return [{ ...calendar, supportedComponents: fresh.supportedComponents }]
+          })
           const caldavDebugMode = useSettingsStore.getState().caldavDebugMode
 
           // A collection deleted by another CalDAV client must not remain in
           // the sidebar or be fetched during this sync.
           for (const storedCalendar of accountCalendars) {
-            if (!serverUrls.has(storedCalendar.url)) {
+            if (!byUrl.has(storedCalendar.url)) {
               storage.deleteCalendar(storedCalendar.id)
               storeDeleteCalendar(storedCalendar.id)
             }
