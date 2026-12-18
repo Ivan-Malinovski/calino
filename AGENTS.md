@@ -75,6 +75,10 @@ Pure logic tests can start with `// @vitest-environment node` to skip jsdom
 and the browser setup. Leave this off tests relying on browser APIs, i18n or
 shared mocks. Full checks still cover both time zones and normal browser CI.
 
+The full release browser runner prebuilds once, then runs source-dependent
+specs separately (see `e2e/AGENTS.md`). Do not use the release runner for a
+focused change. Node 24+ is required for the Capacitor 9 CLI.
+
 ## Verification
 
 For user-visible changes, run the smallest focused check and the broader checks
@@ -87,3 +91,7 @@ the production build; it does not run E2E tests.
 push, tag, and create a release. Read its `--help` output and
 `docs/RELEASE_CHECKLIST.md` before using it. Docker and Android release details
 are in `docs/DOCKER.md` and `android/CLAUDE.md`.
+
+PR regression CI runs a small, fixed selection of west Vitest files and
+Chromium startup, editing, navigation and sync-queue tests. It does not
+replace targeted tests for the changed feature or full release checks.

@@ -693,6 +693,18 @@
       "openInMapsTitle": "In Karten öffnen: {{location}}"
     },
     "sync": {
+      "review": "Prüfen ({{count}})",
+      "conflicts": "Synchronisierungskonflikte",
+      "local": "Lokale Änderung",
+      "deletion": "Ausstehende Löschung",
+      "remote": "Serverversion",
+      "compare": "Versionen vergleichen",
+      "loading": "Prüfung…",
+      "keepServer": "Serverversion übernehmen",
+      "keepLocal": "Serverversion ersetzen",
+      "deleteServer": "Auf Server löschen",
+      "gone": "Auf dem Server gelöscht",
+      "failed": "Version nicht bestätigt. Verbindung prüfen und erneut vergleichen.",
       "retrying": "Neuer Versuch…",
       "retry": "Wiederholen"
     },

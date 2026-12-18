@@ -15,7 +15,7 @@ const pkg = JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 
 // Load self-hosted config at build time (baked into bundle, not served as separate file)
 const configPath = new URL('./calino.config.json', import.meta.url)
 let calinoConfig: Record<string, unknown> | null = null
-if (existsSync(configPath)) {
+if (process.env.CALINO_E2E_MOCK !== '1' && existsSync(configPath)) {
   try {
     calinoConfig = JSON.parse(readFileSync(configPath, 'utf-8'))
     const accountCount = Array.isArray(calinoConfig?.accounts) ? calinoConfig.accounts.length : 0
@@ -35,13 +35,11 @@ const isSelfHosted =
   entryCount('accounts') + entryCount('webcalSubscriptions') > 0 ||
   process.env.CALINO_SELF_HOSTED === 'true'
 
-// The E2E specs need an app-link scheme; it is added to whatever config the
-// checkout has.
+// Never bake local account configuration into an E2E bundle.
 if (process.env.CALINO_E2E_MOCK === '1') {
   calinoConfig = {
     version: 1,
-    ...calinoConfig,
-    linkSchemes: { ...(calinoConfig?.linkSchemes as object | undefined), obsidian: 'Obsidian' },
+    linkSchemes: { obsidian: 'Obsidian' },
   }
 }
 

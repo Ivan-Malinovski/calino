@@ -50,3 +50,13 @@ layouts. Vitest excludes E2E files and runs its unit tests in both
   `CALINO_TEST_CALDAV_USER`, and `CALINO_TEST_CALDAV_PASS`. Never hard-code
   credentials. The gitignored `e2e/.env.test` is only a local reference and is
   not loaded automatically by Playwright.
+
+## Release runner
+
+`node scripts/run-e2e-projects.mjs` builds one mock-enabled app in `.vite/e2e`
+(not `dist`). Each shard runs a separate localhost preview and DAV fixture;
+mock state isn't shared. Specs that must import or intercept `/src/` modules
+run in a second Vite dev pass per browser. Add such files to `sourceSpecs` in
+`playwright.config.ts`. The two sets are complementary, not separate suites to
+maintain. Set `E2E_PREBUILD=0` for an all-dev comparison. Filtered invocations,
+`pnpm test:focus` and `pnpm test:e2e` still use dev by default.

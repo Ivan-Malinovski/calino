@@ -693,6 +693,18 @@
       "openInMapsTitle": "Apri in Mappe: {{location}}"
     },
     "sync": {
+      "review": "Verifica ({{count}})",
+      "conflicts": "Conflitti di sincronizzazione",
+      "local": "Modifica locale",
+      "deletion": "Eliminazione in sospeso",
+      "remote": "Versione sul server",
+      "compare": "Confronta versioni",
+      "loading": "Verifica…",
+      "keepServer": "Usa versione sul server",
+      "keepLocal": "Sostituisci versione sul server",
+      "deleteServer": "Elimina dal server",
+      "gone": "Eliminato dal server",
+      "failed": "Impossibile verificare la versione. Controlla la connessione e confronta di nuovo.",
       "retrying": "Nuovo tentativo…",
       "retry": "Riprova"
     },

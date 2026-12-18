@@ -693,6 +693,18 @@
       "openInMapsTitle": "Åbn i Kort: {{location}}"
     },
     "sync": {
+      "review": "Gennemgå ({{count}})",
+      "conflicts": "Synkroniseringskonflikter",
+      "local": "Lokal ændring",
+      "deletion": "Afventer sletning",
+      "remote": "Serverversion",
+      "compare": "Sammenlign versioner",
+      "loading": "Tjekker…",
+      "keepServer": "Brug serverversion",
+      "keepLocal": "Erstat serverversion",
+      "deleteServer": "Slet på serveren",
+      "gone": "Slettet på serveren",
+      "failed": "Versionen kunne ikke bekræftes. Tjek forbindelsen og sammenlign igen.",
       "retrying": "Prøver igen…",
       "retry": "Prøv igen"
     },

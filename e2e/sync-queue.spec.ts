@@ -186,14 +186,12 @@ test.describe('queued edits survive failed writes', () => {
       await openEventModal(page, 'Queue edit event (edited)')
       await page.locator('[data-component="event-title-input"]').fill('Newer edit')
       await page.locator('[data-component="modal-save"]').click()
-      await expect
-        .poll(pending)
-        .toMatchObject([
-          {
-            id: expect.not.stringMatching(original.id),
-            data: expect.stringContaining('Newer edit'),
-          },
-        ])
+      await expect.poll(pending).toMatchObject([
+        {
+          id: expect.not.stringMatching(original.id),
+          data: expect.stringContaining('Newer edit'),
+        },
+      ])
     } finally {
       release()
     }
@@ -297,6 +295,67 @@ test.describe('queued edits survive failed writes', () => {
     })
   }
 
+  test('review a queue-only deletion and restore the latest server copy', async ({
+    page,
+    baseURL,
+  }) => {
+    await clearState(page)
+    await seedAccountSQ(page, baseURL!)
+    await seedStoreCalendars(page, [
+      { id: CAL_SQ, name: 'Sync Queue', color: '#4285F4', isDefault: true },
+    ])
+    const start = new Date()
+    start.setUTCHours(11, 0, 0, 0)
+    const url = `${baseURL}/mock-caldav${SQ_PATH}deleted.ics`
+    const ics = `BEGIN:VCALENDAR\r\nVERSION:2.0\r\nBEGIN:VEVENT\r\nUID:deleted\r\nDTSTART:${icalStamp(start)}\r\nDTEND:${icalStamp(new Date(start.getTime() + 3600000))}\r\nSUMMARY:Server copy\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n`
+    await page.request.put(url, { data: ics })
+    await page.addInitScript(
+      ({ url, calendarId }) => {
+        if (sessionStorage.getItem('seed-deletion')) return
+        sessionStorage.setItem('seed-deletion', '1')
+        localStorage.setItem(
+          'calino_pending_changes',
+          JSON.stringify([
+            {
+              id: 'paused',
+              type: 'delete',
+              calendarId,
+              eventId: 'deleted',
+              retryCount: 0,
+              conflict: true,
+              timestamp: new Date().toISOString(),
+              data: JSON.stringify({
+                id: 'deleted',
+                title: 'Removed offline',
+                resourceHref: url,
+                calendarId,
+              }),
+            },
+          ])
+        )
+      },
+      { url, calendarId: CAL_SQ }
+    )
+    await page.goto('/month')
+    await page.locator('[data-component="sync-review"]').click()
+    const dialog = page.getByRole('dialog', { name: 'Sync conflicts' })
+    await expect(dialog.getByText('Removed offline')).toBeVisible()
+    await dialog.getByRole('button', { name: 'Compare versions' }).click()
+    await expect(dialog.getByText('Server copy')).toBeVisible()
+    await page.request.put(url, { data: ics.replace('Server copy', 'Latest copy') })
+    await dialog.getByRole('button', { name: 'Delete on server' }).click()
+    await expect(page.locator('[data-component="sync-review"]')).toBeVisible()
+    await page.locator('[data-component="sync-review"]').click()
+    await dialog.getByRole('button', { name: 'Compare versions' }).click()
+    await expect(dialog.getByText('Latest copy')).toBeVisible()
+    await dialog.getByRole('button', { name: 'Use server version' }).click()
+    await expect(page.locator('[data-component="sync-review"]')).toHaveCount(0)
+    await expect(
+      page.locator('[data-component="event-card"]').filter({ hasText: 'Latest copy' })
+    ).toBeVisible()
+    expect(await (await page.request.get(url)).text()).toContain('SUMMARY:Latest copy')
+  })
+
   for (const changed of [false, true]) {
     const scenario = changed
       ? 'keeps both versions when the server body changed'
@@ -342,6 +401,15 @@ test.describe('queued edits survive failed writes', () => {
         ).toBeVisible()
         expect(await (await page.request.get(url)).text()).toContain('SUMMARY:Other device')
         expect(await pending()).toMatchObject([{ conflict: true }])
+        await page.locator('[data-component="sync-review"]').click()
+        const dialog = page.getByRole('dialog', { name: 'Sync conflicts' })
+        await dialog.getByRole('button', { name: 'Compare versions' }).click()
+        await expect(dialog.getByText('Other device')).toBeVisible()
+        await dialog.getByRole('button', { name: 'Replace server version' }).click()
+        await expect.poll(pending).toHaveLength(0)
+        expect(await (await page.request.get(url)).text()).toContain(
+          'SUMMARY:Stale etag event (edited)'
+        )
         return
       }
 

@@ -12,8 +12,14 @@ const PENDING_CHANGES_KEY = 'calino_pending_changes'
  */
 const pendingListeners = new Set<() => void>()
 let cachedPendingCount: number | null = null
+let conflicts: PendingChange[] | undefined
+
+export function getPendingConflicts(): PendingChange[] {
+  return (conflicts ??= getPendingChanges().filter((change) => change.conflict))
+}
 
 function announcePendingChanged(count: number): void {
+  conflicts = undefined
   cachedPendingCount = count
   for (const listener of pendingListeners) listener()
 }
@@ -245,6 +251,7 @@ export function setPendingConflict(id: string, conflict: boolean): void {
   if (!current) return
   current.conflict = conflict
   localStorage.setItem(PENDING_CHANGES_KEY, JSON.stringify(changes))
+  announcePendingChanged(changes.length)
 }
 
 export function updatePendingChangeRetry(id: string): void {

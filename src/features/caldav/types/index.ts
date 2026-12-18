@@ -111,6 +111,8 @@ export interface PendingChange {
   retryCount: number
   /** Keep guarding the local edit but pause automatic retries until re-edited or retried. */
   conflict?: boolean
+  /** Explicit approval applies only to the exact version reviewed. */
+  reviewed?: boolean
 }
 
 /** Payload of a `move` pending change (JSON-encoded in `PendingChange.data`). */

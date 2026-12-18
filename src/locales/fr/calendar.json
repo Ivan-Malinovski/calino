@@ -693,6 +693,18 @@
       "openInMapsTitle": "Ouvrir dans Plans : {{location}}"
     },
     "sync": {
+      "review": "Vérifier ({{count}})",
+      "conflicts": "Conflits de synchronisation",
+      "local": "Modification locale",
+      "deletion": "Suppression en attente",
+      "remote": "Version du serveur",
+      "compare": "Comparer les versions",
+      "loading": "Vérification…",
+      "keepServer": "Utiliser la version du serveur",
+      "keepLocal": "Remplacer la version du serveur",
+      "deleteServer": "Supprimer du serveur",
+      "gone": "Supprimé du serveur",
+      "failed": "Version non vérifiée. Vérifiez la connexion et comparez à nouveau.",
       "retrying": "Nouvelle tentative…",
       "retry": "Réessayer"
     },

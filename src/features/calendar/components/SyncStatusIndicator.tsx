@@ -1,11 +1,16 @@
 import type { JSX } from 'react'
-import { useState } from 'react'
+import { useState, useSyncExternalStore } from 'react'
 import { useCalDAV } from '@/features/caldav/hooks/useCalDAV'
 import { usePendingChangeCount } from '@/features/caldav/hooks/usePendingChangeCount'
 import { useOnlineStatus } from '@/hooks/useOnlineStatus'
 import { withProgress } from '@/store/progressStore'
 import { showToast } from '@/lib/toast'
 import i18n from '@/lib/i18n'
+import {
+  getPendingConflicts,
+  subscribeToPendingChanges,
+} from '@/features/caldav/sync/accountStorage'
+import { ConflictReview } from './ConflictReview'
 import styles from './SyncStatusIndicator.module.css'
 
 /**
@@ -18,6 +23,9 @@ import styles from './SyncStatusIndicator.module.css'
  */
 export function SyncStatusIndicator(): JSX.Element | null {
   const pending = usePendingChangeCount()
+  const conflicts = useSyncExternalStore(subscribeToPendingChanges, getPendingConflicts)
+  const [reviewing, setReviewing] = useState(false)
+  if (reviewing && !conflicts.length) setReviewing(false)
   const isOnline = useOnlineStatus()
   const { retryAllFailedSyncs } = useCalDAV()
   const [isRetrying, setIsRetrying] = useState(false)
@@ -53,7 +61,24 @@ export function SyncStatusIndicator(): JSX.Element | null {
     <div className={styles.indicator} role="status" aria-live="polite">
       <span className={`${styles.dot} ${isOnline ? '' : styles.offline}`} aria-hidden="true" />
       <span className={styles.message}>{message}</span>
-      {pending > 0 && isOnline && (
+      {conflicts.length > 0 && (
+        <button
+          type="button"
+          className={styles.retry}
+          onClick={() => setReviewing(true)}
+          data-component="sync-review"
+        >
+          {i18n.t('calendar:ui.sync.review', { count: conflicts.length })}
+        </button>
+      )}
+      {reviewing && conflicts.length > 0 && (
+        <ConflictReview
+          changes={conflicts}
+          onClose={() => setReviewing(false)}
+          onReplay={retryAllFailedSyncs}
+        />
+      )}
+      {pending > conflicts.length && isOnline && (
         <button
           type="button"
           className={styles.retry}
