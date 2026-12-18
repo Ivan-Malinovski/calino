@@ -1106,3 +1106,16 @@ button[data-component='event-calendar-select'][aria-expanded='true'] {
   color: var(--ink) !important;
   box-shadow: 0 6px 20px rgba(0, 0, 0, 0.35) !important;
 }
+
+/* ════════════════ Lot du 18/12 (6) ════════════════ */
+
+/* Semaine / jour : survol par demi-heure (nouveauté de Calino), pas l'heure entière */
+[class*='_cell_']:has(> [class*='_halfSlot_']):hover,
+[class*='_cell_']:has(> [class*='_halfSlot_']):active {
+  background: transparent !important;
+}
+
+[class*='_halfSlot_']:hover,
+[class*='_halfSlot_']:active {
+  background: var(--hover-bg) !important;
+}
