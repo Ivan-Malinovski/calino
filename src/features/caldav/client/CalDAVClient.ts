@@ -1850,8 +1850,9 @@ export class CalDAVClient implements CalendarBackend {
       id: settingsUid,
       title: 'Calino Settings',
       description: '',
-      start: '1970-01-01T00:00:00.000Z',
-      end: '1970-01-01T00:00:01.000Z',
+      // Baïkal on PostgreSQL rejects a first occurrence of zero (#337).
+      start: '1970-01-01T00:00:01.000Z',
+      end: '1970-01-01T00:00:02.000Z',
       isAllDay: false,
       calendarId: 'settings',
       transparency: 'transparent',

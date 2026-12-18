@@ -994,8 +994,7 @@ export function pickWriteTestCollection(
  * real server, which is why it's opt-in and behind its own button.
  *
  * The resource is dated far in the past and named so it's obvious if cleanup
- * ever fails; the DELETE runs in a `finally` so it happens even if the checks
- * throw.
+ * ever fails; cleanup runs immediately after a successful PUT, before any ETag checks.
  */
 async function runWriteTest(ctx: {
   base: string
@@ -1024,8 +1023,8 @@ async function runWriteTest(ctx: {
           'BEGIN:VEVENT',
           `UID:${uid}`,
           'DTSTAMP:19700101T000000Z',
-          'DTSTART:19700101T000000Z',
-          'DTEND:19700101T010000Z',
+          'DTSTART:19700101T000001Z',
+          'DTEND:19700101T010001Z',
           'SUMMARY:Calino diagnostics (safe to delete)',
           'END:VEVENT',
           'END:VCALENDAR',
@@ -1039,9 +1038,9 @@ async function runWriteTest(ctx: {
           'END:VCARD',
         ].join('\r\n')
 
-  let created = false
+  let put: Response
   try {
-    const put = await request(targetUrl, {
+    put = await request(targetUrl, {
       method: 'PUT',
       headers: {
         Authorization: authHeader,
@@ -1051,8 +1050,7 @@ async function runWriteTest(ctx: {
       body,
     })
 
-    created = put.status === 201 || put.status === 204 || put.ok
-    if (!created) {
+    if (!put.ok) {
       emit({
         id: 'write-roundtrip',
         label: LABELS['write-roundtrip'],
@@ -1063,19 +1061,6 @@ async function runWriteTest(ctx: {
       })
       return
     }
-
-    const etag = put.headers.get('etag')
-    emit({
-      id: 'write-roundtrip',
-      label: LABELS['write-roundtrip'],
-      status: etag ? 'pass' : 'warn',
-      evidence: 'observed',
-      detail: etag
-        ? `Created and removed a test resource${where}, and the ETag came back on the write itself.`
-        : `Created and removed a test resource${where}, but the server did not return a readable ETag on the write, so every save costs an extra request.`,
-      fix: etag ? undefined : 'Add `ETag` to Access-Control-Expose-Headers.',
-      raw: `PUT → HTTP ${put.status}${etag ? `, ETag: ${etag}` : ', ETag: (not readable)'}`,
-    })
   } catch (error) {
     emit({
       id: 'write-roundtrip',
@@ -1087,22 +1072,41 @@ async function runWriteTest(ctx: {
         ? undefined
         : 'Check that PUT and DELETE are in Access-Control-Allow-Methods and that `If-None-Match` is in Access-Control-Allow-Headers.',
     })
-  } finally {
-    if (created) {
-      try {
-        await request(targetUrl, { method: 'DELETE', headers: { Authorization: authHeader } })
-      } catch {
-        emit({
-          id: 'write-roundtrip',
-          label: 'Test resource cleanup',
-          status: 'warn',
-          evidence: 'observed',
-          detail: `Could not remove the test resource. Delete "Calino diagnostics" manually: ${targetUrl}`,
-          raw: targetUrl,
-        })
-      }
-    }
+    return
   }
+
+  // Fetch resolves even on HTTP errors. Report a single verdict, only once
+  // we know whether the test object was actually removed.
+  try {
+    const cleanup = await request(targetUrl, {
+      method: 'DELETE',
+      headers: { Authorization: authHeader },
+    })
+    if (!cleanup.ok) throw new Error(`HTTP ${cleanup.status}`)
+  } catch (error) {
+    emit({
+      id: 'write-roundtrip',
+      label: LABELS['write-roundtrip'],
+      status: 'warn',
+      evidence: 'observed',
+      detail: `Could not remove the test resource${where} (${errorMessage(error)}). Delete "Calino diagnostics" manually: ${targetUrl}`,
+      raw: targetUrl,
+    })
+    return
+  }
+
+  const etag = put.headers.get('etag')
+  emit({
+    id: 'write-roundtrip',
+    label: LABELS['write-roundtrip'],
+    status: etag ? 'pass' : 'warn',
+    evidence: 'observed',
+    detail: etag
+      ? `Created and removed a test resource${where}, and the ETag came back on the write itself.`
+      : `Created and removed a test resource${where}, but the server did not return a readable ETag on the write, so every save costs an extra request.`,
+    fix: etag ? undefined : 'Add `ETag` to Access-Control-Expose-Headers.',
+    raw: `PUT → HTTP ${put.status}${etag ? `, ETag: ${etag}` : ', ETag: (not readable)'}`,
+  })
 }
 
 // ─── Report formatting ────────────────────────────────────────────────────────
