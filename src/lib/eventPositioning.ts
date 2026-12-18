@@ -177,8 +177,9 @@ function positionByContent(events: CalendarEvent[], layout: EventContentLayout):
       const protectedStart = event.travelDuration
         ? gridTimestamp(new Date(instant.getTime() - event.travelDuration * 60_000))
         : start
-      const protectedEnd =
-        event.travelDuration || event.type === 'task' ? Math.max(end, measuredEnd) : measuredEnd
+      // Perso : un événement ne réserve que sa vraie durée (plus la hauteur mesurée
+      // de son texte), sinon deux événements qui se suivent passent côte à côte.
+      const protectedEnd = event.type === 'task' ? Math.max(end, measuredEnd) : end
       return {
         event,
         start,

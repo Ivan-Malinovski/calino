@@ -379,3 +379,57 @@ export function PersoCalendarSelect({
     </>
   )
 }
+
+// ─── Date modifiable en place (aperçu d'un événement) ───────────────────────
+
+interface InlineDateProps {
+  value: string
+  label: string
+  firstDayOfWeek: number
+  locale?: string
+  className?: string
+  onChange: (value: string) => void
+  onDone: () => void
+}
+
+/** Affiche la date et ouvre tout de suite le calendrier du thème. */
+export function PersoInlineDate({
+  value,
+  label,
+  firstDayOfWeek,
+  locale,
+  className,
+  onChange,
+  onDone,
+}: InlineDateProps): JSX.Element {
+  const ref = useRef<HTMLButtonElement>(null)
+  const [open, setOpen] = useState(true)
+  return (
+    <>
+      <button
+        ref={ref}
+        type="button"
+        className={className}
+        onClick={(e) => {
+          e.stopPropagation()
+          setOpen((o) => !o)
+        }}
+        style={{ cursor: 'pointer', textAlign: 'left', font: 'inherit', color: 'inherit' }}
+      >
+        {label}
+      </button>
+      <PersoDatePopover
+        anchor={ref}
+        open={open}
+        value={value}
+        firstDayOfWeek={firstDayOfWeek}
+        locale={locale}
+        onPick={onChange}
+        onClose={() => {
+          setOpen(false)
+          onDone()
+        }}
+      />
+    </>
+  )
+}

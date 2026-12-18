@@ -20,6 +20,7 @@ import { useReducedMotion } from '@/hooks/useReducedMotion'
 import { useIsMobile } from '@/hooks/useIsMobile'
 import { useSheetSwipeDismiss } from '@/hooks/useSheetSwipeDismiss'
 import { useSettingsStore } from '@/store/settingsStore'
+import { PersoInlineDate } from '@/lib/perso/PersoPickers'
 import { calendarMutesReminders, useCalendarStore } from '@/store/calendarStore'
 import { useCalDAV } from '@/features/caldav/hooks/useCalDAV'
 import { safeCalDAVUpdate } from '@/lib/caldavHelpers'
@@ -52,11 +53,12 @@ export function EventPreviewPopup({
   position,
   clickedEventId,
 }: EventPreviewPopupProps): JSX.Element {
-  const { t } = useTranslation(['calendar', 'common'])
+  const { t, i18n } = useTranslation(['calendar', 'common'])
   useHomeTimezone()
   const popupRef = useRef<HTMLDivElement>(null)
   const timeFormat = useSettingsStore((state) => state.timeFormat)
   const dateFormat = useSettingsStore((state) => state.dateFormat)
+  const firstDayOfWeek = useSettingsStore((state) => state.firstDayOfWeek)
   const showEventIcons = useSettingsStore((state) => state.showEventIcons)
   const defaultDuration = useSettingsStore((state) => state.defaultDuration)
   const openModal = useCalendarStore((state) => state.openModal)
@@ -821,13 +823,14 @@ export function EventPreviewPopup({
   const renderDate = (): JSX.Element => {
     if (editingField === 'date') {
       return (
-        <input
-          type="date"
+        <PersoInlineDate
           value={editDate}
-          onChange={(e) => handleFieldChange('date', e.target.value)}
-          onBlur={() => setEditingField(null)}
+          label={editDate ? formatDisplayDate(parseISO(editDate), dateFormatPattern) : ''}
+          firstDayOfWeek={firstDayOfWeek}
+          locale={i18n.language}
+          onChange={(v) => handleFieldChange('date', v)}
+          onDone={() => setEditingField(null)}
           className={styles.inlineInput}
-          autoFocus
         />
       )
     }
@@ -843,13 +846,14 @@ export function EventPreviewPopup({
             {formatDisplayDate(instantFor(event.originalStart || event.start), dateFormatPattern)}
           </span>
           <span> - </span>
-          <input
-            type="date"
+          <PersoInlineDate
             value={editEndDate}
-            onChange={(e) => handleFieldChange('endDate', e.target.value)}
-            onBlur={() => setEditingField(null)}
+            label={editEndDate ? formatDisplayDate(parseISO(editEndDate), dateFormatPattern) : ''}
+            firstDayOfWeek={firstDayOfWeek}
+            locale={i18n.language}
+            onChange={(v) => handleFieldChange('endDate', v)}
+            onDone={() => setEditingField(null)}
             className={styles.inlineInput}
-            autoFocus
           />
         </>
       )
