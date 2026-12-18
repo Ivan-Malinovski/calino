@@ -16,7 +16,12 @@ vi.mock('@/features/jmap/backend/JmapCalendarBackend', () => ({
 }))
 
 vi.mock('../../client/credentials')
-vi.mock('../../sync/accountStorage')
+vi.mock('../../sync/accountStorage', async (importOriginal) => {
+  const storage = vi.mockObject(await importOriginal<typeof import('../../sync/accountStorage')>())
+  // The calendar store checks cursors during module hydration, before beforeEach.
+  storage.getAllCalendars.mockReturnValue([])
+  return storage
+})
 vi.mock('../../adapter/iCalendarAdapter')
 vi.mock('../../client/CalDAVClient', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../../client/CalDAVClient')>()
@@ -2059,6 +2064,30 @@ describe('useCalDAV', () => {
       expect(mockAccountStorage.updateCalendar).toHaveBeenCalledWith(legacy.id, {
         taskStatusVersion: 1,
       })
+    })
+
+    it('does not advance task recovery or cursors when the cache cannot be saved', async () => {
+      const cache = await import('@/lib/cacheStorage')
+      const saved = vi.spyOn(cache, 'isCacheSaved').mockResolvedValue(false)
+      try {
+        const legacy = {
+          ...STORED,
+          taskStatusVersion: undefined,
+          supportedComponents: ['VTODO'] as CalDAVCalendar['supportedComponents'],
+        }
+        seedAccount(legacy)
+        mockClient({ fetchCalendars: vi.fn().mockResolvedValue([SERVER_CHANGED]) })
+        await runSync()
+        expect(saved).toHaveBeenCalledWith('calino-storage')
+        for (const field of ['taskStatusVersion', 'syncToken', 'ctag']) {
+          expect(mockAccountStorage.updateCalendar).not.toHaveBeenCalledWith(
+            legacy.id,
+            expect.objectContaining({ [field]: expect.anything() })
+          )
+        }
+      } finally {
+        saved.mockRestore()
+      }
     })
 
     it('makes no per-calendar fetch when the ctag is unchanged', async () => {
