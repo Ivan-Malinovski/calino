@@ -87,8 +87,8 @@ test.describe('contact relations — uuid references resolve', () => {
     await page.getByRole('button', { name: /^Save$/ }).click()
 
     // Stored as a canonical uuid reference…
-    const stored = await page.evaluate((uid) => {
-      const raw = localStorage.getItem('calino-contacts')
+    const stored = await page.evaluate(async (uid) => {
+      const raw = (await window.readStored('calino-contacts'))
       const parsed = raw ? JSON.parse(raw) : null
       const carol = parsed?.state?.contacts?.find((c: { id: string }) => c.id === uid)
       return carol?.related?.[0]?.value ?? null

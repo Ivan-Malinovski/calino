@@ -233,9 +233,9 @@ test('agenda indents subtasks and moves tasks and events between days', async ({
   })
   await expect
     .poll(async () =>
-      page.evaluate(() => {
+      page.evaluate(async () => {
         const events =
-          JSON.parse(localStorage.getItem('calino-storage') ?? '{}').state?.events ?? []
+          JSON.parse((await window.readStored('calino-storage')) ?? '{}').state?.events ?? []
         return events.find((event: { id: string }) => event.id === 'agenda-task')?.parentTaskId
       })
     )
@@ -246,9 +246,9 @@ test('agenda indents subtasks and moves tasks and events between days', async ({
 
   await expect
     .poll(async () =>
-      page.evaluate(() => {
+      page.evaluate(async () => {
         const events =
-          JSON.parse(localStorage.getItem('calino-storage') ?? '{}').state?.events ?? []
+          JSON.parse((await window.readStored('calino-storage')) ?? '{}').state?.events ?? []
         return events
           .filter(
             (event: { id: string }) => event.id === 'agenda-event' || event.id === 'agenda-task'

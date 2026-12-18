@@ -1,0 +1,155 @@
+import { expect, test } from '@playwright/test'
+import { clearState, STORAGE_KEYS } from './fixtures/localstorage'
+
+/**
+ * The event cache lives in IndexedDB so that a large account does not run into
+ * localStorage's quota (#336).
+ */
+
+/** Well past the ~5MB a browser allows one origin in localStorage. */
+const LARGE_EVENT_COUNT = 14_000
+
+function today(): string {
+  const now = new Date()
+  const month = String(now.getMonth() + 1).padStart(2, '0')
+  return `${now.getFullYear()}-${month}-${String(now.getDate()).padStart(2, '0')}`
+}
+
+test.describe('Event cache storage', () => {
+  test.beforeEach(async ({ page }) => {
+    await clearState(page)
+  })
+
+  test('prevents edits if a migrated cache is inaccessible and offers a retry', async ({
+    page,
+  }) => {
+    await page.addInitScript(() => {
+      if (sessionStorage.getItem('blocked-once')) return
+      sessionStorage.setItem('blocked-once', '1')
+      localStorage.setItem('calino-cache-saved:calino-storage', '1')
+      Object.defineProperty(window, 'indexedDB', { value: undefined })
+    })
+    await page.goto('/')
+    await expect(page.getByRole('alert')).toContainText('Storage error')
+    await page.getByRole('button', { name: 'Try again' }).click()
+    await expect(page.locator('[data-component="calendar-grid"]').first()).toBeVisible()
+  })
+
+  test('moves a cache left in localStorage to IndexedDB and keeps it', async ({ page }) => {
+    const date = today()
+    await page.addInitScript(
+      ({ key, date }) => {
+        if (sessionStorage.getItem('__calino_test_legacy_cache')) return
+        sessionStorage.setItem('__calino_test_legacy_cache', '1')
+        localStorage.setItem(
+          key,
+          JSON.stringify({
+            state: {
+              events: [
+                {
+                  id: 'legacy-event',
+                  calendarId: 'default',
+                  title: 'Carried over',
+                  start: `${date}T10:00:00`,
+                  end: `${date}T11:00:00`,
+                  isAllDay: false,
+                },
+              ],
+            },
+            version: 2,
+          })
+        )
+      },
+      { key: STORAGE_KEYS.calendar, date }
+    )
+    await page.goto('/')
+
+    const card = page.locator('[data-component="event-card"]').filter({ hasText: 'Carried over' })
+    await expect(card.first()).toBeVisible()
+    await expect
+      .poll(() => page.evaluate((key) => localStorage.getItem(key), STORAGE_KEYS.calendar))
+      .toBeNull()
+
+    await page.reload()
+    await expect(card.first()).toBeVisible()
+  })
+
+  // IndexedDB writes are asynchronous, unlike the localStorage ones they replace.
+  test('keeps a change made right before a reload', async ({ page }) => {
+    const section = page.locator('[data-component="calendar-section-toggle"]')
+    const toggle = page.locator('[data-component="calendar-visibility-toggle"]').first()
+    const showCalendars = async (): Promise<void> => {
+      await expect(section).toBeVisible()
+      if ((await section.getAttribute('aria-expanded')) !== 'true') await section.click()
+    }
+
+    await page.goto('/')
+    await showCalendars()
+    await expect(toggle).toBeChecked()
+
+    await toggle.click()
+    await page.reload()
+
+    await showCalendars()
+    await expect(toggle).not.toBeChecked()
+  })
+
+  test('keeps an account too large for localStorage across a reload', async ({ page }) => {
+    await page.goto('/')
+    await expect(page.locator('[data-component="calendar-grid"]').first()).toBeVisible()
+
+    // Written where the app keeps it: localStorage could not hold a seed this big.
+    const bytes = await page.evaluate(
+      async ({ key, date, count }) => {
+        const events = Array.from({ length: count }, (_, index) => ({
+          id: `bulk-${index}`,
+          calendarId: 'default',
+          title: `Imported ${index}`,
+          description: 'x'.repeat(400),
+          start: index === 0 ? `${date}T10:00:00` : '2001-03-04T10:00:00',
+          end: index === 0 ? `${date}T11:00:00` : '2001-03-04T11:00:00',
+          isAllDay: false,
+        }))
+        const value = JSON.stringify({ state: { events }, version: 2 })
+        await new Promise<void>((resolve, reject) => {
+          const open = indexedDB.open('calino-cache')
+          open.onerror = () => reject(open.error)
+          open.onsuccess = () => {
+            const transaction = open.result.transaction('entries', 'readwrite')
+            transaction.objectStore('entries').put({ name: key, value })
+            transaction.onerror = () => reject(transaction.error)
+            transaction.oncomplete = () => {
+              open.result.close()
+              resolve()
+            }
+          }
+        })
+        return value.length
+      },
+      { key: STORAGE_KEYS.calendar, date: today(), count: LARGE_EVENT_COUNT }
+    )
+    expect(bytes).toBeGreaterThan(6_000_000)
+
+    await page.reload()
+    await expect(
+      page.locator('[data-component="event-card"]').filter({ hasText: 'Imported 0' }).first()
+    ).toBeVisible()
+    await expect(page.getByText('Storage is full. Your data may not be saved.')).toBeHidden()
+
+    // A write this size is thrown away by a reload unless it was committed.
+    const section = page.locator('[data-component="calendar-section-toggle"]')
+    const toggle = page.locator('[data-component="calendar-visibility-toggle"]').first()
+    if ((await section.getAttribute('aria-expanded')) !== 'true') await section.click()
+    // Clicked and reloaded from inside the page: a Playwright click followed by
+    // `reload()` leaves the write enough time to land either way.
+    const reloaded = page.waitForEvent('load')
+    await toggle.evaluate((checkbox: HTMLElement) => {
+      checkbox.click()
+      setTimeout(() => location.reload(), 0)
+    })
+    await reloaded
+    await expect(section).toBeVisible()
+    if ((await section.getAttribute('aria-expanded')) !== 'true') await section.click()
+    await expect(toggle).not.toBeChecked()
+  })
+})

@@ -86,8 +86,8 @@ async function storedCalendars(
 }
 
 async function storedEventTitles(page: Page): Promise<string[]> {
-  return page.evaluate(() => {
-    const stored = JSON.parse(localStorage.getItem('calino-storage') ?? '{}')
+  return page.evaluate(async () => {
+    const stored = JSON.parse((await window.readStored('calino-storage')) ?? '{}')
     return ((stored.state?.events ?? []) as Array<{ title: string }>).map((e) => e.title)
   })
 }

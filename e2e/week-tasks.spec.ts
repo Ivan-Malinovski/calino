@@ -18,8 +18,8 @@ const task = (id: string, title: string, start: string, due: string, extra = {})
 })
 
 const storedTask = (page: import('@playwright/test').Page, id: string) =>
-  page.evaluate((taskId) => {
-    const raw = JSON.parse(localStorage.getItem('calino-storage') ?? '{}')
+  page.evaluate(async (taskId) => {
+    const raw = JSON.parse((await window.readStored('calino-storage')) ?? '{}')
     return raw.state.events.find((e: { id: string }) => e.id === taskId)
   }, id)
 

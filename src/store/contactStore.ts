@@ -1,6 +1,6 @@
 import { create } from 'zustand'
 import { persist, createJSONStorage } from 'zustand/middleware'
-import { safeLocalStorage } from '@/lib/storage'
+import { blockCache, cacheStorage, createHydrationGate } from '@/lib/cacheStorage'
 import type { Contact, AddressBook, PendingContactChange } from '@/features/carddav/types'
 
 export interface ContactStore {
@@ -43,6 +43,9 @@ export interface ContactStore {
   getFilteredContacts: () => Contact[]
   getContactById: (id: string) => Contact | undefined
 }
+
+const hydrationGate = createHydrationGate()
+export const contactStoreHydrated = hydrationGate.hydrated
 
 export const useContactStore = create<ContactStore>()(
   persist(
@@ -224,7 +227,11 @@ export const useContactStore = create<ContactStore>()(
     }),
     {
       name: 'calino-contacts',
-      storage: createJSONStorage(() => safeLocalStorage),
+      storage: createJSONStorage(() => cacheStorage),
+      onRehydrateStorage: () => (_state, error) => {
+        if (error) blockCache('calino-contacts', error)
+        hydrationGate.settle()
+      },
       version: 3,
       migrate: (persistedState: unknown) => {
         const state = persistedState as Record<string, unknown> | undefined

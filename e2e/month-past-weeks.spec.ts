@@ -135,8 +135,8 @@ test.describe('month view — past weeks size to their content', () => {
     const before = await rowHeight(quiet)
 
     // Same day, one more event: the week now needs two pill rows.
-    await page.evaluate(() => {
-      const raw = localStorage.getItem('calino-storage')
+    await page.evaluate(async () => {
+      const raw = (await window.readStored('calino-storage'))
       const parsed = JSON.parse(raw ?? '{}')
       parsed.state.events.push(
         ...[1].map((n) => ({

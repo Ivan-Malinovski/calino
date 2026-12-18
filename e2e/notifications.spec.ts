@@ -137,8 +137,8 @@ test('a CalDAV re-parse that assigns a new reminder id does not re-announce it',
   // alarm a brand-new Reminder.id. A control reminder, never shown before, is
   // added too: its toast proves the post-reload check ran, so the missing
   // repeat below can't just be a check that hasn't happened yet.
-  await page.evaluate((key) => {
-    const raw = JSON.parse(localStorage.getItem(key) ?? '{}')
+  await page.evaluate(async (key) => {
+    const raw = JSON.parse((await window.readStored(key)) ?? '{}')
     const event = raw.state.events.find((e: { id: string }) => e.id === 'reparsed-reminder')
     event.reminders[0].id = `server-${Date.now()}`
     const start = new Date(Date.now() - 2 * 60 * 60 * 1000)

@@ -66,8 +66,8 @@ class Mock {
 
 /** The persisted contact store, as the app wrote it. */
 async function storedBook(page: Page) {
-  return page.evaluate((key) => {
-    const raw = localStorage.getItem(key)
+  return page.evaluate(async (key) => {
+    const raw = (await window.readStored(key))
     if (!raw) return null
     const state = JSON.parse(raw).state
     return {

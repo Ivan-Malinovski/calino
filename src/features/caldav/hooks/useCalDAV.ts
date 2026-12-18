@@ -10,6 +10,7 @@ import {
   showUnreadableResourcesNotification,
 } from '@/lib/toast'
 import { hrefKey } from '@/lib/hrefKey'
+import { isCacheSaved } from '@/lib/cacheStorage'
 import i18n from '@/lib/i18n'
 import type {
   CalDAVAccount,
@@ -655,8 +656,7 @@ export function useCalDAVInstance(): UseCalDAVReturn {
                 ? state.events.filter(
                     (candidate) =>
                       candidate.calendarId === change.calendarId &&
-                      (!candidate.resourceHref ||
-                        candidate.resourceHref === event.resourceHref) &&
+                      (!candidate.resourceHref || candidate.resourceHref === event.resourceHref) &&
                       Boolean(candidate.recurrenceId) &&
                       (candidate.uid === uid || candidate.recurrenceMasterId === event.id)
                   )
@@ -1319,7 +1319,10 @@ export function useCalDAVInstance(): UseCalDAVReturn {
         // truthful description of what we hold, and the next sync can go
         // incremental. Captured-before is deliberate: anything written to the
         // server during the import is simply reported again next cycle.
+        const eventsSaved = await isCacheSaved('calino-storage')
         for (const { cal, hadComponentFailures } of fetchedPerCalendar) {
+          // Without the events on disk, the next launch must list them again.
+          if (!eventsSaved) break
           if (hadComponentFailures || calendarsWithParseFailures.has(cal.id)) {
             // The successful component reports are still useful for importing
             // events, but their combined listing is incomplete or could not be
@@ -1703,13 +1706,17 @@ export function useCalDAVInstance(): UseCalDAVReturn {
          * Persist a calendar's change cursors. Called only after that
          * calendar's changes have been fully applied — a token committed any
          * earlier moves the cursor past changes we never stored, and the
-         * server will never mention them again.
+         * server will never mention them again. "Stored" means on disk: if the
+         * cache write failed, a reload would bring back the older events.
          */
-        const commitCursors = (
+        const commitCursors = async (
           calendarId: string,
           syncToken: string | null,
-          ctag: string | null
-        ): void => {
+          ctag: string | null,
+          recoverTasks = false
+        ): Promise<void> => {
+          if (!(await isCacheSaved('calino-storage'))) return
+          if (recoverTasks) storage.updateCalendar(calendarId, { taskStatusVersion: 1 })
           if (syncToken) storage.updateCalendar(calendarId, { syncToken })
           if (ctag) storage.updateCalendar(calendarId, { ctag })
         }
@@ -1811,7 +1818,7 @@ export function useCalDAVInstance(): UseCalDAVReturn {
 
               if (changes.length === 0) {
                 // Nothing changed server-side; the cursor still advances.
-                commitCursors(cal.id, nextToken, fresh.ctag)
+                await commitCursors(cal.id, nextToken, fresh.ctag)
                 continue
               }
             } else {
@@ -1983,10 +1990,7 @@ export function useCalDAVInstance(): UseCalDAVReturn {
                 }
               }
             }
-            if (!hadParseFailures && !hadComponentFailures) {
-              commitCursors(cal.id, nextToken, fresh.ctag)
-              if (recoverTasks) storage.updateCalendar(cal.id, { taskStatusVersion: 1 })
-            } else {
+            if (hadParseFailures || hadComponentFailures) {
               // The cursors stay where they are: advancing them would retire
               // the server's only mention of a resource we could not read. A
               // body that failed to parse, or a component REPORT that threw,
@@ -2012,6 +2016,9 @@ export function useCalDAVInstance(): UseCalDAVReturn {
               deleteIds: pendingDeleteIds,
               categories: categoriesToAdd,
             })
+            if (!hadParseFailures && !hadComponentFailures) {
+              await commitCursors(cal.id, nextToken, fresh.ctag, recoverTasks)
+            }
           } catch (err) {
             // One calendar failing must not stop the rest from syncing: log,
             // accumulate, and let the account sync finish — the pending queue
@@ -2308,7 +2315,8 @@ export function useCalDAVInstance(): UseCalDAVReturn {
             if (storedUrls.has(cal.url)) {
               continue
             }
-            storage.saveCalendar({ ...cal, accountId })
+            // Cursor-less, so the sync below lists it in full.
+            storage.saveCalendar({ ...cal, accountId, ctag: null, syncToken: null })
             const isSettingsCal =
               cal.name === 'Calino Settings' || cal.url?.includes('calino-settings')
             if (!isSettingsCal || caldavDebugMode) {

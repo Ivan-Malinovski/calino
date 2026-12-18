@@ -85,8 +85,8 @@ test.describe('All-day event → timed via the quick preview (#190)', () => {
     await expect(preview).toContainText('15:30')
     await expect(preview.getByText('All day', { exact: true })).toHaveCount(0)
 
-    const stored = await page.evaluate(() => {
-      const raw = localStorage.getItem('calino-storage')
+    const stored = await page.evaluate(async () => {
+      const raw = (await window.readStored('calino-storage'))
       const events = raw ? (JSON.parse(raw).state?.events ?? []) : []
       return events.find((e: { id: string }) => e.id === 'allday-quick-edit')
     })

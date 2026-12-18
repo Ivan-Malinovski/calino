@@ -14,6 +14,8 @@ All notable changes to Calino will be documented in this file.
 
 ### Fixed
 
+- Store calendar events and contacts in IndexedDB to keep large accounts and offline edits across reloads (#336).
+
 - Settings sync works with Baïkal on PostgreSQL (#337). DAV diagnostics now warn if a test event or contact could not be removed.
 - Turning off notifications clears pending Android reminders.
 

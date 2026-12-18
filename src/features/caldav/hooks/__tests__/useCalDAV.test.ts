@@ -1663,6 +1663,8 @@ describe('useCalDAV', () => {
         id: 'cal-new',
         url: 'https://caldav.example.com/cal/new/',
         name: 'New Calendar',
+        ctag: 'ctag-new',
+        syncToken: 'token-new',
       }
 
       const { result } = await renderWithAccount()
@@ -1686,9 +1688,13 @@ describe('useCalDAV', () => {
 
       // The calendar the new principal no longer has is dropped...
       expect(mockAccountStorage.deleteCalendar).toHaveBeenCalledWith('cal-old')
-      // ...the new one is added...
+      // ...the new one is added, without cursors: its events have not been
+      // fetched, and holding the server's would make the sync skip it...
       expect(mockAccountStorage.saveCalendar).toHaveBeenCalledWith(
-        expect.objectContaining({ id: 'cal-new', accountId: 'acc-1' })
+        expect.objectContaining({ id: 'cal-new', accountId: 'acc-1', ctag: null, syncToken: null })
+      )
+      expect(mockAccountStorage.saveCalendar).not.toHaveBeenCalledWith(
+        expect.objectContaining({ syncToken: 'token-new' })
       )
       // ...and the survivor is left alone, so its local color/visibility persist.
       expect(mockAccountStorage.saveCalendar).not.toHaveBeenCalledWith(

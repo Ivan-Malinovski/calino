@@ -2,7 +2,13 @@ import { visibleTaskRecords } from '@/lib/taskStatus'
 import { planRollingTaskCompletion } from '@/lib/rollingTaskCompletion'
 import { create } from 'zustand'
 import { persist, createJSONStorage } from 'zustand/middleware'
-import { safeLocalStorage } from '@/lib/storage'
+import {
+  blockCache,
+  cacheStorage,
+  createHydrationGate,
+  isCacheIncomplete,
+} from '@/lib/cacheStorage'
+import { getAllCalendars, updateCalendar } from '@/features/caldav/sync/accountStorage'
 import { parseISO, isWithinInterval, startOfDay, endOfDay } from 'date-fns'
 import { RRuleSet } from 'rrule'
 import type {
@@ -515,6 +521,23 @@ const DEFAULT_CALENDAR: Calendar = {
   isDefault: true,
   showTasksInViews: true,
 }
+
+/**
+ * A cursor promises the server has nothing older to tell us. That only holds
+ * while the cache it was saved against is intact, so drop them all otherwise and
+ * let the next sync list everything.
+ */
+function dropStaleCursors(): void {
+  if (!isCacheIncomplete('calino-storage')) return
+  for (const calendar of getAllCalendars()) {
+    if (calendar.syncToken || calendar.ctag) {
+      updateCalendar(calendar.id, { syncToken: null, ctag: null })
+    }
+  }
+}
+
+const hydrationGate = createHydrationGate()
+export const calendarStoreHydrated = hydrationGate.hydrated
 
 export const useCalendarStore = create<CalendarStore>()(
   persist(
@@ -1745,7 +1768,15 @@ export const useCalendarStore = create<CalendarStore>()(
     }),
     {
       name: 'calino-storage',
-      storage: createJSONStorage(() => safeLocalStorage),
+      storage: createJSONStorage(() => cacheStorage),
+      onRehydrateStorage: () => (_state, error) => {
+        try {
+          if (error) blockCache('calino-storage', error)
+          else dropStaleCursors()
+        } finally {
+          hydrationGate.settle()
+        }
+      },
       version: 2,
       migrate: (persistedState: unknown, fromVersion: number) => {
         const state = (persistedState ?? {}) as Partial<CalendarStore>

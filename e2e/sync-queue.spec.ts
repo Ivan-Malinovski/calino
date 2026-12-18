@@ -243,8 +243,8 @@ test.describe('queued edits survive failed writes', () => {
         // Wait for the completed write before navigating away from its async work.
         await expect
           .poll(() =>
-            page.evaluate((key) => {
-              const events = JSON.parse(localStorage.getItem(key) ?? '{}').state?.events ?? []
+            page.evaluate(async (key) => {
+              const events = JSON.parse((await window.readStored(key)) ?? '{}').state?.events ?? []
               return events.some(
                 (event: { title: string; syncStatus?: string }) =>
                   event.title === 'First edit' && event.syncStatus === 'synced'

@@ -47,7 +47,10 @@ async function seed(page: Page, master: Record<string, unknown>): Promise<void> 
   )
 }
 const state = (page: Page) =>
-  page.evaluate((k) => JSON.parse(localStorage.getItem(k)!).state, STORAGE_KEYS.calendar)
+  page.evaluate(
+    async (k) => JSON.parse((await window.readStored(k))!).state,
+    STORAGE_KEYS.calendar
+  )
 
 async function complete(page: Page): Promise<void> {
   await page.goto('/tasks')

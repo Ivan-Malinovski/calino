@@ -73,8 +73,8 @@ test.describe('iCalendar text escaping', () => {
       .first()
     await expect(card).toBeVisible({ timeout: 15_000 })
     const categories = () =>
-      page.evaluate(() => {
-        const state = JSON.parse(localStorage.getItem('calino-storage') ?? '{}').state
+      page.evaluate(async () => {
+        const state = JSON.parse((await window.readStored('calino-storage')) ?? '{}').state
         const event = (state?.events ?? []).find(
           (e: { uid?: string }) => e.uid === 'text-escaping-uid'
         )

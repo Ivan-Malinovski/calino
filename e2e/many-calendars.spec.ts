@@ -52,7 +52,7 @@ for (const viewport of [
         viewport.width
       )
       const stored = await page.evaluate(
-        () => JSON.parse(localStorage.getItem('calino-storage')!).state.events
+        async () => JSON.parse((await window.readStored('calino-storage'))!).state.events
       )
       expect(stored.find((entry: { id: string }) => entry.id === 'many-entry')).toMatchObject({
         calendarId: 'many-29',
