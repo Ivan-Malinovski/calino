@@ -1,0 +1,36 @@
+name: Android Check
+on:
+  pull_request:
+    paths:
+      - 'android/**'
+      - 'capacitor.config.ts'
+      - 'package.json'
+      - 'pnpm-lock.yaml'
+      - '.github/workflows/android-check.yml'
+permissions:
+  contents: read
+jobs:
+  android-check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@v6.1.1
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+          cache: pnpm
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: android-actions/setup-android@v4
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm exec vite build
+      - run: pnpm exec cap sync android
+      - name: Assemble unsigned release without signing credentials
+        working-directory: android
+        run: ./gradlew assembleRelease
+      - run: git diff --exit-code -- android/capacitor.settings.gradle
