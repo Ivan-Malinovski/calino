@@ -147,6 +147,7 @@ test('an earlier cancelled occurrence reopens even after completing a later one'
   const action = (name: string) => page.getByRole('button', { name, exact: true })
   await row.click({ button: 'right' })
   await action('Cancel this occurrence').click()
+  await expect(action('Cancel this occurrence')).toHaveCount(0)
   await row.click({ button: 'right' })
   await expect(page.locator('[data-component="task-completion-burst"]')).toHaveCount(0)
   await action('Mark as done').click()

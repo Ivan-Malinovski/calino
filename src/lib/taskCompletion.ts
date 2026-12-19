@@ -4,7 +4,7 @@ import { offerRollingCompletion } from '@/lib/rollingCompletionPrompt'
 
 interface TaskCompletionDeps {
   /** One local user action, not one notification per cascaded child or server write. */
-  onCompleted?: () => void
+  onCompleted?: (ids: string[]) => void
   completeTask: (id: string, completed: boolean) => CalendarEvent[]
   completeTaskOccurrence: (
     masterId: string,
@@ -54,7 +54,7 @@ export async function completeTaskAndSync(
         occurrenceTarget.occurrenceStart
       )
       if (rollingPlan?.kind === 'roll' || rollingPlan?.kind === 'final') {
-        deps.onCompleted?.()
+        deps.onCompleted?.([occurrenceTarget.masterId])
         await deps.saveRollingTaskCompletion(task.calendarId, rollingPlan)
         return
       }
@@ -79,7 +79,7 @@ export async function completeTaskAndSync(
       return
     }
     if (!plan) return
-    if (completed) deps.onCompleted?.()
+    if (completed) deps.onCompleted?.([occurrenceTarget.masterId])
     // R2.8: completing a repeat is when the override shape is about to bite a
     // list edited by Tasks.org/OpenTasks, so that is when to offer the other one.
     if (completed && mode === 'override') offerRollingCompletion(task)
@@ -93,7 +93,7 @@ export async function completeTaskAndSync(
   }
 
   const updatedTasks = deps.completeTask(task.id, completed)
-  if (completed && updatedTasks.length) deps.onCompleted?.()
+  if (completed && updatedTasks.length) deps.onCompleted?.(updatedTasks.map((task) => task.id))
   await Promise.all(
     updatedTasks.map((updatedTask) =>
       safeCalDAVUpdate(deps.updateCalDAVEvent, updatedTask.calendarId, updatedTask, {

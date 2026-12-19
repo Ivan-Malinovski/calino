@@ -152,6 +152,57 @@ test('completing a task draws one check and sparks, never on reopen or reduced m
   await expect(burst).toHaveCount(0)
 })
 
+for (const surface of ['today', 'sidebar', 'tasks', 'month'] as const) {
+  test(`completion holds the struck row until the last spark on ${surface}`, async ({ page }) => {
+    await seed(page)
+    await page.emulateMedia({ reducedMotion: 'no-preference' })
+    await page.goto(surface === 'sidebar' ? '/month' : `/${surface}`)
+    if (surface === 'sidebar') {
+      const header = page.locator('[data-component="tasks-header"]')
+      if ((await header.getAttribute('aria-expanded')) === 'false') await header.click()
+    }
+    const selector = {
+      today: `${view} [data-group="overdue"] input`,
+      sidebar: '[data-component="mini-task-checkbox"]',
+      tasks: '[data-component="task-checkbox"]',
+      month: '[data-component="calendar-grid"] [data-component="event-card"] button[aria-label*="completion" i]',
+    }[surface]
+    const controls = page.locator(selector)
+    const first = controls.first()
+    await expect(controls.nth(1)).toBeVisible()
+    await first.scrollIntoViewIfNeeded()
+    await page.addStyleTag({ content: '[data-component="task-completion-burst"] * { animation-play-state: paused !important }' })
+    const next = await controls.nth(1).elementHandle()
+    const origin = await first.elementHandle()
+    // Wait for entry motion (the sidebar slides newly mounted rows in).
+    await expect(first).toBeVisible()
+    await first.click({ trial: true })
+    const top = await next.evaluate((el) => el.getBoundingClientRect().top)
+    await first.click()
+    const burst = page.locator('[data-component="task-completion-burst"]')
+    await expect(burst.locator('svg')).toBeVisible()
+    // Freeze just before the last spark disappears. No real-time sleeps.
+    await burst.evaluate((el) => {
+      for (const animation of el.getAnimations({ subtree: true })) animation.currentTime = 600
+    })
+    expect(await origin.evaluate((el) => el.isConnected)).toBe(true)
+    expect(await next.evaluate((el) => el.getBoundingClientRect().top)).toBeCloseTo(top, 0)
+    if (surface === 'today') {
+      await controls.nth(1).click()
+      await expect(burst).toHaveCount(2)
+    }
+    await burst.first().evaluate((el) => el.getAnimations({ subtree: true }).forEach((a) => a.finish()))
+    if (surface === 'today') {
+      await expect(burst).toHaveCount(1)
+      await expect.poll(() => origin.evaluate((el) => el.isConnected)).toBe(false)
+      expect(await next.evaluate((el) => el.isConnected)).toBe(true)
+      await burst.evaluate((el) => el.getAnimations({ subtree: true }).forEach((a) => a.finish()))
+    }
+    await expect(burst).toHaveCount(0)
+    await expect.poll(() => origin.evaluate((el) => el.isConnected)).toBe(false)
+  })
+}
+
 test('tasks can be completed or scheduled without changing their due dates', async ({ page }) => {
   await seed(page)
   await page.goto('/today')

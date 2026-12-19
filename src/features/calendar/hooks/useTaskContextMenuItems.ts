@@ -1,4 +1,4 @@
-import { celebrateTask } from '../lib/taskFeedback'
+import { completionFeedback } from '../lib/taskFeedback'
 import { taskStatusPatch } from '@/lib/taskStatus'
 import { useCallback } from 'react'
 import { completeTaskAndSync } from '@/lib/taskCompletion'
@@ -83,7 +83,7 @@ export function useTaskContextMenuItems(
 
       try {
         await completeTaskAndSync(subject, !subject.completed, {
-          onCompleted: () => celebrateTask(control),
+          onCompleted: completionFeedback(control),
           completeTask,
           completeTaskOccurrence,
           updateCalDAVEvent,

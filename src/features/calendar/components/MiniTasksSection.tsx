@@ -1,4 +1,5 @@
-import { celebrateTask } from '../lib/taskFeedback'
+import { useTaskRows } from '../hooks/useTaskRows'
+import { completionFeedback } from '../lib/taskFeedback'
 import type { JSX } from 'react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
@@ -32,7 +33,7 @@ interface MiniTasksSectionProps {
 export function MiniTasksSection({ isExpanded, onToggle }: MiniTasksSectionProps): JSX.Element {
   const { t } = useTranslation('calendar')
   const prefersReducedMotion = useReducedMotion()
-  const events = useCalendarStore((state) => state.events)
+  const { rows: events, holds } = useTaskRows()
   const calendars = useCalendarStore((state) => state.calendars)
   const { calendarById, labelsVisible } = useTaskCalendarLabels('sidebar')
   const completeTask = useCalendarStore((state) => state.completeTask)
@@ -175,7 +176,7 @@ export function MiniTasksSection({ isExpanded, onToggle }: MiniTasksSectionProps
     if (calendars.find((calendar) => calendar.id === task.calendarId)?.readOnly === true) return
     try {
       await completeTaskAndSync(task, !task.completed, {
-        onCompleted: () => celebrateTask(control),
+        onCompleted: completionFeedback(control),
         completeTask,
         completeTaskOccurrence,
         updateCalDAVEvent,
@@ -308,6 +309,7 @@ export function MiniTasksSection({ isExpanded, onToggle }: MiniTasksSectionProps
                     }
                     data-component="mini-task-row"
                     data-mini-task-id={task.id}
+                    data-finishing={holds.has(task.occurrenceMasterId ?? task.id) || undefined}
                     onFocus={() => setFocusedTask(task.id)}
                     onBlur={(event) => {
                       if (!event.currentTarget.contains(event.relatedTarget)) setFocusedTask(null)
@@ -341,6 +343,7 @@ export function MiniTasksSection({ isExpanded, onToggle }: MiniTasksSectionProps
                       className={styles.taskCheckbox}
                       data-component="mini-task-checkbox"
                       disabled={
+                        holds.has(task.occurrenceMasterId ?? task.id) ||
                         calendars.find((calendar) => calendar.id === task.calendarId)?.readOnly ===
                         true
                       }
@@ -351,7 +354,7 @@ export function MiniTasksSection({ isExpanded, onToggle }: MiniTasksSectionProps
                         handleToggleComplete(task, e.currentTarget)
                       }}
                       role="checkbox"
-                      aria-checked={task.completed}
+                      aria-checked={holds.has(task.occurrenceMasterId ?? task.id) || !!task.completed}
                       aria-label={
                         task.completed
                           ? t('modals.miniTasks.markIncomplete', { title: task.title })

@@ -474,15 +474,6 @@
   padding-bottom: 9px;
 }
 
-.fadingOut {
-  opacity: 0;
-  transform: translateY(-4px) scale(0.98);
-  transition:
-    opacity 0.2s ease,
-    transform 0.2s ease;
-  pointer-events: none;
-}
-
 /* ---- Completion Checkbox ---- */
 /* Row uses `align-items: start` so multi-line rows (title + .taskNote) keep
    the checkbox anchored to the first line. The title gets a small `top`

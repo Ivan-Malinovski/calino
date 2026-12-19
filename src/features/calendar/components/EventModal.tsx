@@ -1,4 +1,4 @@
-import { celebrateTask } from '../lib/taskFeedback'
+import { celebrateTask, completionFeedback } from '../lib/taskFeedback'
 import { statusOf, taskStatusPatch, type TaskStatus } from '@/lib/taskStatus'
 import type { JSX } from 'react'
 import { useState, useMemo, useEffect, useRef, useCallback, useId } from 'react'
@@ -893,7 +893,7 @@ export function EventModal(): JSX.Element | null {
       if (readOnlyTaskIds.has(task.id)) return
       try {
         await completeTaskAndSync(task, !task.completed, {
-          onCompleted: () => celebrateTask(control),
+          onCompleted: completionFeedback(control),
           completeTask,
           completeTaskOccurrence,
           updateCalDAVEvent,

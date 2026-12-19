@@ -1,3 +1,4 @@
+import { useTaskHolds } from '../hooks/useTaskRows'
 import { isClosed } from '@/lib/taskStatus'
 import type { CSSProperties, JSX } from 'react'
 import React, { useMemo, useState, useRef, useCallback, useEffect, useLayoutEffect } from 'react'
@@ -196,6 +197,7 @@ export function CalendarGrid(): JSX.Element {
   const compressPastWeeks = useSettingsStore((state) => state.compressPastWeeks ?? false)
   const monthViewEventLimit = useSettingsStore((state) => state.monthViewEventLimit ?? 0)
   const showWeekNumbers = useSettingsStore((state) => state.showWeekNumbers)
+  const holds = useTaskHolds()
   const hideCompletedTasksInMonthView = useSettingsStore(
     (state) => state.hideCompletedTasksInMonthView ?? true
   )
@@ -701,7 +703,7 @@ export function CalendarGrid(): JSX.Element {
           // filed by due date they'd read as due that Sunday. They live in the
           // row's gutter badge instead.
           !isWeekScopedTask(event) &&
-          !(hideCompletedTasksInMonthView && isClosed(event)) &&
+          !(hideCompletedTasksInMonthView && isClosed(event) && !holds.has(event.recurrenceMasterId ?? event.id)) &&
           (selectedCategoryNames.length === 0 ||
             event.categories?.some((c) => selectedCategoryNames.includes(c)))
       )
@@ -710,7 +712,7 @@ export function CalendarGrid(): JSX.Element {
       if (dayTasks.length > 0) map.set(dayKey, dayTasks.sort(compareDayEvents))
     }
     return map
-  }, [days, events, calendars, hideCompletedTasksInMonthView, selectedCategoryNames])
+  }, [days, events, calendars, hideCompletedTasksInMonthView, selectedCategoryNames, holds])
 
   // Each week row's "sometime this week" tasks, filtered the way the month's
   // day cells filter tasks so the badge count agrees with the rest of the grid.
@@ -728,12 +730,12 @@ export function CalendarGrid(): JSX.Element {
         allowedCalendarIds
       ).filter(
         (task) =>
-          !(hideCompletedTasksInMonthView && isClosed(task)) &&
+          !(hideCompletedTasksInMonthView && isClosed(task) && !holds.has(task.id)) &&
           (selectedCategoryNames.length === 0 ||
             task.categories?.some((c) => selectedCategoryNames.includes(c)))
       )
     )
-  }, [numWeeks, days, events, calendars, hideCompletedTasksInMonthView, selectedCategoryNames])
+  }, [numWeeks, days, events, calendars, hideCompletedTasksInMonthView, selectedCategoryNames, holds])
 
   // The gutter is the week numbers' column, but it also carries the week-task
   // badges. With numbers off it stays (slimmer) whenever any week task exists,

@@ -1,4 +1,5 @@
-import { celebrateTask } from '../lib/taskFeedback'
+import { useTaskRows } from '../hooks/useTaskRows'
+import { completionFeedback } from '../lib/taskFeedback'
 import { Modal } from '@/components/common/Modal'
 import { finishDiscovery } from '@/features/releases/discovery'
 import { useState, useEffect, useMemo, useRef, type JSX } from 'react'
@@ -381,7 +382,7 @@ function TodayJournal({ day }: { day: string }): JSX.Element {
 const overduePreview = 3
 
 function useTodayTasks(day: string, enabled: boolean) {
-  const events = useCalendarStore((s) => s.events)
+  const { rows: events, holds } = useTaskRows()
   const calendars = useCalendarStore((s) => s.calendars)
   return useMemo(() => {
     if (!enabled) return []
@@ -391,6 +392,7 @@ function useTodayTasks(day: string, enabled: boolean) {
       task: CalendarEvent
       key: string
       readOnly: boolean
+      finishing: boolean
       group: 'due' | 'overdue' | 'upcoming'
     }[] = []
     for (const task of resolveRecurringTasks(events)) {
@@ -400,6 +402,7 @@ function useTodayTasks(day: string, enabled: boolean) {
       result.push({
         task,
         key,
+        finishing: holds.has(task.occurrenceMasterId ?? task.id),
         readOnly: !!visible.get(task.calendarId)?.readOnly,
         group: key === day ? 'due' : key < day ? 'overdue' : 'upcoming',
       })
@@ -408,7 +411,7 @@ function useTodayTasks(day: string, enabled: boolean) {
       (a, b) =>
         a.key.localeCompare(b.key) || Number(!!a.task.completed) - Number(!!b.task.completed)
     )
-  }, [calendars, events, day, enabled])
+  }, [calendars, events, day, enabled, holds])
 }
 
 function TodayTasks({
@@ -436,7 +439,7 @@ function TodayTasks({
       useCalendarStore.getState()
     try {
       await completeTaskAndSync(task, !task.completed, {
-        onCompleted: () => celebrateTask(control),
+        onCompleted: completionFeedback(control),
         completeTask,
         completeTaskOccurrence,
         completeTaskOccurrenceRolling,
@@ -516,15 +519,15 @@ function TodayTasks({
             {group === 'due' && rows.length > 0 && rows.every((i) => i.task.completed) && (
               <p role="status">{t('today.completed')}</p>
             )}
-            {visibleRows.map(({ task, key, readOnly }) => (
+            {visibleRows.map(({ task, key, readOnly, finishing }) => (
               <div key={task.id}>
                 <div className={styles.task}>
                   <label className={styles.check}>
                     <input
                       type="checkbox"
                       aria-label={task.title}
-                      checked={!!task.completed}
-                      disabled={readOnly}
+                      checked={finishing || !!task.completed}
+                      disabled={readOnly || finishing}
                       onChange={(e) => void toggle(task, e.currentTarget)}
                     />
                   </label>
@@ -532,7 +535,7 @@ function TodayTasks({
                     {task.title}
                     {key !== day && <small>{formatDayMonth(key)}</small>}
                   </button>
-                  {!task.completed && (
+                  {!task.completed && !finishing && (
                     <button
                       className={styles.icon}
                       aria-label={t('today.plan', { title: task.title })}

@@ -1,4 +1,4 @@
-import { celebrateTask } from '../lib/taskFeedback'
+import { completionFeedback } from '../lib/taskFeedback'
 import type { MouseEvent } from 'react'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -107,7 +107,7 @@ export function useWeekTaskActions({ weekStartKey, weekEndKey }: UseWeekTaskActi
   const toggle = async (task: CalendarEvent, control: Element): Promise<void> => {
     try {
       await completeTaskAndSync(task, !task.completed, {
-        onCompleted: () => celebrateTask(control),
+        onCompleted: completionFeedback(control),
         completeTask,
         completeTaskOccurrence,
           updateCalDAVEvent,

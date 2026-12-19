@@ -1,3 +1,4 @@
+import { useTaskRows } from '../hooks/useTaskRows'
 import { isClosed, visibleTaskRecords, statusOf } from '@/lib/taskStatus'
 import type { JSX } from 'react'
 import { MarkdownView } from '@/lib/markdown'
@@ -168,7 +169,7 @@ type VirtualItem =
 export function TodoView(): JSX.Element {
   useHomeTimezone()
   const { t } = useTranslation('calendar')
-  const events = useCalendarStore((state) => state.events)
+  const { rows: events, holds } = useTaskRows()
   const calendars = useCalendarStore((state) => state.calendars)
   const { calendarById, taskCalendars, labelsVisible } = useTaskCalendarLabels('tasks')
   const openModal = useCalendarStore((state) => state.openModal)
@@ -182,8 +183,6 @@ export function TodoView(): JSX.Element {
   const [isProjectMenuOpen, setIsProjectMenuOpen] = useState(false)
   const [composing, setComposing] = useState(false)
   const [unstriking, setUnstriking] = useState<Set<string>>(new Set())
-  const [recentlyCompleted, setRecentlyCompleted] = useState<Set<string>>(new Set())
-  const [fadingOut, setFadingOut] = useState<Set<string>>(new Set())
   // Set of task ids that a reparent should be skipped for. The drag handlers
   // flip this on briefly (one tick) for the source task itself when it's
   // being dragged, so the keyboard/mouse focus ring on its row doesn't fight
@@ -512,8 +511,8 @@ export function TodoView(): JSX.Element {
   const showRootDropHint = draggedTaskHasParent && isOverBlankSpace
 
   const groupedTasks = useMemo((): TaskGroup[] => {
-    const active = filteredTasks.filter((t) => !isClosed(t) || recentlyCompleted.has(t.id))
-    const done = filteredTasks.filter((t) => t.completed && !recentlyCompleted.has(t.id))
+    const active = filteredTasks.filter((t) => !isClosed(t))
+    const done = filteredTasks.filter((t) => t.completed)
 
     const result: TaskGroup[] = []
 
@@ -584,7 +583,7 @@ export function TodoView(): JSX.Element {
         tasks: group.tasks.filter((task) => !collapsedDescendantIds.has(task.id)),
       }))
       .filter((group) => group.tasks.length > 0)
-  }, [collapsedDescendantIds, filteredTasks, filter, now, recentlyCompleted, t])
+  }, [collapsedDescendantIds, filteredTasks, filter, now, t])
 
   const handleToggleComplete = useCallback(
     async (task: TaskWithColor, control: Element): Promise<void> => {
@@ -601,33 +600,9 @@ export function TodoView(): JSX.Element {
           })
         }, 300)
       }
-      // If completing in active view, keep visible briefly for strike animation
-      if (!task.completed && newCompleted && filter === 'active') {
-        setRecentlyCompleted((prev) => new Set(prev).add(task.id))
-        // Start fade-out after strike animation completes
-        setTimeout(() => {
-          setFadingOut((prev) => new Set(prev).add(task.id))
-        }, 320)
-        // Remove from list after fade-out
-        setTimeout(() => {
-          setRecentlyCompleted((prev) => {
-            const next = new Set(prev)
-            next.delete(task.id)
-            return next
-          })
-          setFadingOut((prev) => {
-            const next = new Set(prev)
-            next.delete(task.id)
-            return next
-          })
-        }, 520)
-      }
-      // Everything above is this view's completion animation; the store and
-      // CalDAV writes (including the recurring-occurrence override path) live in
-      // useTaskContextMenuItems so the checkbox and the menu item can't drift.
       await toggleComplete(task, control)
     },
-    [filter, toggleComplete]
+    [toggleComplete]
   )
 
   const handleTaskContextMenu = useCallback(
@@ -1131,10 +1106,9 @@ export function TodoView(): JSX.Element {
               const rowClass = [
                 styles.taskRow,
                 item.depth > 0 ? styles.taskSubtask : '',
-                isClosed(task) ? styles.taskDone : '',
+                isClosed(task) || holds.has(task.id) ? styles.taskDone : '',
                 task.taskStatus === 'CANCELLED' ? styles.cancelled : '',
                 unstriking.has(task.id) ? styles.unstriking : '',
-                fadingOut.has(task.id) ? styles.fadingOut : '',
                 isOver && !insertZone ? styles.taskRowDropTarget : '',
                 insertZone === 'before' ? styles.taskRowInsertBefore : '',
                 insertZone === 'after' ? styles.taskRowInsertAfter : '',
@@ -1174,8 +1148,9 @@ export function TodoView(): JSX.Element {
                   <button
                     className={styles.taskCheck}
                     data-component="task-checkbox"
+                    disabled={holds.has(task.id)}
                     title={task.taskStatus === 'CANCELLED' ? t('ui.task.reopen') : undefined}
-                    data-status={task.taskStatus}
+                    data-status={holds.has(task.id) ? 'COMPLETED' : task.taskStatus}
                     onClick={(e) => {
                       e.stopPropagation()
                       handleToggleComplete(task, e.currentTarget)
@@ -1285,7 +1260,7 @@ export function TodoView(): JSX.Element {
       activeTaskId,
       dropIntent,
       unstriking,
-      fadingOut,
+      holds,
       handleToggleComplete,
       handleTaskClick,
       handleTaskContextMenu,

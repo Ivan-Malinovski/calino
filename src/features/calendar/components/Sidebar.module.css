@@ -1087,6 +1087,11 @@
     background var(--dur-fast);
 }
 
+.taskRow[data-finishing] .taskTitle {
+  color: var(--ink-3);
+  text-decoration: line-through;
+}
+
 .taskRow:hover .taskCheckbox {
   border-color: var(--event-color, var(--accent));
   background: color-mix(

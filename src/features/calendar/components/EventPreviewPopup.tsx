@@ -1,4 +1,4 @@
-import { celebrateTask } from '../lib/taskFeedback'
+import { completionFeedback } from '../lib/taskFeedback'
 import { type JSX, useRef, useEffect, useState, useCallback, useMemo } from 'react'
 import { createPortal } from 'react-dom'
 import { format, parseISO, isSameDay } from 'date-fns'
@@ -178,7 +178,7 @@ export function EventPreviewPopup({
     if (task.id === currentTask.id) setTaskCompleted(!task.completed && task.taskStatus !== 'CANCELLED')
     try {
       await completeTaskAndSync(task, !task.completed, {
-        onCompleted: () => celebrateTask(control),
+        onCompleted: completionFeedback(control),
         completeTask,
         completeTaskOccurrence,
           updateCalDAVEvent,

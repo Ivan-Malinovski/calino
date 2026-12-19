@@ -1,4 +1,4 @@
-import { celebrateTask } from '../lib/taskFeedback'
+import { completionFeedback } from '../lib/taskFeedback'
 import { isClosed } from '@/lib/taskStatus'
 import { categoryStyleProps } from '@/lib/categoryStylePresentation'
 import { useCategoryEventStyle } from '@/hooks/useCategoryEventStyle'
@@ -535,7 +535,7 @@ export const EventCard = React.memo(function EventCard({
     const newCompleted = !event.completed
     try {
       await completeTaskAndSync(event, newCompleted, {
-        onCompleted: () => celebrateTask(control),
+        onCompleted: completionFeedback(control),
         completeTask,
         completeTaskOccurrence,
           updateCalDAVEvent,
