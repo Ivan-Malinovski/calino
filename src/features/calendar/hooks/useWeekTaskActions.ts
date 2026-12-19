@@ -1,3 +1,4 @@
+import { celebrateTask } from '../lib/taskFeedback'
 import type { MouseEvent } from 'react'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -22,7 +23,7 @@ interface UseWeekTaskActionsOptions {
  * right-click menu.
  */
 export function useWeekTaskActions({ weekStartKey, weekEndKey }: UseWeekTaskActionsOptions): {
-  toggle: (task: CalendarEvent) => Promise<void>
+  toggle: (task: CalendarEvent, control: Element) => Promise<void>
   quickAdd: (title: string) => boolean
   openForm: (title?: string) => void
   openTask: (taskId: string) => void
@@ -103,9 +104,10 @@ export function useWeekTaskActions({ weekStartKey, weekEndKey }: UseWeekTaskActi
     return true
   }
 
-  const toggle = async (task: CalendarEvent): Promise<void> => {
+  const toggle = async (task: CalendarEvent, control: Element): Promise<void> => {
     try {
       await completeTaskAndSync(task, !task.completed, {
+        onCompleted: () => celebrateTask(control),
         completeTask,
         completeTaskOccurrence,
           updateCalDAVEvent,

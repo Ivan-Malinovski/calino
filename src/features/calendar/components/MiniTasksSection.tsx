@@ -1,3 +1,4 @@
+import { celebrateTask } from '../lib/taskFeedback'
 import type { JSX } from 'react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
@@ -43,7 +44,6 @@ export function MiniTasksSection({ isExpanded, onToggle }: MiniTasksSectionProps
   const [hoveredTask, setHoveredTask] = useState<string | null>(null)
   const [focusedTask, setFocusedTask] = useState<string | null>(null)
   const [tooltipPosition, setTooltipPosition] = useState<{ x: number; y: number } | null>(null)
-  const [completingTaskId, setCompletingTaskId] = useState<string | null>(null)
   const [taskMenu, setTaskMenu] = useState<{ task: CalendarEvent; x: number; y: number } | null>(
     null
   )
@@ -171,28 +171,22 @@ export function MiniTasksSection({ isExpanded, onToggle }: MiniTasksSectionProps
     return counts
   }, [events])
 
-  const handleToggleComplete = async (task: CalendarEvent): Promise<void> => {
+  const handleToggleComplete = async (task: CalendarEvent, control: Element): Promise<void> => {
     if (calendars.find((calendar) => calendar.id === task.calendarId)?.readOnly === true) return
-    setCompletingTaskId(task.id)
-
-    setTimeout(async () => {
-      const newCompleted = !task.completed
-
-      setCompletingTaskId(null)
-      try {
-        await completeTaskAndSync(task, newCompleted, {
-          completeTask,
-          completeTaskOccurrence,
-          updateCalDAVEvent,
-          saveRecurrenceOverride,
-          completeTaskOccurrenceRolling,
-          saveRollingTaskCompletion,
-          getCalendar,
-        })
-      } catch {
-        // error handled by useCalDAV
-      }
-    }, 300)
+    try {
+      await completeTaskAndSync(task, !task.completed, {
+        onCompleted: () => celebrateTask(control),
+        completeTask,
+        completeTaskOccurrence,
+        updateCalDAVEvent,
+        saveRecurrenceOverride,
+        completeTaskOccurrenceRolling,
+        saveRollingTaskCompletion,
+        getCalendar,
+      })
+    } catch {
+      // error handled by useCalDAV
+    }
   }
 
   const handleTaskClick = (task: CalendarEvent): void => {
@@ -306,7 +300,7 @@ export function MiniTasksSection({ isExpanded, onToggle }: MiniTasksSectionProps
                             transition: { duration: prefersReducedMotion ? 0 : 0.15 },
                           }
                     }
-                    className={`${styles.taskRow} ${task.id === completingTaskId ? styles.taskCompleting : ''}`}
+                    className={styles.taskRow}
                     style={
                       {
                         '--event-color': calendarById.get(task.calendarId)?.color || '#888',
@@ -354,7 +348,7 @@ export function MiniTasksSection({ isExpanded, onToggle }: MiniTasksSectionProps
                         e.stopPropagation()
                         setHoveredTask(null)
                         setTooltipPosition(null)
-                        handleToggleComplete(task)
+                        handleToggleComplete(task, e.currentTarget)
                       }}
                       role="checkbox"
                       aria-checked={task.completed}

@@ -587,7 +587,7 @@ export function TodoView(): JSX.Element {
   }, [collapsedDescendantIds, filteredTasks, filter, now, recentlyCompleted, t])
 
   const handleToggleComplete = useCallback(
-    async (task: TaskWithColor): Promise<void> => {
+    async (task: TaskWithColor, control: Element): Promise<void> => {
       if (isCalendarReadOnly(task.calendarId)) return
       const newCompleted = !isClosed(task)
       // If uncompleting, trigger unstrike animation
@@ -625,7 +625,7 @@ export function TodoView(): JSX.Element {
       // Everything above is this view's completion animation; the store and
       // CalDAV writes (including the recurring-occurrence override path) live in
       // useTaskContextMenuItems so the checkbox and the menu item can't drift.
-      await toggleComplete(task)
+      await toggleComplete(task, control)
     },
     [filter, toggleComplete]
   )
@@ -1178,7 +1178,7 @@ export function TodoView(): JSX.Element {
                     data-status={task.taskStatus}
                     onClick={(e) => {
                       e.stopPropagation()
-                      handleToggleComplete(task)
+                      handleToggleComplete(task, e.currentTarget)
                     }}
                     // Stop the drag listeners on the parent from receiving
                     // this click — without `stopPropagation` the click would

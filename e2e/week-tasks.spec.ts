@@ -96,6 +96,7 @@ test.describe('Week view: sometime-this-week tasks', () => {
   test('ticking a pill completes the task', async ({ page }) => {
     const pill = page.locator('[data-testid="week-task-week-a"]')
     await pill.getByRole('checkbox').check()
+    await expect(page.locator('[data-component="task-completion-burst"] svg')).toBeVisible()
     await expect(pill.getByRole('checkbox')).toBeChecked()
   })
 

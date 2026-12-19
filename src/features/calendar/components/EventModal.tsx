@@ -1,3 +1,4 @@
+import { celebrateTask } from '../lib/taskFeedback'
 import { statusOf, taskStatusPatch, type TaskStatus } from '@/lib/taskStatus'
 import type { JSX } from 'react'
 import { useState, useMemo, useEffect, useRef, useCallback, useId } from 'react'
@@ -888,10 +889,11 @@ export function EventModal(): JSX.Element | null {
   )
 
   const handleSubtaskToggle = useCallback(
-    async (task: CalendarEvent): Promise<void> => {
+    async (task: CalendarEvent, control: Element): Promise<void> => {
       if (readOnlyTaskIds.has(task.id)) return
       try {
         await completeTaskAndSync(task, !task.completed, {
+          onCompleted: () => celebrateTask(control),
           completeTask,
           completeTaskOccurrence,
           updateCalDAVEvent,
@@ -1794,6 +1796,9 @@ export function EventModal(): JSX.Element | null {
 
       setShowRecurrenceDialog(false)
       accepted = true
+      if (isTaskMode && completed && !existingEventForMode?.completed) {
+        celebrateTask(saveButtonRef.current)
+      }
       // The store already has the change, so the calendar shows it before the
       // server has heard a word about it.
       closeModal()

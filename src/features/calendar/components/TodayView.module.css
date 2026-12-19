@@ -671,9 +671,6 @@
       color 0.22s,
       opacity 0.22s;
   }
-  .task input:checked {
-    animation: checked 0.25s ease-out;
-  }
   .card,
   .choices {
     animation: reveal 0.2s ease-out;
@@ -683,11 +680,6 @@
   from {
     opacity: 0;
     translate: 0 3px;
-  }
-}
-@keyframes checked {
-  50% {
-    scale: 1.15;
   }
 }
 @keyframes drift {

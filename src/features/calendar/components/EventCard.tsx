@@ -1,3 +1,4 @@
+import { celebrateTask } from '../lib/taskFeedback'
 import { isClosed } from '@/lib/taskStatus'
 import { categoryStyleProps } from '@/lib/categoryStylePresentation'
 import { useCategoryEventStyle } from '@/hooks/useCategoryEventStyle'
@@ -530,9 +531,11 @@ export const EventCard = React.memo(function EventCard({
   const handleCheckboxClick = async (e: React.MouseEvent): Promise<void> => {
     e.stopPropagation()
     if (isReadOnlyCalendar) return
+    const control = e.currentTarget
     const newCompleted = !event.completed
     try {
       await completeTaskAndSync(event, newCompleted, {
+        onCompleted: () => celebrateTask(control),
         completeTask,
         completeTaskOccurrence,
           updateCalDAVEvent,

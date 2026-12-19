@@ -1184,7 +1184,7 @@ export function AgendaView({ embedded = false }: { embedded?: boolean } = {}): J
                                                 // The whole card opens the task; the
                                                 // check has to claim its own click.
                                                 e.stopPropagation()
-                                                void toggleComplete(event)
+                                                void toggleComplete(event, e.currentTarget)
                                               }}
                                             >
                                               <svg

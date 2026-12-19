@@ -1,3 +1,4 @@
+import { celebrateTask } from '../lib/taskFeedback'
 import { taskStatusPatch } from '@/lib/taskStatus'
 import { useCallback } from 'react'
 import { completeTaskAndSync } from '@/lib/taskCompletion'
@@ -50,7 +51,7 @@ export function useTaskContextMenuItems(
    */
   task: TaskMenuTarget | null,
   { onEdit, includeDelete = true, onAfterAction }: Options = {}
-): { items: ContextMenuItem[]; toggleComplete: (target?: TaskMenuTarget) => Promise<void> } {
+): { items: ContextMenuItem[]; toggleComplete: (target: TaskMenuTarget | undefined, control: Element) => Promise<void> } {
   const updateEvent = useCalendarStore((s) => s.updateEvent)
   const addEvent = useCalendarStore((s) => s.addEvent)
   const deleteEvent = useCalendarStore((s) => s.deleteEvent)
@@ -76,12 +77,13 @@ export function useTaskContextMenuItems(
    * left alone so the series carries on.
    */
   const toggleComplete = useCallback(
-    async (override?: TaskMenuTarget): Promise<void> => {
+    async (override: TaskMenuTarget | undefined, control: Element): Promise<void> => {
       const subject = override ?? task
       if (!subject || isCalendarReadOnly(subject.calendarId)) return
 
       try {
         await completeTaskAndSync(subject, !subject.completed, {
+          onCompleted: () => celebrateTask(control),
           completeTask,
           completeTaskOccurrence,
           updateCalDAVEvent,
@@ -204,9 +206,9 @@ export function useTaskContextMenuItems(
       : task.completed
         ? i18n.t('calendar:ui.task.markNotDone')
         : i18n.t('calendar:ui.task.markDone'),
-    onClick: () => {
-      hapticIfEnabled('light')
-      void toggleComplete()
+    onClick: (button) => {
+      if (cancelled || task.completed) hapticIfEnabled('light')
+      void toggleComplete(undefined, button)
       onAfterAction?.()
     },
   })

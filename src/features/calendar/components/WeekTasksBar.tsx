@@ -117,7 +117,7 @@ export function WeekTasksBar({ tasks, weekStartKey, weekEndKey }: WeekTasksBarPr
                 checked={!!task.completed}
                 disabled={readOnly}
                 aria-label={task.taskStatus === 'CANCELLED' ? t('ui.task.reopen') : task.title}
-                onChange={() => void toggle(task)}
+                onChange={(e) => void toggle(task, e.currentTarget)}
               />
               <button type="button" className={controls.title} onClick={() => openTask(task.id)}>
                 {task.title}

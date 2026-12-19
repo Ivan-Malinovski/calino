@@ -131,6 +131,27 @@ test('Today shows the next event, travel-aware free time and tomorrow', async ({
   await expect(editor.locator(warning)).toHaveCount(0)
 })
 
+test('completing a task draws one check and sparks, never on reopen or reduced motion', async ({ page }) => {
+  await seed(page)
+  await page.emulateMedia({ reducedMotion: 'no-preference' })
+  await page.goto('/today')
+  const check = page.locator(view).getByRole('checkbox', { name: 'Book train tickets' })
+  const burst = page.locator('[data-component="task-completion-burst"]')
+  await check.focus()
+  await page.keyboard.press('Space')
+  await expect(check).toBeChecked()
+  await expect(burst.locator('svg')).toBeVisible()
+  await expect(burst.locator('i')).toHaveCount(8)
+  await expect(burst).toHaveCSS('pointer-events', 'none')
+  await expect(burst).toHaveCount(0)
+  await check.uncheck()
+  await expect(burst).toHaveCount(0)
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await check.check()
+  await expect(check).toBeChecked()
+  await expect(burst).toHaveCount(0)
+})
+
 test('tasks can be completed or scheduled without changing their due dates', async ({ page }) => {
   await seed(page)
   await page.goto('/today')

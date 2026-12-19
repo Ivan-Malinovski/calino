@@ -30,7 +30,7 @@ interface TaskFormFieldsProps {
   onParentTaskChange: (parentTaskId: string | undefined) => void
   subtasks: TaskTreeItem[]
   onOpenSubtask: (taskId: string) => void
-  onToggleSubtask: (task: CalendarEvent) => void
+  onToggleSubtask: (task: CalendarEvent, control: Element) => void
   rootTaskId?: string
   rootTaskTitle?: string
   taskHasSubtasks: (taskId: string) => boolean
@@ -285,7 +285,7 @@ export function TaskFormFields({
                 type="checkbox"
                 checked={Boolean(task.completed)}
                 disabled={readOnly || readOnlyTaskIds?.has(task.id)}
-                onChange={() => onToggleSubtask(task)}
+                onChange={(e) => onToggleSubtask(task, e.currentTarget)}
                 aria-label={
                   task.taskStatus === 'CANCELLED'
                     ? t('ui.task.reopen')

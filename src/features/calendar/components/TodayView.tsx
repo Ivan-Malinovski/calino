@@ -1,3 +1,4 @@
+import { celebrateTask } from '../lib/taskFeedback'
 import { Modal } from '@/components/common/Modal'
 import { finishDiscovery } from '@/features/releases/discovery'
 import { useState, useEffect, useMemo, useRef, type JSX } from 'react'
@@ -430,11 +431,12 @@ function TodayTasks({
   const { updateEvent, saveRecurrenceOverride, saveRollingTaskCompletion } = useCalDAV()
   const [expandedOverdue, setExpandedOverdue] = useState(false)
   const [planning, setPlanning] = useState<string | null>(null)
-  async function toggle(task: CalendarEvent) {
+  async function toggle(task: CalendarEvent, control: Element) {
     const { completeTask, completeTaskOccurrence, completeTaskOccurrenceRolling, getCalendar } =
       useCalendarStore.getState()
     try {
       await completeTaskAndSync(task, !task.completed, {
+        onCompleted: () => celebrateTask(control),
         completeTask,
         completeTaskOccurrence,
         completeTaskOccurrenceRolling,
@@ -523,7 +525,7 @@ function TodayTasks({
                       aria-label={task.title}
                       checked={!!task.completed}
                       disabled={readOnly}
-                      onChange={() => void toggle(task)}
+                      onChange={(e) => void toggle(task, e.currentTarget)}
                     />
                   </label>
                   <button onClick={() => open(undefined, undefined, task.id, 'task')}>
