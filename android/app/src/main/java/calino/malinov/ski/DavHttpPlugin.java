@@ -32,7 +32,7 @@ public class DavHttpPlugin extends Plugin {
     @PluginMethod
     public void request(PluginCall call) {
         try {
-            JSONObject result = DavHttp.request(call.getData());
+            JSONObject result = DavHttp.request(getContext(), call.getData());
             call.resolve(JSObject.fromJSONObject(result));
         } catch (IllegalArgumentException e) {
             call.reject(e.getMessage(), e);

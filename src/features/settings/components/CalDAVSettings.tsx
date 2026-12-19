@@ -11,12 +11,16 @@ import {
 } from '@/features/caldav/client/diagnostics'
 import type { CalDAVAccount } from '@/features/caldav/types'
 import { DiagnosticsPanel } from './DiagnosticsPanel'
+import { ClientCertificateSettings } from './ClientCertificateSettings'
 import { AddCalendarModal } from '@/features/calendar/components/AddCalendarModal'
 import { SubscribeCalendarModal } from '@/features/calendar/components/SubscribeCalendarModal'
 import { useWebcalSubscriptions } from '@/features/webcal/hooks/useWebcalSubscriptions'
 import type { WebcalSubscription } from '@/features/webcal/types'
 import { useConfigStore } from '@/store/configStore'
+import { isClientCertificateSupported } from '@/lib/clientCertificate'
 import styles from './Settings.module.css'
+
+const supportsClientCertificate = isClientCertificateSupported()
 
 interface TestState {
   status: 'testing' | 'ok' | 'error'
@@ -410,6 +414,8 @@ export function CalDAVSettings({ searchControl }: { searchControl?: JSX.Element 
           {t('caldav.subscribe')}
         </button>
       </div>
+
+      {supportsClientCertificate && <ClientCertificateSettings />}
 
       <AddCalendarModal isOpen={isAddingAccount} onClose={() => setIsAddingAccount(false)} />
       {editingAccount && (
