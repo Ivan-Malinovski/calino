@@ -1,3 +1,4 @@
+import { isDefaultView } from '@/features/calendar/viewRoutes'
 import { normalizeCategoryStyleRules } from './categoryStyles'
 /**
  * CalDAV Settings Sync
@@ -60,6 +61,14 @@ export const SYNCABLE_SETTINGS: (keyof UserSettings)[] = [
   'firstDayOfWeek',
   'defaultDuration',
   'defaultView',
+  'todayEnabled',
+  // todayStartup is an explicit choice on this device, never a remote default.
+  'overlapSuggestions',
+  // Manual sky coordinates stay on this device.
+  'todayMotion',
+  'todaySouthernSeasons',
+  'todayHiddenSections',
+  'schedulingHours',
   'showWeekNumbers',
   'showWeekNumbersInSidebar',
   'eventDensity',
@@ -176,6 +185,7 @@ export function mergeSettings(
     if (key in remoteSettings) {
       const value = remoteSettings[key]
       if (value !== undefined) {
+        if (key === 'defaultView' && !isDefaultView(value)) continue
         if (key === 'categoryStyleRules') {
           merged.categoryStyleRules = normalizeCategoryStyleRules(
             value,

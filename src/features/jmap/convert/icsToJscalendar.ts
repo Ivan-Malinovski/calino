@@ -261,7 +261,7 @@ export function icsToJscalendar(
     if (property?.getFirstParameter('range')?.toUpperCase() === 'THISANDFUTURE')
       throw new Error('RECURRENCE-ID RANGE=THISANDFUTURE requires splitting the series')
     const key = recurrenceTime(recurrenceId, property, zone, context)
-    if (text(component, 'status')?.toUpperCase() === 'CANCELLED')
+    if (component.name !== 'vtodo' && text(component, 'status')?.toUpperCase() === 'CANCELLED')
       overrides[key] = { excluded: true }
     else {
       const detached = componentToObject(component, opts, context)

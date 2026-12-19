@@ -842,9 +842,7 @@
 
 @media (max-width: 600px) {
   .page {
-    /* The app shell already reserves the floating navigation's clearance on
-       compact mobile. Keeping another page-level reservation leaves a large
-       empty strip beneath the journal list. */
+    /* Navigation clearance belongs inside the scrollable list. */
     padding-bottom: 0;
   }
   .pageEditorOpen {

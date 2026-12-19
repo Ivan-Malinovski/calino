@@ -43,6 +43,26 @@ describe('settingsSync', () => {
     storage.reset()
   })
 
+  it('keeps Today startup strictly local, including across disable and re-enable', () => {
+    const { updateSettings } = useSettingsStore.getState()
+    updateSettings({ defaultView: 'week' })
+    applyRemotePayload({ settings: { defaultView: 'today', todayStartup: true } })
+    applyRemotePayload({ settings: { defaultView: ['today'] as unknown as 'today' } })
+    expect(useSettingsStore.getState()).toMatchObject({ defaultView: 'week', todayStartup: false })
+    updateSettings({
+      todayStartup: true,
+      todayMotion: false,
+      todayLocation: { latitude: 55.68, longitude: 12.57 },
+    })
+    const settings = JSON.parse(serializeSettings()).settings
+    expect(settings).not.toHaveProperty('todayStartup')
+    expect(settings).not.toHaveProperty('todayLocation')
+    expect(settings.todayMotion).toBe(false)
+    applyRemotePayload({ settings: { todayEnabled: false } })
+    applyRemotePayload({ settings: { todayEnabled: true, todayStartup: true } })
+    expect(useSettingsStore.getState()).toMatchObject({ defaultView: 'week', todayStartup: false })
+  })
+
   describe('encodeBase64 / decodeBase64', () => {
     it('should round-trip ASCII strings', () => {
       const original = 'Hello, World!'

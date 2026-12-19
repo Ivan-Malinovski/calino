@@ -94,7 +94,7 @@ export function WeekTasksBar({ tasks, weekStartKey, weekEndKey }: WeekTasksBarPr
               key={task.id}
               task={task}
               disabled={readOnly}
-              className={`${styles.pill} ${task.completed ? controls.done : ''}`}
+              className={`${styles.pill} ${task.completed || task.taskStatus === 'CANCELLED' ? controls.done : ''}`}
               title={tooltip}
               data-component="week-task-pill"
               onContextMenu={(e) => handleContextMenu(e, task)}
@@ -113,10 +113,11 @@ export function WeekTasksBar({ tasks, weekStartKey, weekEndKey }: WeekTasksBarPr
               <input
                 type="checkbox"
                 className={controls.check}
+                data-status={task.taskStatus}
                 checked={!!task.completed}
                 disabled={readOnly}
-                aria-label={task.title}
-                onChange={() => void toggle(task)}
+                aria-label={task.taskStatus === 'CANCELLED' ? t('ui.task.reopen') : task.title}
+                onChange={(e) => void toggle(task, e.currentTarget)}
               />
               <button type="button" className={controls.title} onClick={() => openTask(task.id)}>
                 {task.title}

@@ -184,7 +184,7 @@ export function jmapMockResponse(
   return respond({ sessionState: 'session-1', methodResponses })
 }
 
-export function registerJmapMock(server: ViteDevServer): void {
+export function registerJmapMock(server: Pick<ViteDevServer, 'middlewares'>): void {
   server.middlewares.use('/mock-jmap', (req, res) => {
     let body = ''
     req.setEncoding('utf8')

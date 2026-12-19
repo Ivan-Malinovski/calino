@@ -1,3 +1,4 @@
+import { aliasAddress, type AttendeeRules } from '@/lib/attendeeRules'
 import type { CalDAVAccount } from '@/features/caldav/types'
 import type { Contact } from '@/features/carddav/types'
 import type { CalendarEvent } from '@/types'
@@ -27,6 +28,7 @@ export interface SuggestionSources {
   /** The user's own addresses: never suggested. */
   ownAddresses?: readonly string[]
   /** Reference time for recency. */
+  rules?: AttendeeRules
   now?: Date
 }
 
@@ -91,10 +93,18 @@ function meetingKey(event: CalendarEvent): string {
  */
 export function collectAttendeeSuggestions(sources: SuggestionSources): AttendeeSuggestion[] {
   const now = (sources.now ?? new Date()).getTime()
+  const { rules } = sources
+  const candidate = (raw: string | undefined) => {
+    const address = clean(raw)
+    if (!address || !rules) return address
+    if (rules.hidden.has(address)) return null
+    const result = aliasAddress(address, rules)
+    return result && !rules.hidden.has(result) ? result : null
+  }
   const own = new Set<string>()
   for (const address of sources.ownAddresses ?? []) {
     const email = clean(address)
-    if (email) own.add(email)
+    if (email) own.add(rules ? (aliasAddress(email, rules) ?? email) : email)
   }
 
   interface Entry {
@@ -121,7 +131,7 @@ export function collectAttendeeSuggestions(sources: SuggestionSources): Attendee
     const modified = Date.parse(event.lastModified ?? event.created ?? event.start)
     const key = meetingKey(event)
     for (const person of people) {
-      const email = clean(person.email)
+      const email = candidate(person.email)
       if (!email || own.has(email)) continue
       const found = entry(email)
       found.meetings.set(key, Math.max(found.meetings.get(key) ?? 0, weight))
@@ -139,7 +149,7 @@ export function collectAttendeeSuggestions(sources: SuggestionSources): Attendee
 
   const addKnown = (people: readonly KnownPerson[] | undefined, score: number): void => {
     for (const person of people ?? []) {
-      const email = clean(person.email)
+      const email = candidate(person.email)
       if (!email || own.has(email)) continue
       const found = entry(email)
       found.score = Math.max(found.score, score)
@@ -168,9 +178,15 @@ export function matchAttendeeSuggestions(
   suggestions: readonly AttendeeSuggestion[],
   query: string,
   exclude: readonly string[] = [],
-  limit = 8
+  limit = 8,
+  rules?: AttendeeRules
 ): AttendeeSuggestion[] {
   const skip = new Set(exclude.map((email) => email.trim().toLowerCase()))
+  if (rules)
+    for (const address of exclude) {
+      const email = clean(address)
+      if (email) skip.add(aliasAddress(email, rules) ?? email)
+    }
   const q = fold(query.trim())
   const result: AttendeeSuggestion[] = []
   for (const suggestion of suggestions) {

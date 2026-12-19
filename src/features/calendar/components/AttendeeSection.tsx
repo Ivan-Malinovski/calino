@@ -1,3 +1,4 @@
+import { useConfigStore } from '@/store/configStore'
 import {
   useCallback,
   useEffect,
@@ -130,6 +131,7 @@ export function AttendeeSection({
   // Everyone met in an event or task, owning a shared calendar, or in the
   // address book, best first. Built only while the list is open, from what the
   // browser already holds: typing never makes a request.
+  const rules = useConfigStore((state) => state.attendeeSuggestions)
   const organizerEmail = organizer?.email
   const suggestions = useMemo((): AttendeeSuggestion[] => {
     if (!suggestionsOpen) return []
@@ -146,17 +148,20 @@ export function AttendeeSection({
       calendarOwners,
       contacts: contactPeople(contacts),
       ownAddresses,
+      rules,
     })
-  }, [suggestionsOpen, events, calendars, contacts, organizerEmail])
+  }, [suggestionsOpen, events, calendars, contacts, organizerEmail, rules])
 
   const matches = useMemo(
     () =>
       matchAttendeeSuggestions(
         suggestions,
         inputValue,
-        attendees.map((attendee) => attendee.email)
+        attendees.map((attendee) => attendee.email),
+        undefined,
+        rules
       ),
-    [suggestions, inputValue, attendees]
+    [suggestions, inputValue, attendees, rules]
   )
   const listShown = suggestionsOpen && matches.length > 0
   const activeOption = listShown && active >= 0 && active < matches.length ? active : -1

@@ -15,6 +15,10 @@
     "save": "Salva"
   },
   "ui": {
+    "waitingForTab": "Calino è aperto in un’altra scheda",
+    "tabHandoff": "Per proteggere le modifiche, puoi modificare il calendario in una sola scheda alla volta. Chiudi l’altra scheda e il calendario si aprirà qui automaticamente.",
+    "locateTab": "Evidenzia la scheda attiva",
+    "tabMarked": "Cerca ◆ Calino nella barra delle schede.",
     "errorBoundary": {
       "title": "Qualcosa è andato storto",
       "unexpected": "Si è verificato un errore imprevisto",

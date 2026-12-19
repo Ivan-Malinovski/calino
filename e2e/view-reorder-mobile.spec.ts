@@ -21,8 +21,8 @@ async function openGrid(page: Page): Promise<void> {
   await waitForStableGrid(page)
 }
 
-/** Journal and Contacts are off by default; the device this was reported
- *  from has all eight views, which is two full rows. */
+/** Journal and Contacts are off by default; enable all nine tiles so the
+ *  single tile in the third row is covered too. */
 async function seedAllViewsEnabled(page: Page): Promise<void> {
   await page.addInitScript(() => {
     const key = 'calino-settings'
@@ -168,7 +168,7 @@ test.describe('View switcher — mobile grid reordering', () => {
     await openGrid(page)
 
     const count = (await tileLabels(page)).length
-    expect(count).toBe(8)
+    expect(count).toBe(9)
 
     for (let index = 0; index < count; index++) {
       const centre = await hittableTileCentre(page, index)
@@ -217,7 +217,7 @@ test.describe('View switcher — mobile grid reordering', () => {
     expect(await tileLabels(page)).toEqual(before)
   })
 
-  test('dragging across several cells lands the dragged tile at the end', async ({ page }) => {
+  test('dragging across several cells lands the dragged tile at the end of its row', async ({ page }) => {
     // A drag commits a reorder per cell crossed. Each of those has to build
     // on the previous one; when they were all computed from drag-start state
     // instead, only the final step survived and the dragged tile never
@@ -226,7 +226,7 @@ test.describe('View switcher — mobile grid reordering', () => {
     await openGrid(page)
 
     const before = await tileLabels(page)
-    expect(before.length).toBe(8)
+    expect(before.length).toBe(9)
     const dragged = before[4]
 
     const from = await hittableTileCentre(page, 4)
@@ -234,7 +234,7 @@ test.describe('View switcher — mobile grid reordering', () => {
     await page.mouse.down()
     await expect(page.locator(`${GRID}[data-reorder-mode="true"]`)).toBeVisible()
 
-    // Step across the whole bottom row, cell by cell.
+    // Step across the whole second row, cell by cell.
     for (const index of [5, 6, 7]) {
       const cell = await hittableTileCentre(page, index)
       await page.mouse.move(cell.x, cell.y, { steps: 6 })
@@ -245,7 +245,7 @@ test.describe('View switcher — mobile grid reordering', () => {
     const expected = [...before]
     expected.splice(7, 0, expected.splice(4, 1)[0])
     await expect.poll(() => tileLabels(page)).toEqual(expected)
-    // The tile that was dragged is the one that ended up last.
+    // The tile that was dragged is the one that ended up last in its row.
     expect((await tileLabels(page))[7]).toBe(dragged)
   })
 

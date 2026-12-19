@@ -16,7 +16,8 @@
     "searchAriaLabel": "Cerca nelle impostazioni",
     "searchResults": "Risultati di ricerca nelle impostazioni",
     "noSearchResults": "Nessuna impostazione corrispondente trovata",
-    "clearSearch": "Cancella ricerca"
+    "clearSearch": "Cancella ricerca",
+    "about": "Informazioni"
   },
   "saved": "Salvato",
   "general": {
@@ -145,7 +146,7 @@
       "desc": "Mostra il calendario di un'attività al passaggio del mouse o con il focus della tastiera quando sono attivati più calendari di attività."
     },
     "hideCompletedTasks": {
-      "label": "Nascondi attività completate",
+      "label": "Nascondi attività completate o annullate",
       "desc": "Non mostrare le attività svolte nella griglia del calendario"
     },
     "reminders": "Promemoria",
@@ -165,6 +166,21 @@
   "calendar": {
     "title": "Calendario",
     "display": "Visualizzazione",
+    "schedulingHours": {
+      "label": "Orari di pianificazione",
+      "desc": "Scegli i giorni e gli orari per il tempo libero e i suggerimenti. Puoi comunque creare eventi a qualsiasi ora.",
+      "weekdays": "Dal lunedì al venerdì",
+      "weekends": "Fine settimana",
+      "invalid": "L’ora di inizio deve precedere quella di fine."
+    },
+    "todayEnabled": {
+      "label": "Vista Oggi",
+      "desc": "Mostra il riepilogo giornaliero nella navigazione."
+    },
+    "todayStartup": {
+      "label": "Apri Oggi all’avvio",
+      "desc": "Solo su questo dispositivo. Disattiva per ripristinare la vista abituale, inclusa Agenda sui telefoni."
+    },
     "defaultView": {
       "label": "Visualizzazione predefinita",
       "desc": "La vista mostrata quando apri l'app",
@@ -275,6 +291,10 @@
       "custom": "Personalizzato…",
       "customAriaLabel": "Valore personalizzato del promemoria predefinito",
       "customUnitAriaLabel": "Unità del promemoria predefinito personalizzato"
+    },
+    "overlapSuggestions": {
+      "label": "Suggerisci orari in caso di sovrapposizioni",
+      "desc": "Mostra orari liberi nell’editor senza impedire il salvataggio."
     }
   },
   "conflict": {
@@ -945,5 +965,28 @@
       "deleting": "Eliminazione…",
       "dismiss": "Ignora"
     }
+  },
+  "about": {
+    "title": "Novità di Calino",
+    "new": "Novità",
+    "meet": "Scopri Oggi",
+    "intro": "Agenda, attività e diario in un unico posto.",
+    "try": "Prova Oggi",
+    "decline": "No, grazie",
+    "hide": "Nascondi Oggi dalla navigazione",
+    "start": "La vista iniziale non cambia.",
+    "enable": "Attiva e apri",
+    "configure": "Configura",
+    "conflicts": "Esamina i conflitti di sincronizzazione",
+    "review": "Se una modifica offline è in conflitto con il server, confronta le due versioni nella barra laterale prima di scegliere.",
+    "previous": "Versioni precedenti",
+    "desktop": "Calino è disponibile per Windows e Linux. Puoi anche cercare nelle impostazioni.",
+    "zones": "Imposta il fuso orario per singoli eventi e riordina i calendari nella barra laterale.",
+    "update": "Calino {{version}} è disponibile.",
+    "reload": "Ricarica",
+    "wait": "Termina le modifiche e attendi la sincronizzazione prima di ricaricare.",
+    "offline": "Riconnettiti per ricaricare.",
+    "unreachable": "Installazione non raggiungibile. Riprova più tardi.",
+    "chunk": "Impossibile caricare la vista. Controlla la connessione e ricarica."
   }
 }

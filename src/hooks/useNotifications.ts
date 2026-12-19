@@ -117,6 +117,12 @@ export function useNotifications(): void {
   // replacing the setInterval-based polling below, which only runs while the
   // app is open and foregrounded (see the visibilitychange handling further
   // down) — that's fine on web but useless for a backgrounded mobile app.
+  // Keep this separate from event mutations. A sync while disabled must not
+  // keep clearing the OS queue. Also clear stale alarms on a disabled launch.
+  useEffect(() => {
+    if (Capacitor.isNativePlatform() && !enableNotifications) void cancelAllNativeReminders()
+  }, [enableNotifications])
+
   useEffect(() => {
     if (!Capacitor.isNativePlatform() || !enableNotifications) return
 

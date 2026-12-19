@@ -10,9 +10,12 @@ share the implementation in `src/`; Android-specific code lives under
 
 - The project is pre-1.0 and follows semver. The version in `package.json` is
   the single source of truth for web and Android builds.
-- Zustand stores persist most settings, calendar data, accounts, and contacts
-  in browser `localStorage`. Large raw iCalendar documents, attachments, and
-  contact photos use IndexedDB.
+- Zustand stores persist most settings and accounts in browser `localStorage`.
+  The event and contact caches (`calino-storage`, `calino-contacts`), raw
+  iCalendar documents, attachments, and contact photos use IndexedDB. The two
+  caches load asynchronously. `main.tsx` acquires exclusive tab ownership before
+  importing `foreground.tsx`, which waits for hydration before rendering. Keep
+  store imports out of the startup lock and waiting screen.
 - CalDAV and CardDAV traffic goes directly from the browser to the configured
   server unless an account proxy is configured. Webcal feeds and optional AI
   photo extraction are additional user-configured network integrations.
@@ -51,6 +54,31 @@ changes, internal refactors with no visible effect, and semantic-neutral CSS
 changes are exempt. E2E-specific fixtures, selectors, environment details, and
 gotchas are documented in [`e2e/AGENTS.md`](e2e/AGENTS.md).
 
+## Fast iteration
+
+Run only the smallest relevant tests during iteration; reserve broad checks
+for the final pass. `pnpm test:focus` takes explicit unit and/or Playwright
+files, rejects an empty selection and runs only west and Chromium (no retries).
+Use `--zones` for time-sensitive work, `-g pattern` for one case. Example:
+
+```bash
+pnpm test:focus src/lib/__tests__/cacheStorage.test.ts e2e/event-cache-storage.spec.ts
+```
+
+`pnpm test:changed --list` previews Vitest import dependents and edited browser
+specs against HEAD (including uncommitted changes). Drop `--list` to run; more
+than 12 unit files or 3 specs requires explicit `test:focus` selection. Add
+relevant browser specs explicitly for application changes. Dynamic imports,
+fixtures, deleted modules and config changes can escape dependency selection.
+
+Pure logic tests can start with `// @vitest-environment node` to skip jsdom
+and the browser setup. Leave this off tests relying on browser APIs, i18n or
+shared mocks. Full checks still cover both time zones and normal browser CI.
+
+The full release browser runner prebuilds once, then runs source-dependent
+specs separately (see `e2e/AGENTS.md`). Do not use the release runner for a
+focused change. Node 24+ is required for the Capacitor 9 CLI.
+
 ## Verification
 
 For user-visible changes, run the smallest focused check and the broader checks
@@ -63,3 +91,7 @@ the production build; it does not run E2E tests.
 push, tag, and create a release. Read its `--help` output and
 `docs/RELEASE_CHECKLIST.md` before using it. Docker and Android release details
 are in `docs/DOCKER.md` and `android/CLAUDE.md`.
+
+PR regression CI runs a small, fixed selection of west Vitest files and
+Chromium startup, editing, navigation and sync-queue tests. It does not
+replace targeted tests for the changed feature or full release checks.

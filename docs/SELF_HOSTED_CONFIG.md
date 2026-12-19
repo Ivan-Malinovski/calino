@@ -489,3 +489,34 @@ To test without config: delete `calino.config.json` from project root before bui
 - Preconfigured accounts and webcal subscriptions are read-only in the settings UI (can't delete or edit them)
 - Lock does not disconnect active CalDAV sessions in the current tab
 - Webcal subscriptions are always read-only in Calino regardless of config, same as manually-added ones
+
+## Attendee suggestions
+
+Add `attendeeSuggestions` to the same `calino.config.json` as any accounts:
+
+```json
+{
+  "version": 1,
+  "attendeeSuggestions": {
+    "hidden": ["noreply@calendar.example.com"],
+    "domainAliases": [
+      { "from": "calendar.example.com", "to": "example.com", "plusDomain": true }
+    ]
+  }
+}
+```
+
+Only an exact domain match is rewritten. Here `bob@calendar.example.com`
+becomes `bob@example.com`. With `plusDomain`, the first `+` supplies the
+new domain: `alice+example.org@calendar.example.com` becomes `alice@example.org`.
+Invalid results are dropped. Hidden addresses are checked before and after
+rewriting. Rules apply before ranking meeting participants, calendar owners
+and contacts, and when excluding your own and already-added addresses. They
+never rewrite typed addresses or stored events. Invalid entries log a warning.
+
+These rules require no master password and don't provision accounts. A runtime
+file replaces the entire bundle and is not cached; if unavailable only bundled
+rules apply. Android uses only the bundle. Docker protects the mounted file by
+default: sign in first or explicitly allow public access with
+`CALINO_CONFIG_ALLOW_PUBLIC=true`. Re-add this section by hand after using
+`/setup`, which does not generate it.

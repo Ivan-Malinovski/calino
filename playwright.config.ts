@@ -11,9 +11,17 @@ const DAV_PORT = Number(process.env.DAV_PORT ?? 8099)
 const IS_CI = !!process.env.CI
 const IS_PARALLEL_RUNNER = process.env.PLAYWRIGHT_PARALLEL_RUNNER === '1'
 
+// Only these specs import/intercept unbundled Vite source modules. Run them
+// separately in the release runner, never exclude them from the normal suite.
+const sourceSpecs =
+  /[\\/](carddav-incremental-sync|event-cache-storage|native-controls-theme|notifications)\.spec\.ts$/
+const bundled = process.env.E2E_PHASE === 'bundle'
+const source = process.env.E2E_PHASE === 'source'
+
 export default defineConfig({
   testDir: './e2e',
-  testIgnore: ['**/__*.template.ts'],
+  testIgnore: ['**/__*.template.ts', ...(bundled ? [sourceSpecs] : [])],
+  ...(source ? { testMatch: sourceSpecs } : {}),
   fullyParallel: true,
   forbidOnly: IS_CI,
   // Locally 1, not 0. CI has always retried twice, so a zero-retry local run
@@ -70,11 +78,13 @@ export default defineConfig({
   ],
   webServer: [
     {
-      // Vite refuses a second dev server per project, and the release runner
+      // Vite refuses a second dev or preview server per project, and the release runner
       // starts one per shard, each on its own port.
-      command: `CALINO_E2E_MOCK=1 pnpm dev --port ${PORT} --strictPort --bypass-lock`,
+      command: bundled
+        ? `CALINO_E2E_MOCK=1 pnpm preview --outDir .vite/e2e --port ${PORT} --strictPort --host localhost --bypass-lock`
+        : `CALINO_E2E_MOCK=1 pnpm dev --port ${PORT} --strictPort --bypass-lock`,
       url: BASE_URL,
-      reuseExistingServer: !IS_CI && !IS_PARALLEL_RUNNER,
+      reuseExistingServer: !IS_CI && !IS_PARALLEL_RUNNER && !bundled,
       timeout: 120_000,
       stdout: 'ignore',
       stderr: 'pipe',
@@ -87,7 +97,7 @@ export default defineConfig({
       // to cover private-network DAV from a self-hosted build.
       command: `node e2e/fixtures/dav-server.mjs`,
       url: `http://localhost:${DAV_PORT}/good/`,
-      reuseExistingServer: !IS_CI && !IS_PARALLEL_RUNNER,
+      reuseExistingServer: !IS_CI && !IS_PARALLEL_RUNNER && !bundled,
       timeout: 30_000,
       stdout: 'ignore',
       stderr: 'pipe',

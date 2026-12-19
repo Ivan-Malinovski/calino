@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, it, expect } from 'vitest'
 import { positionEvents } from '../eventPositioning'
 import { makeEvent, eventTimeRange } from './fixtures'

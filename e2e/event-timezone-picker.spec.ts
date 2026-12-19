@@ -43,8 +43,8 @@ async function seed(page: Page, events: object[] = []): Promise<void> {
 }
 
 async function storedEvent(page: Page, title: string) {
-  return page.evaluate((title) => {
-    const parsed = JSON.parse(localStorage.getItem('calino-storage') ?? '{}')
+  return page.evaluate(async (title) => {
+    const parsed = JSON.parse((await window.readStored('calino-storage')) ?? '{}')
     return (parsed.state?.events ?? []).find((event: { title: string }) => event.title === title)
   }, title)
 }

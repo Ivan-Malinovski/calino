@@ -1,3 +1,5 @@
+import { completionFeedback } from '../lib/taskFeedback'
+import { isClosed } from '@/lib/taskStatus'
 import { categoryStyleProps } from '@/lib/categoryStylePresentation'
 import { useCategoryEventStyle } from '@/hooks/useCategoryEventStyle'
 import { CategoryStyleTitle } from '@/components/common/CategoryEventStyle'
@@ -529,9 +531,11 @@ export const EventCard = React.memo(function EventCard({
   const handleCheckboxClick = async (e: React.MouseEvent): Promise<void> => {
     e.stopPropagation()
     if (isReadOnlyCalendar) return
+    const control = e.currentTarget
     const newCompleted = !event.completed
     try {
       await completeTaskAndSync(event, newCompleted, {
+        onCompleted: completionFeedback(control),
         completeTask,
         completeTaskOccurrence,
           updateCalDAVEvent,
@@ -560,11 +564,11 @@ export const EventCard = React.memo(function EventCard({
           isTask
             ? event.isAllDay
               ? t('modals.eventCard.allDayAriaLabel', {
-                  title: event.title,
+                  title: event.taskStatus === 'CANCELLED' ? event.title + ' · ' + t('ui.task.cancelled') : event.title,
                   subtask: isSubtask ? t('modals.eventCard.subtaskSuffix') : '',
                 })
               : t('modals.eventCard.taskAriaLabel', {
-                  title: event.title,
+                  title: event.taskStatus === 'CANCELLED' ? event.title + ' · ' + t('ui.task.cancelled') : event.title,
                   subtask: isSubtask ? t('modals.eventCard.subtaskSuffix') : '',
                   completed: event.completed ? t('modals.eventCard.completedSuffix') : '',
                   due: event.dueDate
@@ -594,7 +598,7 @@ export const EventCard = React.memo(function EventCard({
                 : t('modals.eventCard.clickToEditRecurring'),
             }
           : {})}
-        className={`${styles.card} ${compact ? styles.compact : ''} ${isCurrentDragging || isDragging ? styles.dragging : ''} ${isResizing ? styles.resizing : ''} ${hideTopRadius ? styles.noTopRadius : ''} ${isTask ? styles.task : ''} ${isSubtask && monthView ? styles.subtask : ''} ${event.completed ? styles.completed : ''} ${event.completed ? styles.isDone : ''} ${isMobileMonth ? styles.mobileMonth : ''} ${monthView ? styles.monthView : ''} ${transparent ? styles.transparent : ''} ${isMultiDay ? styles.multiDay : ''} ${isFragmentMiddle ? styles.fragmentMiddle : ''} ${isFragmentFirst ? styles.fragmentFirst : ''} ${isFragmentLast ? styles.fragmentLast : ''} ${hasFragmentTitle ? styles.fragmentTitle : ''} ${dotMode ? styles.dot : ''} ${isTight ? styles.tight : ''} ${event.isFragment && isSharedHovered ? styles.hovered : ''} ${disableDirectEdit ? styles.noDrag : ''}`}
+        className={`${styles.card} ${compact ? styles.compact : ''} ${isCurrentDragging || isDragging ? styles.dragging : ''} ${isResizing ? styles.resizing : ''} ${hideTopRadius ? styles.noTopRadius : ''} ${isTask ? styles.task : ''} ${isSubtask && monthView ? styles.subtask : ''} ${isClosed(event) ? styles.completed : ''} ${isClosed(event) ? styles.isDone : ''} ${isMobileMonth ? styles.mobileMonth : ''} ${monthView ? styles.monthView : ''} ${transparent ? styles.transparent : ''} ${isMultiDay ? styles.multiDay : ''} ${isFragmentMiddle ? styles.fragmentMiddle : ''} ${isFragmentFirst ? styles.fragmentFirst : ''} ${isFragmentLast ? styles.fragmentLast : ''} ${hasFragmentTitle ? styles.fragmentTitle : ''} ${dotMode ? styles.dot : ''} ${isTight ? styles.tight : ''} ${event.isFragment && isSharedHovered ? styles.hovered : ''} ${disableDirectEdit ? styles.noDrag : ''}`}
         onContextMenu={handleContextMenu}
         onClick={handleClick}
         // role="button" requires Enter and Space activation for keyboard
@@ -654,13 +658,14 @@ export const EventCard = React.memo(function EventCard({
         {isTask && (
           <button
             className={`${styles.checkbox} ${styles.taskCheckbox}`}
+            data-status={event.taskStatus}
             onClick={handleCheckboxClick}
             disabled={isReadOnlyCalendar}
-            aria-label={t('modals.eventCard.toggleCompletion')}
+            aria-label={event.taskStatus === 'CANCELLED' ? t('ui.task.reopen') : t('modals.eventCard.toggleCompletion')}
           >
-            {event.completed ? (
+            {isClosed(event) ? (
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                <path d="M5 13l4 4L19 7" strokeLinecap="round" strokeLinejoin="round" />
+                <path d={event.taskStatus === 'CANCELLED' ? 'M3 21L21 3' : 'M5 13l4 4L19 7'} strokeLinecap="round" strokeLinejoin="round" />
               </svg>
             ) : null}
           </button>
@@ -1039,7 +1044,7 @@ function arePropsEqual(prev: EventCardProps, next: EventCardProps): boolean {
     a.start === b.start &&
     a.end === b.end &&
     a.isAllDay === b.isAllDay &&
-    a.completed === b.completed &&
+    a.completed === b.completed && a.taskStatus === b.taskStatus &&
     a.location === b.location &&
     a.type === b.type &&
     a.color === b.color &&

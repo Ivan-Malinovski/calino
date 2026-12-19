@@ -4,11 +4,11 @@ import { useNavigate, useLocation } from 'react-router'
 import { motion, useMotionValue, animate, type PanInfo } from 'framer-motion'
 import { useTranslation } from 'react-i18next'
 import { useCalendarStore } from '@/store/calendarStore'
-import { useSettingsStore } from '@/store/settingsStore'
+import { useVisibleViews } from '../../useOrderedViews'
 import { hapticIfEnabled } from '@/lib/haptics'
 import { useTextInputFocused } from '@/hooks/useTextInputFocused'
 import { useReducedMotion } from '@/hooks/useReducedMotion'
-import { VIEW_LABEL_KEYS, VIEW_ROUTES, URL_TO_VIEW, ALL_VIEWS } from '../../viewRoutes'
+import { VIEW_LABEL_KEYS, VIEW_ROUTES, URL_TO_VIEW } from '../../viewRoutes'
 import type { ViewType } from '@/types'
 import { NavExpandedGrid } from './NavExpandedGrid'
 import { NavCreateDrawer } from './NavCreateDrawer'
@@ -36,9 +36,6 @@ export function FloatingNavPill({
   const location = useLocation()
   const currentView = useCalendarStore((state) => state.currentView)
   const setCurrentView = useCalendarStore((state) => state.setCurrentView)
-  const journalEnabled = useSettingsStore((state) => state.journalEnabled)
-  const contactsEnabled = useSettingsStore((state) => state.contactsEnabled)
-
   // On-screen keyboard opening resizes the visual viewport, which drags a
   // `position: fixed` bottom pill up the screen along with it — there's
   // nothing useful for it to do while typing (e.g. a /journal entry), so
@@ -57,7 +54,7 @@ export function FloatingNavPill({
   // a quick selector. On any other route (e.g. /settings, /year, /day,
   // /tasks, /journal, /contacts) those buttons aren't useful — the user
   // picks a view via the "..." menu's expanded grid instead, which already
-  // lists all 8 views.
+  // lists all enabled views.
   const isOnBaseRoute =
     location.pathname === '/month' ||
     location.pathname === '/week' ||
@@ -299,9 +296,7 @@ export function FloatingNavPill({
   // Swiping the collapsed pill steps through ALL views (not just the 3 base
   // ones shown inline), in the same order as the "..." expanded grid, and
   // works from any route — so e.g. /agenda -> /year -> /day.
-  const swipeViews = ALL_VIEWS.filter(
-    (v) => (journalEnabled || v.value !== 'journal') && (contactsEnabled || v.value !== 'contacts')
-  )
+  const swipeViews = useVisibleViews()
   const swipeActiveView = URL_TO_VIEW[location.pathname] ?? currentView
   const swipeActiveIndex = swipeViews.findIndex(
     (v) => swipeActiveView === v.value || (v.value === 'week' && swipeActiveView === '3day')

@@ -41,6 +41,7 @@ export interface CalendarOwner {
 }
 
 export interface CalDAVCalendar {
+  taskStatusVersion?: number
   id: string
   accountId?: string // Set by caller, not by CalDAV client
   url: string
@@ -108,6 +109,10 @@ export interface PendingChange {
   data?: string
   timestamp: string
   retryCount: number
+  /** Keep guarding the local edit but pause automatic retries until re-edited or retried. */
+  conflict?: boolean
+  /** Explicit approval applies only to the exact version reviewed. */
+  reviewed?: boolean
 }
 
 /** Payload of a `move` pending change (JSON-encoded in `PendingChange.data`). */

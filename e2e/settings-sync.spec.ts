@@ -31,7 +31,7 @@ const MOCK_SETTINGS_CAL_PATH = '/mock-caldav/dav/calendars/user/calino-settings/
 const MOCK_SETTINGS_FILENAME = 'calino-settings.ics'
 
 /**
- * Build a settings VEVENT in the exact wire format Calino produces
+ * Build a settings VEVENT in the legacy epoch-zero format Calino still reads
  * (so the mock round-trip is realistic). The UID is the literal
  * `calino-settings` per R1.22.
  */
@@ -194,7 +194,9 @@ test.describe('CalDAV settings sync', () => {
     // the mock, but it is empty.
 
     await gotoSettings(page)
+    const write = page.waitForRequest(req => req.method() === 'PUT' && req.url().endsWith(MOCK_SETTINGS_FILENAME))
     await enableSyncForAccount(page, 'Mock Radicale')
+    expect((await write).postData()).toContain('DTSTART:19700101T000001Z')
 
     // The softer wording is required; the strong "settings found" claim
     // would be a false positive.

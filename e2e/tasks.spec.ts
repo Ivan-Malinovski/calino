@@ -262,6 +262,8 @@ test('month task cards and task surfaces expose subtask completion controls', as
   await expect(preview).toBeVisible()
   const previewChildCheckbox = preview.locator('[data-component="task-preview-subtask-checkbox"]')
   await previewChildCheckbox.check()
+  // Completing the child also completes its descendant, but earns one burst.
+  await expect(page.locator('[data-component="task-completion-burst"] svg')).toBeVisible()
   await expect(previewChildCheckbox).toBeChecked()
 
   await preview.getByRole('button', { name: 'Open task' }).click()
@@ -274,7 +276,7 @@ test('month task cards and task surfaces expose subtask completion controls', as
 
   await page.reload()
   await page.goto('/tasks')
-  await page.locator('main').getByRole('button', { name: 'Done' }).click()
+  await page.locator('main').getByRole('button', { name: 'Closed' }).click()
   await expect(
     page
       .locator('[data-component="task-row"]')

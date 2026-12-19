@@ -1,3 +1,5 @@
+import { useTaskHolds } from '../hooks/useTaskRows'
+import { isClosed } from '@/lib/taskStatus'
 import type { CSSProperties, JSX } from 'react'
 import React, { useMemo, useState, useRef, useCallback, useEffect, useLayoutEffect } from 'react'
 import { useNavigate } from 'react-router'
@@ -87,7 +89,8 @@ import { useContextMenuStore } from '@/store/contextMenuStore'
 import { useRovingGrid } from '@/hooks/useRovingGrid'
 import { AgendaView } from './AgendaView'
 import { DayView } from './DayView'
-import type { CalendarEvent, ViewType } from '@/types'
+import { VIEW_ROUTES } from '../viewRoutes'
+import type { CalendarEvent } from '@/types'
 import { getJournalDates, getTasksForDay } from '@/store/calendarStore'
 import { hasDueTime } from '@/lib/events'
 import { isWeekScopedTask, weekScopedTasksInRange } from '@/lib/weekTasks'
@@ -155,18 +158,6 @@ const journalIndicatorIcon = (
   </svg>
 )
 
-const VIEW_ROUTES: Record<ViewType, string> = {
-  month: '/month',
-  year: '/year',
-  week: '/week',
-  '3day': '/3day',
-  day: '/day',
-  agenda: '/agenda',
-  todo: '/tasks',
-  journal: '/journal',
-  contacts: '/contacts',
-}
-
 /**
  * How long after a scroll that the content consumed to keep ignoring the wheel
  * for navigation. Covers the momentum tail of a trackpad flick, which keeps
@@ -206,6 +197,7 @@ export function CalendarGrid(): JSX.Element {
   const compressPastWeeks = useSettingsStore((state) => state.compressPastWeeks ?? false)
   const monthViewEventLimit = useSettingsStore((state) => state.monthViewEventLimit ?? 0)
   const showWeekNumbers = useSettingsStore((state) => state.showWeekNumbers)
+  const holds = useTaskHolds()
   const hideCompletedTasksInMonthView = useSettingsStore(
     (state) => state.hideCompletedTasksInMonthView ?? true
   )
@@ -711,7 +703,7 @@ export function CalendarGrid(): JSX.Element {
           // filed by due date they'd read as due that Sunday. They live in the
           // row's gutter badge instead.
           !isWeekScopedTask(event) &&
-          !(hideCompletedTasksInMonthView && event.completed) &&
+          !(hideCompletedTasksInMonthView && isClosed(event) && !holds.has(event.recurrenceMasterId ?? event.id)) &&
           (selectedCategoryNames.length === 0 ||
             event.categories?.some((c) => selectedCategoryNames.includes(c)))
       )
@@ -720,7 +712,7 @@ export function CalendarGrid(): JSX.Element {
       if (dayTasks.length > 0) map.set(dayKey, dayTasks.sort(compareDayEvents))
     }
     return map
-  }, [days, events, calendars, hideCompletedTasksInMonthView, selectedCategoryNames])
+  }, [days, events, calendars, hideCompletedTasksInMonthView, selectedCategoryNames, holds])
 
   // Each week row's "sometime this week" tasks, filtered the way the month's
   // day cells filter tasks so the badge count agrees with the rest of the grid.
@@ -738,12 +730,12 @@ export function CalendarGrid(): JSX.Element {
         allowedCalendarIds
       ).filter(
         (task) =>
-          !(hideCompletedTasksInMonthView && task.completed) &&
+          !(hideCompletedTasksInMonthView && isClosed(task) && !holds.has(task.id)) &&
           (selectedCategoryNames.length === 0 ||
             task.categories?.some((c) => selectedCategoryNames.includes(c)))
       )
     )
-  }, [numWeeks, days, events, calendars, hideCompletedTasksInMonthView, selectedCategoryNames])
+  }, [numWeeks, days, events, calendars, hideCompletedTasksInMonthView, selectedCategoryNames, holds])
 
   // The gutter is the week numbers' column, but it also carries the week-task
   // badges. With numbers off it stays (slimmer) whenever any week task exists,

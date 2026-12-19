@@ -422,6 +422,7 @@
     background 0.12s ease;
 }
 
+.searchResult[aria-selected='true'],
 .searchResult:hover,
 .searchResult:focus-visible {
   outline: none;

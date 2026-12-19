@@ -13,6 +13,9 @@
 		-Server
 	}
 
+	@deployment path /calino-version.json
+	header @deployment Cache-Control "no-store"
+
 	@assets path /assets/*
 	header @assets Cache-Control "public, immutable"
 
@@ -96,7 +99,11 @@
 
 	handle {
 		root * /srv
-		try_files {path} /index.html
+		# Never serve (and immutably cache) the HTML shell as a missing chunk.
+		@routes not path /assets/* /calino-version.json
+		try_files @routes {path} /index.html
+		@html path /index.html /
+		header @html Cache-Control "no-cache"
 		file_server
 	}
 

@@ -5,6 +5,7 @@ import type { Page } from '@playwright/test'
 // accountStorage.ts (`calino_caldav_accounts`), calendarStore.ts (`calino-storage`).
 // Keep them in sync here.
 export const STORAGE_KEYS = {
+  discovery: 'calino-discovery',
   settings: 'calino-settings',
   credentials: 'calino_caldav_credentials',
   accounts: 'calino_caldav_accounts',
@@ -13,6 +14,47 @@ export const STORAGE_KEYS = {
   contacts: 'calino-contacts',
   cookieConsent: 'calino_cookie_notice',
 } as const
+
+declare global {
+  interface Window {
+    /**
+     * A persisted store as raw JSON. The event and contact caches live in
+     * IndexedDB; a value still in localStorage is a seed the app has not taken
+     * over yet, so it comes first. Installed by `clearState`.
+     */
+    readStored: (key: string) => Promise<string | null>
+  }
+}
+
+export async function installStoredReader(page: Page): Promise<void> {
+  await page.addInitScript(() => {
+    window.readStored = async (key: string): Promise<string | null> => {
+      const local = localStorage.getItem(key)
+      if (local !== null) return local
+      // Opening a missing database would create it ahead of the app.
+      const databases = await indexedDB.databases()
+      if (!databases.some(({ name }) => name === 'calino-cache')) return null
+      return new Promise((resolve, reject) => {
+        const open = indexedDB.open('calino-cache')
+        open.onerror = () => reject(open.error)
+        open.onsuccess = () => {
+          const db = open.result
+          if (!db.objectStoreNames.contains('entries')) {
+            db.close()
+            resolve(null)
+            return
+          }
+          const request = db.transaction('entries').objectStore('entries').get(key)
+          request.onerror = () => reject(request.error)
+          request.onsuccess = () => {
+            db.close()
+            resolve((request.result as { value: string } | undefined)?.value ?? null)
+          }
+        }
+      })
+    }
+  })
+}
 
 interface ContactSeed {
   /** vCard UID. `Contact.id` IS the UID, so this is what RELATED/MEMBER reference. */
@@ -210,6 +252,7 @@ export async function seedJournal(page: Page, seed: JournalSeed): Promise<void> 
  * reload to verify localStorage round-trips.)
  */
 export async function clearState(page: Page): Promise<void> {
+  await installStoredReader(page)
   await page.addInitScript((keys: typeof STORAGE_KEYS) => {
     // Use sessionStorage as the one-shot flag — it survives `page.reload()`
     // but is cleared when the test ends (or the browser tab is closed).
@@ -232,6 +275,10 @@ export async function clearState(page: Page): Promise<void> {
         monthViewEventLimit: 3,
       }
       localStorage.setItem(keys.settings, JSON.stringify(parsed))
+      // Ordinary fixtures represent users of this release, not an upgrade.
+      localStorage.setItem(keys.discovery, JSON.stringify({
+        lastSeenVersion: '0.44.0', upgraded: false, features: { today: 'included' },
+      }))
       localStorage.setItem(keys.cookieConsent, 'dismissed')
     } catch {
       /* noop */

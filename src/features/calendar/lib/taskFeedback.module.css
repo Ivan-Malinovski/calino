@@ -1,0 +1,63 @@
+/* AgentWiki's check, ring and eight sparks, sized for Calino's task circles. */
+.burst {
+  --out: cubic-bezier(0.22, 1, 0.36, 1);
+  position: fixed;
+  pointer-events: none;
+  z-index: 10001;
+  width: 0;
+  height: 0;
+  color: var(--color-success);
+}
+.burst::before,
+.burst svg,
+.burst i {
+  position: absolute;
+  border-radius: 50%;
+}
+.burst::before {
+  content: '';
+  inset: -14px;
+  border: 2px solid;
+  animation: ring 520ms var(--out) both;
+}
+.burst svg {
+  inset: -10px;
+  width: 20px;
+  height: 20px;
+  background: currentColor;
+  animation: pop 420ms cubic-bezier(0.34, 1.4, 0.64, 1) both, fade 160ms 420ms ease-out forwards;
+}
+.burst path {
+  fill: none;
+  stroke: var(--color-bg);
+  stroke-width: 2.2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-dasharray: 16;
+  animation: draw 300ms 60ms var(--out) both;
+}
+.burst i {
+  inset: -3px;
+  background: currentColor;
+  animation: spark 620ms var(--out) both;
+}
+.burst i:nth-of-type(3n + 1) { background: var(--accent); }
+.burst i:nth-of-type(3n + 2) { background: #e8a317; }
+@keyframes pop {
+  from { transform: scale(0.8); }
+  45% { transform: scale(1.35); }
+  to { transform: scale(1); }
+}
+@keyframes draw { from { stroke-dashoffset: 16; } to { stroke-dashoffset: 0; } }
+@keyframes fade { to { opacity: 0; } }
+@keyframes ring {
+  from { transform: scale(0.4); opacity: 0.9; }
+  to { transform: scale(1.8); opacity: 0; }
+}
+@keyframes spark {
+  from { transform: rotate(var(--turn)) translateY(-8px) scale(1.1); opacity: 1; }
+  to { transform: rotate(var(--turn)) translateY(-26px) scale(0.2); opacity: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .burst { display: none; }
+}

@@ -35,7 +35,7 @@ function stubFetch(routes: Record<string, StubbedResponse>): ReturnType<typeof v
     const method = (init?.method ?? 'GET').toUpperCase()
     const route = routes[method] ?? { status: 207, body: MULTISTATUS }
     if (route.throws) throw route.throws
-    return new Response(route.body ?? MULTISTATUS, {
+    return new Response(route.status === 204 ? null : (route.body ?? MULTISTATUS), {
       status: route.status ?? 207,
       headers: route.headers ?? {},
     })
@@ -183,7 +183,7 @@ describe('runDiagnostics', () => {
         const method = (init?.method ?? 'GET').toUpperCase()
         if (method === 'GET') {
           const route = gets[new URL(String(url)).pathname] ?? { status: 404 }
-          return new Response(route.body ?? '', {
+          return new Response(route.status === 204 ? null : (route.body ?? ''), {
             status: route.status ?? 200,
             headers: route.headers ?? {},
           })
@@ -394,6 +394,31 @@ describe('runDiagnostics', () => {
     )
     expect(deletes).toHaveLength(1)
   })
+
+  it.each(['caldav', 'carddav'] as const)(
+    'reports failed %s cleanup instead of claiming success',
+    async (kind) => {
+      stubFetch({
+        PROPFIND: {
+          status: 207,
+          body:
+            kind === 'caldav'
+              ? MULTISTATUS
+              : MULTISTATUS.replace('caldav', 'carddav').replace('c:calendar', 'c:addressbook'),
+        },
+        PUT: { status: 201, headers: { ETag: '"new"' }, body: '' },
+        DELETE: { status: 403, body: '' },
+        GET: { status: 200, headers: { ETag: '"a"' } },
+      })
+      const report = await runDiagnostics({ ...OPTS, kind, includeWriteTest: true })
+      expect(report.checks.filter((c) => c.id === 'write-roundtrip')).toEqual([
+        expect.objectContaining({
+          status: 'warn',
+          detail: expect.stringMatching(/HTTP 403.*manually/),
+        }),
+      ])
+    }
+  )
 
   it('still deletes the temporary resource when the ETag is missing', async () => {
     const fetchMock = stubFetch({

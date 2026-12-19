@@ -159,15 +159,14 @@
   .main[data-view='month'],
   .main[data-view='agenda'],
   .main[data-view='year'],
-  .main[data-view='todo'] {
+  .main[data-view='todo'],
+  .main[data-view='journal'] {
     padding-bottom: 0;
   }
 
-  /* Journal's narrow editor is a full-screen surface. Let it extend behind
-     the floating pill while it is open; the list-only state keeps the normal
-     clearance so its last row remains reachable. */
-  .main[data-view='journal']:has([data-component='journal-editor']) {
-    padding-bottom: 0;
+  /* Keep the last journal entry reachable, without a permanent empty strip. */
+  .main[data-view='journal'] [data-component='journal-list-scroll'] {
+    padding-bottom: calc(84px + var(--safe-area-bottom));
   }
 
   /* The pill hides itself while a text input is focused (see

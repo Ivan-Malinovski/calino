@@ -12,7 +12,10 @@ import type { CalendarEvent } from '@/types'
  * old calendar — the very revert #86 is about. So every member of a move is
  * guarded, not just the id the change is filed under.
  */
-export function pendingGuardedEventIds(changes: PendingChange[]): Set<string> {
+export function pendingGuardedEventIds(
+  changes: PendingChange[],
+  events: CalendarEvent[] = []
+): Set<string> {
   const ids = new Set<string>()
 
   for (const change of changes) {
@@ -20,7 +23,28 @@ export function pendingGuardedEventIds(changes: PendingChange[]): Set<string> {
     if (!change.data) continue
 
     try {
-      if (change.type === 'move') {
+      if (change.type === 'update') {
+        // Replay reconstructs the resource from live siblings. A detached
+        // exception also depends on its master on split-resource servers.
+        const event = JSON.parse(change.data) as CalendarEvent
+        for (const candidate of events) {
+          if (candidate.calendarId !== change.calendarId || candidate.type !== event.type) continue
+          if (
+            (event.resourceHref && candidate.resourceHref === event.resourceHref) ||
+            (event.recurrenceId &&
+              !candidate.recurrenceId &&
+              (candidate.id === event.recurrenceMasterId ||
+                (event.uid && candidate.uid === event.uid))) ||
+            (!event.recurrenceId &&
+              candidate.recurrenceId &&
+              !candidate.resourceHref &&
+              (candidate.recurrenceMasterId === event.id ||
+                candidate.uid === (event.uid || event.id)))
+          ) {
+            ids.add(candidate.id)
+          }
+        }
+      } else if (change.type === 'move') {
         const parsed = JSON.parse(change.data) as MovePendingData
         for (const event of parsed.events ?? []) {
           const id = (event as CalendarEvent | undefined)?.id

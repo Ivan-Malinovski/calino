@@ -42,6 +42,24 @@ jobs:
             exit 1
           fi
 
+      # Passing tagName makes Tauri update the existing release with an empty
+      # body. Use the upload-only path, including for manual rebuilds.
+      - name: Resolve existing release ID
+        id: release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RELEASE_ID: ${{ github.event.release.id }}
+        run: |
+          if [[ -z "$RELEASE_ID" ]]; then
+            RELEASE_ID=$(gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json databaseId --jq .databaseId)
+          fi
+          if [[ ! "$RELEASE_ID" =~ ^[1-9][0-9]*$ ]]; then
+            echo "::error::Expected an existing GitHub release for $TAG"
+            exit 1
+          fi
+          echo "id=$RELEASE_ID" >> "$GITHUB_OUTPUT"
+
       - name: Install Linux build dependencies
         if: runner.os == 'Linux'
         run: |
@@ -55,7 +73,7 @@ jobs:
       - name: Setup Node
         uses: actions/setup-node@v7
         with:
-          node-version: '22'
+          node-version: '24'
           cache: 'pnpm'
 
       - name: Setup Rust
@@ -73,12 +91,12 @@ jobs:
 
       - name: Build and attach installers
         id: tauri
-        uses: tauri-apps/tauri-action@v0
+        uses: tauri-apps/tauri-action@v1
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         with:
           projectPath: desktop
-          tagName: ${{ env.TAG }}
+          releaseId: ${{ steps.release.outputs.id }}
 
       - name: Attach portable Windows executable
         if: runner.os == 'Windows'

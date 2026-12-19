@@ -1,3 +1,4 @@
+import { DEFAULT_SCHEDULING_HOURS } from '@/lib/schedulingHours'
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { act } from '@testing-library/react'
 import { renderHook } from '@/test/caldavRender'
@@ -208,6 +209,14 @@ vi.mock('@/store/settingsStore', () => ({
       useCategoryColors: true,
       showEventIcons: true,
       categoryStyleRules: [],
+      todayEnabled: true,
+      overlapSuggestions: true,
+      todayMotion: true,
+      todayLocation: null,
+      todayStartup: false,
+      todaySouthernSeasons: false,
+      todayHiddenSections: [],
+      schedulingHours: DEFAULT_SCHEDULING_HOURS,
       journalEnabled: false,
       contactsEnabled: false,
       taskDueDateReminders: true,

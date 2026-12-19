@@ -1,3 +1,4 @@
+import { completionFeedback } from '../lib/taskFeedback'
 import { type JSX, useRef, useEffect, useState, useCallback, useMemo } from 'react'
 import { createPortal } from 'react-dom'
 import { format, parseISO, isSameDay } from 'date-fns'
@@ -174,11 +175,12 @@ export function EventPreviewPopup({
     setTaskCompleted(Boolean(currentTask.completed))
   }, [currentTask.completed, currentTask.id])
 
-  const handleTaskCompletion = async (task: CalendarEvent): Promise<void> => {
+  const handleTaskCompletion = async (task: CalendarEvent, control: Element): Promise<void> => {
     if (calendars.find((calendar) => calendar.id === task.calendarId)?.readOnly === true) return
-    if (task.id === currentTask.id) setTaskCompleted(!task.completed)
+    if (task.id === currentTask.id) setTaskCompleted(!task.completed && task.taskStatus !== 'CANCELLED')
     try {
       await completeTaskAndSync(task, !task.completed, {
+        onCompleted: completionFeedback(control),
         completeTask,
         completeTaskOccurrence,
           updateCalDAVEvent,
@@ -1104,7 +1106,12 @@ export function EventPreviewPopup({
                 </div>
 
                 <div className={styles.content} ref={scrollRef}>
-                  {isTask && (
+                  {isTask && currentTask.taskStatus === 'CANCELLED' && (
+                    <button className={styles.taskCompletion} disabled={isReadOnlyCalendar} onClick={(e) => void handleTaskCompletion(currentTask, e.currentTarget)}>
+                      ⊘ {t('ui.task.cancelled')} · {t('ui.task.reopen')}
+                    </button>
+                  )}
+                  {isTask && currentTask.taskStatus !== 'CANCELLED' && (
                     <label
                       className={styles.taskCompletion}
                       data-component="task-preview-completion"
@@ -1113,7 +1120,7 @@ export function EventPreviewPopup({
                         type="checkbox"
                         checked={taskCompleted}
                         disabled={isReadOnlyCalendar}
-                        onChange={() => void handleTaskCompletion(currentTask)}
+                        onChange={(e) => void handleTaskCompletion(currentTask, e.currentTarget)}
                         aria-label={
                           taskCompleted
                             ? t('modals.eventPreview.markIncomplete', { title: currentTask.title })
@@ -1148,7 +1155,7 @@ export function EventPreviewPopup({
                               calendars.find((calendar) => calendar.id === subtask.calendarId)
                                 ?.readOnly === true
                             }
-                            onChange={() => void handleTaskCompletion(subtask)}
+                            onChange={(e) => void handleTaskCompletion(subtask, e.currentTarget)}
                             aria-label={
                               subtask.completed
                                 ? t('modals.eventPreview.markIncomplete', { title: subtask.title })

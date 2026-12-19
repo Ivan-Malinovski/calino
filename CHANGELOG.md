@@ -4,15 +4,63 @@ All notable changes to Calino will be documented in this file.
 
 ## [Unreleased]
 
+## [0.45.0] - 2026-12-19
+
+### Meet Today
+
+See your schedule, free time, tasks, journal and a preview of tomorrow in one place. Today **never replaces your startup view** unless you explicitly choose it on this device. Try it from the view bar, or turn it off under Settings → Calendar.
+
+- **Follow your day.** See when to leave, track ongoing appointments, expand earlier events and set aside time for tasks. Right-click or long-press any card to customize Today.
+
+- **25 illustrated landscapes** change with the light and seasons. Optional animations, local sunrise and sunset calculations and artwork inspired by visible events run on your device. Coordinates stay on that device.
+
+- **Scheduling hours** let you choose weekday and weekend time ranges, include the full day or skip individual days. Overlap suggestions in the event editor are independent, opt-in for existing installations and never block saving.
+
 ### Added
+
+- **What’s new** in Settings → About highlights recent changes. Upgrading users can try Today, dismiss the introductory card or hide the view entirely. Your existing view order is preserved and Today never becomes your startup view unless you explicitly choose it on this device.
+
+- **Self-hosted updates** now offer a manual reload when a newer version is available, with recovery for missing views and safeguards for editors and pending offline changes.
+
+- **Review offline sync conflicts from the sidebar.** Compare your changes with the server copy and choose which to keep, even for a task or event you deleted offline. If the server copy changes again during review, Calino asks you to review it again before overwriting it (#340).
+
+- Cancel and reopen tasks, individual occurrences or whole series without deleting them (#311). Rolling calendars support whole-series cancellation only.
+
+- Deployments can hide or alias attendee suggestions in runtime configuration without rewriting typed addresses (#250).
 
 - **The day and week grids highlight half-hour slots.** Hovering an empty time slot highlights the 30 minutes under the pointer instead of the whole hour, and clicking or dragging there starts the new event at :00 or :30, as Google Calendar does.
 
+### Changed
+
+- Checking off a task now draws a checkmark with a quick burst of sparks. The effect respects reduced motion and never delays saving.
+
+- Opening Calino in a second tab now shows a waiting screen instead of an error. Highlight the active tab to find it, or close it to continue automatically in the waiting tab.
+
+- Navigate Settings search results with ↑ and ↓, then press Enter to open the selected setting. In Year view, use the arrow keys to move by day or week, with full date labels for screen readers.
+
+- Sync conflict comparisons show localized dates and mark differing fields on both copies.
+
+- **The Android app now requires Android 8.0 or later** (API 26), up from Android 7.0. The app now uses Capacitor 9 (#339).
+
+- **Event and journal editors show linked items as compact chips.** Search for tasks and events on the same day when adding a link. The event editor also supports keyboard navigation for travel duration (#322).
+
+- **For contributors:** The Playwright release runner builds the app once for browser shards and runs tests that need source modules separately. Pull requests now run focused Vitest and Chromium regression checks (#340).
+
 ### Fixed
+
+- Add an event on an empty Agenda day or expand a free range to pick a date. Free ranges count both endpoints, and adding from an empty month uses the selected date instead of today.
+
+- Store calendar events and contacts in IndexedDB to keep large accounts and offline edits across reloads (#336).
+
+- Settings sync works with Baïkal on PostgreSQL (#337). DAV diagnostics now warn if a test event or contact could not be removed.
+
+- Turning off notifications clears pending Android reminders.
 
 - **Reminders no longer repeat after a sync re-parses them.** CalDAV assigns a new internal id to every alarm on each parse, so the saved “already shown” record never matched and the alert fired again on reload. Records are now keyed by the alarm’s offset and method, which survive a re-parse.
 
 - **Notifications can be dismissed.** Reminder and other toasts now carry a close button, alongside the existing action and auto-dismiss.
+
+Thanks to [@nrydanov](https://github.com/nrydanov) for the compact editors ([#322](https://github.com/Ivan-Malinovski/calino/pull/322)) and [@karan](https://github.com/karan) for half-hour slots and notification fixes ([#332](https://github.com/Ivan-Malinovski/calino/pull/332), [#333](https://github.com/Ivan-Malinovski/calino/pull/333)).
 
 ## [0.44.0] - 2026-12-14
 

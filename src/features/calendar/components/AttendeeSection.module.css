@@ -328,3 +328,8 @@
 .suggestionActive {
   background: var(--color-bg-hover, rgb(0 0 0 / 0.06));
 }
+
+.attendeeList,
+.suggestionList {
+  overscroll-behavior-y: contain;
+}

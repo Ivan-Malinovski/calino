@@ -42,6 +42,7 @@ self.addEventListener('fetch', (event) => {
   const { request } = event
   if (
     !request.url.startsWith(scope.href) ||
+    request.cache === 'no-store' ||
     new URL(request.url).pathname.endsWith('/calino.config.json')
   ) {
     return

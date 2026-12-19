@@ -1,0 +1,84 @@
+.setting.setting {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 14px;
+  container-type: inline-size;
+}
+.days,
+.controls,
+.controls label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.days button,
+.controls input[type='time'] {
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  min-height: 38px;
+  font: inherit;
+  font-size: 13px;
+  background: var(--panel);
+  color: var(--ink);
+  padding: 4px 8px;
+}
+.days button {
+  flex: 1;
+  cursor: pointer;
+  color: var(--ink-2);
+  text-decoration: line-through;
+  min-width: 42px;
+}
+.days button[aria-pressed='true'] {
+  text-decoration: none;
+  color: var(--accent-strong);
+  font-weight: 600;
+  background: color-mix(in srgb, var(--accent) 10%, var(--panel));
+  border-color: color-mix(in srgb, var(--accent) 45%, var(--line));
+}
+.days button:hover {
+  border-color: var(--accent);
+}
+.ranges {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 305px), 1fr));
+  gap: 14px;
+}
+.range {
+  padding: 0;
+  margin: 0;
+  border: none;
+  min-width: 0;
+  font-size: 13px;
+}
+.range legend {
+  font-weight: 600;
+  padding: 0;
+  margin-bottom: 6px;
+}
+.controls label {
+  min-height: 36px;
+  cursor: pointer;
+}
+.controls input {
+  accent-color: var(--accent);
+}
+.controls input:disabled {
+  opacity: 0.5;
+}
+.error {
+  color: var(--danger, var(--ink));
+  margin-top: 5px;
+}
+@container (max-width:350px) {
+  .days {
+    gap: 3px;
+  }
+  .days button {
+    min-width: 32px;
+    padding: 2px;
+    font-size: 12px;
+    overflow-wrap: anywhere;
+  }
+}

@@ -233,6 +233,19 @@ docker compose up -d
 
 Docker Compose only restarts containers whose image changed.
 
+Keep the same public origin (scheme, hostname and port) and browser profile to retain
+local preferences, cached calendars and pending changes. No manual data migration is
+needed for Today. Existing installations keep their startup view. To revisit the
+introduction, open **Settings → About**.
+
+After installing a release with update detection, open tabs check the installation’s
+own `calino-version.json` on startup, periodically while visible and on reconnect.
+Allow this file through your reverse proxy under the same base path as the app.
+Don’t cache it or the HTML shell, and don’t rewrite missing `/assets/` files to HTML.
+Updates never force a reload. Finish editing, reconnect and let queued changes sync
+before choosing **Reload**. Tabs still running an earlier release without this
+feature need a manual refresh after the first upgrade.
+
 ## Reverse Proxy
 
 Put Calino behind a reverse proxy for TLS and custom domains. The container listens on port **8080**.

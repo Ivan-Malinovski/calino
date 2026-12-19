@@ -15,10 +15,10 @@ function getLocalStorage(): Storage | null {
   }
 }
 
-function handleStorageError(key: string, e: unknown): void {
+export function reportStorageError(key: string, e: unknown): void {
   if (e instanceof DOMException || e instanceof Error) {
     const message =
-      e instanceof DOMException && e.name === 'QuotaExceededError'
+      e.name === 'QuotaExceededError'
         ? i18n.t('errors:toast.storage.full')
         : i18n.t('errors:toast.storage.error')
     console.error(`Storage error for key "${key}":`, e)
@@ -50,7 +50,7 @@ export const safeLocalStorage: Storage = {
     try {
       ls.setItem(key, value)
     } catch (e) {
-      handleStorageError(key, e)
+      reportStorageError(key, e)
     }
   },
 

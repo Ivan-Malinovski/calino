@@ -193,7 +193,7 @@ describe('EventModal', () => {
 
     render(<EventModal />)
 
-    const toggle = screen.getByRole('button', { name: /show more options/i })
+    const toggle = screen.getByRole('button', { name: 'Details' })
     const advanced = document.querySelector('[data-component="event-advanced-options"]')
     expect(advanced).not.toBeNull()
 
@@ -415,7 +415,7 @@ describe('EventModal', () => {
       // Recurrence controls should not be visible initially
       expect(screen.queryByLabelText('Repeat')).not.toBeInTheDocument()
 
-      // Toggle Recurring on — this also opens the More panel
+      // Toggle Recurring on — this also opens the Details panel
       fireEvent.click(screen.getByLabelText('Recurring'))
 
       // Recurrence controls should now be visible
@@ -440,8 +440,8 @@ describe('EventModal', () => {
       // Recurring checkbox should be checked
       expect(screen.getByLabelText('Recurring')).toBeChecked()
 
-      // Click More to open the recurrence panel
-      fireEvent.click(screen.getByRole('button', { name: /more/i }))
+      // Click Details to open the recurrence panel
+      fireEvent.click(screen.getByRole('button', { name: 'Details' }))
 
       // The recurrence select should show weekly
       expect(screen.getByLabelText('Repeat')).toHaveValue('weekly')
@@ -484,8 +484,8 @@ describe('EventModal', () => {
 
       render(<EventModal />)
 
-      // Click More to open recurrence controls
-      fireEvent.click(screen.getByRole('button', { name: /more/i }))
+      // Click Details to open recurrence controls
+      fireEvent.click(screen.getByRole('button', { name: 'Details' }))
 
       // Change interval from 1 to 2
       const intervalInput = screen.getByLabelText('Repeat interval')
@@ -538,8 +538,8 @@ describe('EventModal', () => {
 
       render(<EventModal />)
 
-      // Click More to open recurrence controls
-      fireEvent.click(screen.getByRole('button', { name: /more/i }))
+      // Click Details to open recurrence controls
+      fireEvent.click(screen.getByRole('button', { name: 'Details' }))
 
       // Change end condition from 'never' to 'after'
       fireEvent.change(screen.getByLabelText('Ends'), {
@@ -780,7 +780,7 @@ describe('EventModal', () => {
     store.openModal(undefined, undefined, 'reminder-event')
     render(<EventModal />)
 
-    fireEvent.click(screen.getByRole('button', { name: /show more options/i }))
+    fireEvent.click(screen.getByRole('button', { name: 'Details' }))
     fireEvent.click(screen.getByRole('button', { name: /add reminder/i }))
     fireEvent.click(screen.getByRole('option', { name: /30 minutes before/i }))
     fireEvent.click(screen.getByRole('button', { name: /save/i }))
@@ -857,7 +857,7 @@ describe('EventModal', () => {
 
     it('keeps the modal open, on a click or Escape, once a field was changed', async () => {
       render(<EventModal />)
-      fireEvent.click(screen.getByRole('button', { name: /show more options/i }))
+      fireEvent.click(screen.getByRole('button', { name: 'Details' }))
       fireEvent.click(screen.getByRole('button', { name: /add reminder/i }))
       fireEvent.click(screen.getByRole('option', { name: /30 minutes before/i }))
 

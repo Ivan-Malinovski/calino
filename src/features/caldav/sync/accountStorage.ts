@@ -12,8 +12,14 @@ const PENDING_CHANGES_KEY = 'calino_pending_changes'
  */
 const pendingListeners = new Set<() => void>()
 let cachedPendingCount: number | null = null
+let conflicts: PendingChange[] | undefined
+
+export function getPendingConflicts(): PendingChange[] {
+  return (conflicts ??= getPendingChanges().filter((change) => change.conflict))
+}
 
 function announcePendingChanged(count: number): void {
+  conflicts = undefined
   cachedPendingCount = count
   for (const listener of pendingListeners) listener()
 }
@@ -167,24 +173,14 @@ export function addPendingChange(
       )
     : -1
 
-  if (existingIndex !== -1) {
-    // Supersede the older queued write in place: same array index (queue
-    // order preserved), same id (any in-flight reference still resolves),
-    // timestamp refreshed, retryCount reset.
-    changes[existingIndex] = {
-      ...change,
-      id: changes[existingIndex].id,
-      timestamp: now,
-      retryCount: 0,
-    }
-  } else {
-    changes.push({
-      ...change,
-      id: createUuid(),
-      timestamp: now,
-      retryCount: 0,
-    })
-  }
+  // Keep the queue position, not the identity: an in-flight acknowledgement
+  // or retry for the old payload must never apply to its replacement.
+  const entry = { ...change, id: createUuid(), timestamp: now, retryCount: 0 }
+  // If creation is still pending, editing it must not turn it into an
+  // unconditional overwrite. An in-flight create can rebase it on success.
+  if (changes[existingIndex]?.type === 'create' && change.type === 'update') entry.type = 'create'
+  if (existingIndex !== -1) changes[existingIndex] = entry
+  else changes.push(entry)
 
   localStorage.setItem(PENDING_CHANGES_KEY, JSON.stringify(changes))
   announcePendingChanged(changes.length)
@@ -210,6 +206,52 @@ export function removePendingChange(id: string): void {
   const filtered = changes.filter((c) => c.id !== id)
   localStorage.setItem(PENDING_CHANGES_KEY, JSON.stringify(filtered))
   announcePendingChanged(filtered.length)
+}
+
+/** Transfer only the acknowledged resource identity, never its older content. */
+export function rebasePendingWrite(previous: PendingChange, url: string, etag: string): void {
+  const changes = getPendingChanges()
+  const next = changes.find(
+    (c) =>
+      c.id !== previous.id &&
+      c.calendarId === previous.calendarId &&
+      c.eventId === previous.eventId &&
+      COALESCIBLE_TYPES.has(c.type)
+  )
+  if (!next?.data || !previous.data) return
+  const event = JSON.parse(next.data)
+  const original = JSON.parse(previous.data)
+  if (event.events || event.resourceHref !== original.resourceHref || event.etag !== original.etag)
+    return
+  if (next.type === 'create') next.type = 'update'
+  next.data = JSON.stringify({ ...event, resourceHref: url, etag })
+  localStorage.setItem(PENDING_CHANGES_KEY, JSON.stringify(changes))
+}
+
+/** Explicit account/calendar removal only, never temporary discovery failures. */
+export function discardCalendarChanges(calendarIds: Set<string>): void {
+  const changes = getPendingChanges()
+  const remaining = changes.filter((change) => {
+    if (calendarIds.has(change.calendarId)) return false
+    if (change.type !== 'move') return true
+    try {
+      return !calendarIds.has(JSON.parse(change.data ?? '{}').sourceCalendarId)
+    } catch {
+      return true
+    }
+  })
+  if (remaining.length === changes.length) return
+  localStorage.setItem(PENDING_CHANGES_KEY, JSON.stringify(remaining))
+  announcePendingChanged(remaining.length)
+}
+
+export function setPendingConflict(id: string, conflict: boolean): void {
+  const changes = getPendingChanges()
+  const current = changes.find((change) => change.id === id)
+  if (!current) return
+  current.conflict = conflict
+  localStorage.setItem(PENDING_CHANGES_KEY, JSON.stringify(changes))
+  announcePendingChanged(changes.length)
 }
 
 export function updatePendingChangeRetry(id: string): void {

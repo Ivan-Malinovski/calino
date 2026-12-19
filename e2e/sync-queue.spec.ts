@@ -6,8 +6,7 @@ import { clearState, seedAccount, STORAGE_KEYS } from './fixtures/localstorage'
  *
  * 1. An edit whose PUT fails (fault injection) survives locally, is queued,
  *    and lands once the server recovers.
- * 2. A stale-etag 412 is recovered by re-fetching the current etag and
- *    re-applying once, instead of replaying the dead If-Match forever.
+ * 2. Stale metadata is retried once, but a conflicting remote edit is not overwritten.
  *
  * Owns the `/dav/calendars/user/sync-queue/` collection, like event-move owns
  * move-source/: resets scoped to it never race the specs sharing `personal/`.
@@ -128,7 +127,7 @@ test.describe('queued edits survive failed writes', () => {
     )
   })
 
-  test('an edit made while PUTs fail is queued and lands once writes recover', async ({
+  test('a failed PUT replays without acknowledging a newer edit made during upload', async ({
     page,
     baseURL,
   }) => {
@@ -164,17 +163,49 @@ test.describe('queued edits survive failed writes', () => {
       page.locator('[data-component="event-card"]').filter({ hasText: 'Queue edit event (edited)' })
     ).toBeVisible({ timeout: 15_000 })
 
-    // Recover: the next sync drains the queue and the edit lands on the server.
+    const pending = () =>
+      page.evaluate(() => JSON.parse(localStorage.getItem('calino_pending_changes') ?? '[]'))
+    await expect.poll(pending).toHaveLength(1)
+    const [original] = await pending()
+    const url = `${baseURL}/mock-caldav${SQ_PATH}queue-edit.ics`
+    let release!: () => void
+    const gate = new Promise<void>((resolve) => {
+      release = resolve
+    })
+    let uploading = false
+    await page.route(url, async (route) => {
+      if (route.request().method() === 'PUT' && !uploading) {
+        uploading = true
+        await gate
+      }
+      await route.continue()
+    })
+    try {
+      await triggerSync(page)
+      await expect.poll(() => uploading).toBe(true)
+      await openEventModal(page, 'Queue edit event (edited)')
+      await page.locator('[data-component="event-title-input"]').fill('Newer edit')
+      await page.locator('[data-component="modal-save"]').click()
+      await expect.poll(pending).toMatchObject([
+        {
+          id: expect.not.stringMatching(original.id),
+          data: expect.stringContaining('Newer edit'),
+        },
+      ])
+    } finally {
+      release()
+    }
+    await expect
+      .poll(async () => (await page.request.get(url)).text())
+      .toContain('SUMMARY:Queue edit event (edited)')
     await triggerSync(page)
     await expect
-      .poll(
-        async () => {
-          const bytes = (await dump(page, baseURL!, SQ_PATH)) ?? {}
-          return Object.values(bytes).join('')
-        },
-        { timeout: 15_000 }
-      )
-      .toContain('SUMMARY:Queue edit event (edited)')
+      .poll(async () => (await page.request.get(url)).text())
+      .toContain('SUMMARY:Newer edit')
+    await expect.poll(pending).toHaveLength(0)
+    await expect(
+      page.locator('[data-component="event-card"]').filter({ hasText: 'Newer edit' })
+    ).toBeVisible()
   })
 
   for (const reload of [false, true]) {
@@ -243,8 +274,8 @@ test.describe('queued edits survive failed writes', () => {
         // Wait for the completed write before navigating away from its async work.
         await expect
           .poll(() =>
-            page.evaluate((key) => {
-              const events = JSON.parse(localStorage.getItem(key) ?? '{}').state?.events ?? []
+            page.evaluate(async (key) => {
+              const events = JSON.parse((await window.readStored(key)) ?? '{}').state?.events ?? []
               return events.some(
                 (event: { title: string; syncStatus?: string }) =>
                   event.title === 'First edit' && event.syncStatus === 'synced'
@@ -264,7 +295,7 @@ test.describe('queued edits survive failed writes', () => {
     })
   }
 
-  test('a stale-etag 412 is recovered by re-fetching the etag and re-applying once', async ({
+  test('review a queue-only deletion and restore the latest server copy', async ({
     page,
     baseURL,
   }) => {
@@ -273,44 +304,136 @@ test.describe('queued edits survive failed writes', () => {
     await seedStoreCalendars(page, [
       { id: CAL_SQ, name: 'Sync Queue', color: '#4285F4', isDefault: true },
     ])
-
     const start = new Date()
     start.setUTCHours(11, 0, 0, 0)
-    const ics = `BEGIN:VCALENDAR\r\nVERSION:2.0\r\nBEGIN:VEVENT\r\nUID:stale-etag\r\nDTSTART:${icalStamp(start)}\r\nDTEND:${icalStamp(new Date(start.getTime() + 3_600_000))}\r\nSUMMARY:Stale etag event\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n`
-    await page.request.put(`${baseURL}/mock-caldav${SQ_PATH}stale-etag.ics`, { data: ics })
-
+    const url = `${baseURL}/mock-caldav${SQ_PATH}deleted.ics`
+    const ics = `BEGIN:VCALENDAR\r\nVERSION:2.0\r\nBEGIN:VEVENT\r\nUID:deleted\r\nDTSTART:${icalStamp(start)}\r\nDTEND:${icalStamp(new Date(start.getTime() + 3600000))}\r\nSUMMARY:Server copy\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n`
+    await page.request.put(url, { data: ics })
+    await page.addInitScript(
+      ({ url, calendarId }) => {
+        if (sessionStorage.getItem('seed-deletion')) return
+        sessionStorage.setItem('seed-deletion', '1')
+        localStorage.setItem(
+          'calino_pending_changes',
+          JSON.stringify([
+            {
+              id: 'paused',
+              type: 'delete',
+              calendarId,
+              eventId: 'deleted',
+              retryCount: 0,
+              conflict: true,
+              timestamp: new Date().toISOString(),
+              data: JSON.stringify({
+                id: 'deleted',
+                title: 'Removed offline',
+                resourceHref: url,
+                calendarId,
+              }),
+            },
+          ])
+        )
+      },
+      { url, calendarId: CAL_SQ }
+    )
     await page.goto('/month')
-    await triggerSync(page)
+    await page.locator('[data-component="sync-review"]').click()
+    const dialog = page.getByRole('dialog', { name: 'Sync conflicts' })
+    await expect(dialog.getByText('Removed offline')).toBeVisible()
+    await dialog.getByRole('button', { name: 'Compare versions' }).click()
+    await expect(dialog.getByText('Server copy')).toBeVisible()
+    await page.request.put(url, { data: ics.replace('Server copy', 'Latest copy') })
+    await dialog.getByRole('button', { name: 'Delete on server' }).click()
+    await expect(page.locator('[data-component="sync-review"]')).toBeVisible()
+    await page.locator('[data-component="sync-review"]').click()
+    await dialog.getByRole('button', { name: 'Compare versions' }).click()
+    await expect(dialog.getByText('Latest copy')).toBeVisible()
+    await dialog.getByRole('button', { name: 'Use server version' }).click()
+    await expect(page.locator('[data-component="sync-review"]')).toHaveCount(0)
     await expect(
-      page.locator('[data-component="event-card"]').filter({ hasText: 'Stale etag event' })
-    ).toBeVisible({ timeout: 15_000 })
-
-    // Bump the server etag WITHOUT changing the content: the app's next PUT
-    // sends its (now stale) If-Match and the mock answers 412, exactly like
-    // Radicale does when another client touched the resource.
-    await page.request.put(`${baseURL}/mock-caldav${SQ_PATH}stale-etag.ics`, { data: ics })
-
-    await openEventModal(page, 'Stale etag event')
-    await page.locator('[data-component="event-title-input"]').fill('Stale etag event (edited)')
-    await page.locator('[data-component="modal-save"]').click()
-
-    // Let the queued update replay through a sync: the 412 must be
-    // recovered (re-fetch etag, re-apply), not replayed forever.
-    await triggerSync(page)
-
-    await expect
-      .poll(
-        async () => {
-          const bytes = (await dump(page, baseURL!, SQ_PATH)) ?? {}
-          return Object.values(bytes).join('')
-        },
-        { timeout: 15_000 }
-      )
-      .toContain('SUMMARY:Stale etag event (edited)')
-
-    // And the UI agrees.
-    await expect(
-      page.locator('[data-component="event-card"]').filter({ hasText: 'Stale etag event (edited)' })
-    ).toBeVisible({ timeout: 15_000 })
+      page.locator('[data-component="event-card"]').filter({ hasText: 'Latest copy' })
+    ).toBeVisible()
+    expect(await (await page.request.get(url)).text()).toContain('SUMMARY:Latest copy')
   })
+
+  for (const changed of [false, true]) {
+    const scenario = changed
+      ? 'keeps both versions when the server body changed'
+      : 'retries when only metadata changed'
+    test(`a stale-etag 412 ${scenario}`, async ({ page, baseURL }) => {
+      await clearState(page)
+      await seedAccountSQ(page, baseURL!)
+      await seedStoreCalendars(page, [
+        { id: CAL_SQ, name: 'Sync Queue', color: '#4285F4', isDefault: true },
+      ])
+
+      const start = new Date()
+      start.setUTCHours(11, 0, 0, 0)
+      const ics = `BEGIN:VCALENDAR\r\nVERSION:2.0\r\nBEGIN:VEVENT\r\nUID:stale-etag\r\nDTSTART:${icalStamp(start)}\r\nDTEND:${icalStamp(new Date(start.getTime() + 3_600_000))}\r\nSUMMARY:Stale etag event\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n`
+      await page.request.put(`${baseURL}/mock-caldav${SQ_PATH}stale-etag.ics`, { data: ics })
+
+      await page.goto('/month')
+      await triggerSync(page)
+      await expect(
+        page.locator('[data-component="event-card"]').filter({ hasText: 'Stale etag event' })
+      ).toBeVisible({ timeout: 15_000 })
+
+      const url = `${baseURL}/mock-caldav${SQ_PATH}stale-etag.ics`
+      await page.request.put(url, {
+        data: changed ? ics.replace('Stale etag event', 'Other device') : ics,
+      })
+
+      await openEventModal(page, 'Stale etag event')
+      await page.locator('[data-component="event-title-input"]').fill('Stale etag event (edited)')
+      await page.locator('[data-component="modal-save"]').click()
+
+      const pending = () =>
+        page.evaluate(() => JSON.parse(localStorage.getItem('calino_pending_changes') ?? '[]'))
+      await expect.poll(pending).toHaveLength(1)
+      await triggerSync(page)
+      if (changed) {
+        await expect.poll(pending).toMatchObject([{ conflict: true }])
+        await page.reload()
+        await expect(
+          page
+            .locator('[data-component="event-card"]')
+            .filter({ hasText: 'Stale etag event (edited)' })
+        ).toBeVisible()
+        expect(await (await page.request.get(url)).text()).toContain('SUMMARY:Other device')
+        expect(await pending()).toMatchObject([{ conflict: true }])
+        await page.locator('[data-component="sync-review"]').click()
+        const dialog = page.getByRole('dialog', { name: 'Sync conflicts' })
+        await dialog.getByRole('button', { name: 'Compare versions' }).click()
+        await expect(dialog.getByText('Other device')).toBeVisible()
+        await expect(dialog.locator('[data-field="title"]').getByText('Different')).toHaveCount(2)
+        const starts = dialog.locator('[data-field="start"]')
+        await expect(starts).toHaveCount(2)
+        await expect(starts.first()).toContainText(/\d+:\d\d/)
+        await expect(starts.first()).not.toContainText(/\d{4}-\d{2}-\d{2}/)
+        await dialog.getByRole('button', { name: 'Replace server version' }).click()
+        await expect.poll(pending).toHaveLength(0)
+        expect(await (await page.request.get(url)).text()).toContain(
+          'SUMMARY:Stale etag event (edited)'
+        )
+        return
+      }
+
+      await expect
+        .poll(
+          async () => {
+            const bytes = (await dump(page, baseURL!, SQ_PATH)) ?? {}
+            return Object.values(bytes).join('')
+          },
+          { timeout: 15_000 }
+        )
+        .toContain('SUMMARY:Stale etag event (edited)')
+
+      // And the UI agrees.
+      await expect(
+        page
+          .locator('[data-component="event-card"]')
+          .filter({ hasText: 'Stale etag event (edited)' })
+      ).toBeVisible({ timeout: 15_000 })
+    })
+  }
 })

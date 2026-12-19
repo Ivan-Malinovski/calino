@@ -10,6 +10,7 @@ import {
   splitReminderMinutes,
   type ReminderUnit,
 } from '@/lib/reminderUnits'
+import { SchedulingHoursSetting } from './SchedulingHoursSetting'
 import { SettingsPageHeading } from './SettingsPageHeading'
 import styles from './Settings.module.css'
 
@@ -25,6 +26,9 @@ export function CalendarSettings({ searchControl }: { searchControl?: JSX.Elemen
   // 'calendar' rides along for the shared reminder unit labels — they are the
   // same words the event form shows next to its custom reminder input.
   const { t } = useTranslation(['settings', 'calendar'])
+  const overlapSuggestions = useSettingsStore((s) => s.overlapSuggestions)
+  const todayEnabled = useSettingsStore((s) => s.todayEnabled)
+  const todayStartup = useSettingsStore((s) => s.todayStartup)
   const defaultView = useSettingsStore((s) => s.defaultView)
   const showWeekNumbers = useSettingsStore((s) => s.showWeekNumbers)
   const showWeekNumbersInSidebar = useSettingsStore((s) => s.showWeekNumbersInSidebar)
@@ -103,6 +107,7 @@ export function CalendarSettings({ searchControl }: { searchControl?: JSX.Elemen
                   data-active={defaultView === opt.value ? 'true' : undefined}
                   onClick={() =>
                     updateSettings({
+                      todayStartup: false,
                       defaultView: opt.value as 'month' | 'week' | 'day' | 'agenda',
                     })
                   }
@@ -114,6 +119,47 @@ export function CalendarSettings({ searchControl }: { searchControl?: JSX.Elemen
             </div>
           </div>
         </div>
+        <div className={styles.row} data-component="setting-row" data-setting="today-enabled">
+          <div className={styles.rowInfo}>
+            <div className={styles.rowLabel}>{t('calendar.todayEnabled.label')}</div>
+            <div className={styles.rowDesc}>{t('calendar.todayEnabled.desc')}</div>
+          </div>
+          <div className={styles.rowControl}>
+            <label className={styles.toggle}>
+              <input type="checkbox" aria-label={t('calendar.todayEnabled.label')} checked={todayEnabled}
+                onChange={() => updateSettings({todayEnabled: !todayEnabled, todayStartup: false})} />
+              <span className={styles.pill} /><span className={styles.knob} />
+            </label>
+          </div>
+        </div>
+        <div className={styles.row} data-component="setting-row" data-setting="today-startup">
+          <div className={styles.rowInfo}>
+            <div className={styles.rowLabel}>{t('calendar.todayStartup.label')}</div>
+            <div className={styles.rowDesc}>{t('calendar.todayStartup.desc')}</div>
+          </div>
+          <div className={styles.rowControl}>
+            <label className={styles.toggle}>
+              <input type="checkbox" aria-label={t('calendar.todayStartup.label')} checked={todayEnabled && todayStartup} disabled={!todayEnabled}
+                onChange={() => updateSettings({todayStartup: !todayStartup})} />
+              <span className={styles.pill} /><span className={styles.knob} />
+            </label>
+          </div>
+        </div>
+        <div className={styles.row} data-component="setting-row" data-setting="overlap-suggestions">
+          <div className={styles.rowInfo}>
+            <div className={styles.rowLabel}>{t('calendar.overlapSuggestions.label')}</div>
+            <div className={styles.rowDesc}>{t('calendar.overlapSuggestions.desc')}</div>
+          </div>
+          <div className={styles.rowControl}>
+            <label className={styles.toggle}>
+              <input type="checkbox" aria-label={t('calendar.overlapSuggestions.label')}
+                checked={overlapSuggestions}
+                onChange={() => updateSettings({ overlapSuggestions: !overlapSuggestions })} />
+              <span className={styles.pill} /><span className={styles.knob} />
+            </label>
+          </div>
+        </div>
+        <SchedulingHoursSetting />
         <div
           className={styles.row}
           data-component="setting-row"

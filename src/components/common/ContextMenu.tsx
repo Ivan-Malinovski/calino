@@ -6,7 +6,7 @@ import styles from './ContextMenu.module.css'
 
 export interface ContextMenuItem {
   label: string
-  onClick: () => void
+  onClick: (button: HTMLButtonElement) => void
   icon?: JSX.Element
   danger?: boolean
   /** Emitted as `data-component` so tests can target a specific item. */
@@ -103,7 +103,7 @@ function ContextMenuInstance({ x, y, items, onClose, menuId }: ContextMenuProps)
           data-component={item.dataComponent}
           onClick={(e) => {
             e.stopPropagation()
-            item.onClick()
+            item.onClick(e.currentTarget)
             requestClose()
           }}
         >

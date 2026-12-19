@@ -1,3 +1,6 @@
+import { validLocation } from '@/features/calendar/lib/todaySky'
+import { existingInstallation } from '@/features/releases/discovery'
+import { DEFAULT_SCHEDULING_HOURS, normalizeSchedulingHours } from '@/lib/schedulingHours'
 import { DEFAULT_CATEGORY_STYLE_RULES, normalizeCategoryStyleRules } from '@/lib/categoryStyles'
 import { create } from 'zustand'
 import { persist, createJSONStorage } from 'zustand/middleware'
@@ -18,7 +21,7 @@ import type {
 } from '@/types'
 import { getBrowserLanguage } from '@/lib/languages'
 import { config, DEFAULT_CALENDAR_COLOR, EVENT_COLORS as _EVENT_COLORS_FROM_CONFIG } from '@/config'
-import { ALL_VIEWS, DEFAULT_DIVIDER_AFTER } from '@/features/calendar/viewRoutes'
+import { ALL_VIEWS, DEFAULT_DIVIDER_AFTER, isDefaultView } from '@/features/calendar/viewRoutes'
 
 export const selectThemeMode = (state: SettingsStore) => state.themeMode
 export const selectUpdateSettings = (state: SettingsStore) => state.updateSettings
@@ -169,6 +172,14 @@ const DEFAULT_SETTINGS: UserSettings = {
   firstDayOfWeek: getEuropeDefaultFirstDay(),
   defaultDuration: 60,
   defaultView: config.defaultView,
+  todayEnabled: true,
+  overlapSuggestions: !existingInstallation,
+  todayMotion: true,
+  todayLocation: null,
+  todayStartup: false,
+  todaySouthernSeasons: false,
+  todayHiddenSections: [],
+  schedulingHours: DEFAULT_SCHEDULING_HOURS,
   showWeekNumbers: true,
   showWeekNumbersInSidebar: false,
   eventDensity: 'comfortable',
@@ -218,7 +229,11 @@ const DEFAULT_SETTINGS: UserSettings = {
   monthAgendaGridRatio: 0.4,
   monthAgendaSplitRatio: 0.65,
   fadePastDaysInAgenda: 'never',
-  viewOrder: ALL_VIEWS.map((v) => v.value),
+  // Reconciliation appends new views after the old order, including for
+  // installs which predate tab reordering and have no saved order at all.
+  viewOrder: ALL_VIEWS.filter((v) => !existingInstallation || v.value !== 'today').map(
+    (v) => v.value
+  ),
   // Divider defaults to the boundary between the calendar views and the
   // tools, which is what the groups encode.
   viewDividerAfter: DEFAULT_DIVIDER_AFTER,
@@ -232,6 +247,20 @@ export const useSettingsStore = create<SettingsStore>()(
 
       updateSettings: (updates: Partial<UserSettings>): void => {
         set((state) => {
+          if ('defaultView' in updates && !isDefaultView(updates.defaultView))
+            updates = { ...updates, defaultView: state.defaultView }
+          if (
+            updates.todayEnabled === false ||
+            (updates.todayStartup !== undefined && updates.todayStartup !== true)
+          ) {
+            updates = { ...updates, todayStartup: false }
+          }
+          if (updates.schedulingHours !== undefined) {
+            updates = {
+              ...updates,
+              schedulingHours: normalizeSchedulingHours(updates.schedulingHours),
+            }
+          }
           if (updates.categoryStyleRules !== undefined) {
             updates = {
               ...updates,
@@ -265,6 +294,11 @@ export const useSettingsStore = create<SettingsStore>()(
         return {
           ...currentState,
           ...persisted,
+          // Only the explicit, local startup switch may make Today the home view.
+          defaultView: isDefaultView(persisted.defaultView) ? persisted.defaultView : config.defaultView,
+          todayLocation: validLocation(persisted.todayLocation) ? persisted.todayLocation : null,
+          todayStartup: persisted.todayStartup === true && persisted.todayEnabled !== false,
+          schedulingHours: normalizeSchedulingHours(persisted.schedulingHours),
           categoryStyleRules: normalizeCategoryStyleRules(persisted.categoryStyleRules),
           // The original shared preference seeds the sidebar only until it
           // has its own saved value. Subsequent toggles stay independent.

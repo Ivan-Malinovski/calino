@@ -16,6 +16,8 @@ import { useCardDAV } from '../useCardDAV'
 const ACCOUNT_ID = 'account-1'
 const BOOK_URL = 'https://dav.example/book-a/'
 
+const createContact = vi.fn()
+const updateContact = vi.fn()
 const deleteContact = vi.fn()
 const fetchAddressBooks = vi.fn()
 const fetchContacts = vi.fn()
@@ -43,8 +45,8 @@ beforeEach(() => {
     fetchAddressBooks,
     fetchContacts,
     syncCollection,
-    createContact: vi.fn(),
-    updateContact: vi.fn(),
+    createContact,
+    updateContact,
   })
   ;(credentials.getCredentialById as ReturnType<typeof vi.fn>).mockResolvedValue({
     username: 'u',
@@ -219,6 +221,86 @@ describe('useCardDAV — sync merge', () => {
   beforeEach(() => {
     fetchAddressBooks.mockResolvedValue([makeAddressBook()])
     fetchContacts.mockResolvedValue([serverContact])
+  })
+
+  it('replays an edit during create as an update with the returned identity', async () => {
+    const change: PendingContactChange = {
+      id: 'creating',
+      contactId: serverContact.id,
+      type: 'create',
+      addressBookId: BOOK_URL,
+      timestamp: new Date().toISOString(),
+      retryCount: 0,
+    }
+    useContactStore.setState({
+      contacts: [{ ...serverContact, url: '', etag: '' } as never],
+      addressBooks: [makeAddressBook()],
+      pendingChanges: [change],
+    })
+    createContact.mockImplementationOnce(async () => {
+      useContactStore.getState().updateContact(serverContact.id, { displayName: 'New edit' })
+      useContactStore.getState().addPendingChange({ ...change, id: 'edited', type: 'update' })
+      return { url: serverContact.url, etag: serverContact.etag }
+    })
+    updateContact.mockResolvedValue({ etag: '"next"' })
+    const { result } = renderHook(() => useCardDAV())
+    await act(async () => {
+      await result.current.syncAccount(ACCOUNT_ID)
+    })
+    expect(useContactStore.getState().pendingChanges).toMatchObject([
+      { id: 'edited', type: 'update' },
+    ])
+    expect(useContactStore.getState().contacts[0]).toMatchObject({
+      displayName: 'New edit',
+      syncStatus: 'pending',
+    })
+    await act(async () => {
+      await result.current.syncAccount(ACCOUNT_ID)
+    })
+    expect(createContact).toHaveBeenCalledTimes(1)
+    expect(updateContact).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({ displayName: 'New edit' }),
+      serverContact.url,
+      serverContact.etag
+    )
+    expect(useContactStore.getState().pendingChanges).toHaveLength(0)
+  })
+
+  it.each(['book', 'url'])('keeps an update until its missing %s is available', async (missing) => {
+    updateContact.mockResolvedValue({ etag: '"written"' })
+    const contact = {
+      ...serverContact,
+      displayName: 'Offline edit',
+      url: missing === 'url' ? '' : serverContact.url,
+    }
+    const change: PendingContactChange = {
+      id: 'late-update',
+      contactId: contact.id,
+      type: 'update',
+      addressBookId: BOOK_URL,
+      retryCount: 0,
+      timestamp: new Date().toISOString(),
+    }
+    useContactStore.setState({
+      contacts: [contact as never],
+      addressBooks: missing === 'book' ? [] : [makeAddressBook()],
+      pendingChanges: [change],
+    })
+    const { result } = renderHook(() => useCardDAV())
+    await act(async () => {
+      await result.current.syncAccount(ACCOUNT_ID)
+    })
+    expect(updateContact).not.toHaveBeenCalled()
+    expect(useContactStore.getState().pendingChanges).toEqual([change])
+    expect(useContactStore.getState().contacts[0].displayName).toBe('Offline edit')
+    if (missing === 'url')
+      useContactStore.getState().updateContact(contact.id, { url: serverContact.url })
+    await act(async () => {
+      await result.current.syncAccount(ACCOUNT_ID)
+    })
+    expect(updateContact).toHaveBeenCalledTimes(1)
+    expect(useContactStore.getState().pendingChanges).toHaveLength(0)
   })
 
   it('does not re-add a contact whose delete has not landed yet', async () => {

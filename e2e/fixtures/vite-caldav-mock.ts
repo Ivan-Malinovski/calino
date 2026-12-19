@@ -1,4 +1,4 @@
-import type { Plugin } from 'vite'
+import type { Plugin, ViteDevServer } from 'vite'
 import { registerJmapMock } from './vite-jmap-mock'
 import http from 'node:http'
 import type { AddressInfo } from 'node:net'
@@ -1100,19 +1100,20 @@ export function caldavMockPlugin(): Plugin {
       next()
     }
 
+  function mount(server: Pick<ViteDevServer, 'middlewares'>): void {
+    registerJmapMock(server)
+    for (const account of ACCOUNTS) {
+      server.middlewares.use(account.mount, makeHandler(account))
+    }
+
+    console.log(`[calino-caldav-mock] mounted at ${ACCOUNTS.map((a) => `${a.mount}/*`).join(', ')}`)
+  }
+
   return {
     name: 'calino-caldav-mock',
 
-    configureServer(server) {
-      registerJmapMock(server)
-      for (const account of ACCOUNTS) {
-        server.middlewares.use(account.mount, makeHandler(account))
-      }
-
-      console.log(
-        `[calino-caldav-mock] mounted at ${ACCOUNTS.map((a) => `${a.mount}/*`).join(', ')} (dev only)`
-      )
-    },
+    configureServer: mount,
+    configurePreviewServer: mount,
   }
 }
 

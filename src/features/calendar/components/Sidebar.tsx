@@ -1,3 +1,4 @@
+import { TodayAnnouncement } from '@/features/releases/TodayAnnouncement'
 import type { JSX } from 'react'
 import { useMemo, useState, useRef, useEffect, useCallback } from 'react'
 import { Link, useNavigate } from 'react-router'
@@ -254,7 +255,7 @@ export function Sidebar({
     if (!hasInitializedTasksExpandedRef.current) {
       const events = useCalendarStore.getState().events
       if (events.length > 0) {
-        setIsTasksExpanded(events.some((e) => e.type === 'task' && !e.completed))
+        setIsTasksExpanded(events.some((e) => e.type === 'task' && !e.completed && e.taskStatus !== 'CANCELLED'))
         hasInitializedTasksExpandedRef.current = true
       }
     }
@@ -716,6 +717,7 @@ export function Sidebar({
             </button>
           </div>
 
+          {!isCompact && !isCollapsed && <TodayAnnouncement />}
           <div className={styles.calendars}>
             <div className={styles.sectionTitleRow}>
               <button

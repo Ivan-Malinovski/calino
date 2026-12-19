@@ -1,3 +1,5 @@
+import { useTaskRows } from '../hooks/useTaskRows'
+import { completionFeedback } from '../lib/taskFeedback'
 import type { JSX } from 'react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
@@ -31,7 +33,7 @@ interface MiniTasksSectionProps {
 export function MiniTasksSection({ isExpanded, onToggle }: MiniTasksSectionProps): JSX.Element {
   const { t } = useTranslation('calendar')
   const prefersReducedMotion = useReducedMotion()
-  const events = useCalendarStore((state) => state.events)
+  const { rows: events, holds } = useTaskRows()
   const calendars = useCalendarStore((state) => state.calendars)
   const { calendarById, labelsVisible } = useTaskCalendarLabels('sidebar')
   const completeTask = useCalendarStore((state) => state.completeTask)
@@ -43,7 +45,6 @@ export function MiniTasksSection({ isExpanded, onToggle }: MiniTasksSectionProps
   const [hoveredTask, setHoveredTask] = useState<string | null>(null)
   const [focusedTask, setFocusedTask] = useState<string | null>(null)
   const [tooltipPosition, setTooltipPosition] = useState<{ x: number; y: number } | null>(null)
-  const [completingTaskId, setCompletingTaskId] = useState<string | null>(null)
   const [taskMenu, setTaskMenu] = useState<{ task: CalendarEvent; x: number; y: number } | null>(
     null
   )
@@ -129,7 +130,7 @@ export function MiniTasksSection({ isExpanded, onToggle }: MiniTasksSectionProps
     return [...tasks, ...overdue].slice(0, 10)
   }, [calendars, events])
 
-  const activeCount = events.filter(
+  const activeCount = resolveRecurringTasks(events).filter(
     (e) =>
       e.type === 'task' &&
       !e.parentTaskId &&
@@ -145,7 +146,7 @@ export function MiniTasksSection({ isExpanded, onToggle }: MiniTasksSectionProps
   const subtaskCountsByParent = useMemo(() => {
     const childrenByParent = new Map<string, CalendarEvent[]>()
     for (const e of events) {
-      if (e.type !== 'task' || !e.parentTaskId || e.completed) continue
+      if (e.type !== 'task' || !e.parentTaskId || e.completed || e.taskStatus === 'CANCELLED') continue
       const bucket = childrenByParent.get(e.parentTaskId) ?? []
       bucket.push(e)
       childrenByParent.set(e.parentTaskId, bucket)
@@ -171,28 +172,22 @@ export function MiniTasksSection({ isExpanded, onToggle }: MiniTasksSectionProps
     return counts
   }, [events])
 
-  const handleToggleComplete = async (task: CalendarEvent): Promise<void> => {
+  const handleToggleComplete = async (task: CalendarEvent, control: Element): Promise<void> => {
     if (calendars.find((calendar) => calendar.id === task.calendarId)?.readOnly === true) return
-    setCompletingTaskId(task.id)
-
-    setTimeout(async () => {
-      const newCompleted = !task.completed
-
-      setCompletingTaskId(null)
-      try {
-        await completeTaskAndSync(task, newCompleted, {
-          completeTask,
-          completeTaskOccurrence,
-          updateCalDAVEvent,
-          saveRecurrenceOverride,
-          completeTaskOccurrenceRolling,
-          saveRollingTaskCompletion,
-          getCalendar,
-        })
-      } catch {
-        // error handled by useCalDAV
-      }
-    }, 300)
+    try {
+      await completeTaskAndSync(task, !task.completed, {
+        onCompleted: completionFeedback(control),
+        completeTask,
+        completeTaskOccurrence,
+        updateCalDAVEvent,
+        saveRecurrenceOverride,
+        completeTaskOccurrenceRolling,
+        saveRollingTaskCompletion,
+        getCalendar,
+      })
+    } catch {
+      // error handled by useCalDAV
+    }
   }
 
   const handleTaskClick = (task: CalendarEvent): void => {
@@ -306,7 +301,7 @@ export function MiniTasksSection({ isExpanded, onToggle }: MiniTasksSectionProps
                             transition: { duration: prefersReducedMotion ? 0 : 0.15 },
                           }
                     }
-                    className={`${styles.taskRow} ${task.id === completingTaskId ? styles.taskCompleting : ''}`}
+                    className={styles.taskRow}
                     style={
                       {
                         '--event-color': calendarById.get(task.calendarId)?.color || '#888',
@@ -314,6 +309,7 @@ export function MiniTasksSection({ isExpanded, onToggle }: MiniTasksSectionProps
                     }
                     data-component="mini-task-row"
                     data-mini-task-id={task.id}
+                    data-finishing={holds.has(task.occurrenceMasterId ?? task.id) || undefined}
                     onFocus={() => setFocusedTask(task.id)}
                     onBlur={(event) => {
                       if (!event.currentTarget.contains(event.relatedTarget)) setFocusedTask(null)
@@ -347,6 +343,7 @@ export function MiniTasksSection({ isExpanded, onToggle }: MiniTasksSectionProps
                       className={styles.taskCheckbox}
                       data-component="mini-task-checkbox"
                       disabled={
+                        holds.has(task.occurrenceMasterId ?? task.id) ||
                         calendars.find((calendar) => calendar.id === task.calendarId)?.readOnly ===
                         true
                       }
@@ -354,10 +351,10 @@ export function MiniTasksSection({ isExpanded, onToggle }: MiniTasksSectionProps
                         e.stopPropagation()
                         setHoveredTask(null)
                         setTooltipPosition(null)
-                        handleToggleComplete(task)
+                        handleToggleComplete(task, e.currentTarget)
                       }}
                       role="checkbox"
-                      aria-checked={task.completed}
+                      aria-checked={holds.has(task.occurrenceMasterId ?? task.id) || !!task.completed}
                       aria-label={
                         task.completed
                           ? t('modals.miniTasks.markIncomplete', { title: task.title })

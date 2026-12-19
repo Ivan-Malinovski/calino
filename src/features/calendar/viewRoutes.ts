@@ -11,10 +11,16 @@ export const VIEW_ROUTES: Record<ViewType, string> = {
   week: '/week',
   '3day': '/3day',
   day: '/day',
+  today: '/today',
   agenda: '/agenda',
   todo: '/tasks',
   journal: '/journal',
   contacts: '/contacts',
+}
+
+/** Today is only a local opt-in, never a synced or persisted default route. */
+export function isDefaultView(value: unknown): value is Exclude<ViewType, 'today'> {
+  return typeof value === 'string' && value !== 'today' && Object.hasOwn(VIEW_ROUTES, value)
 }
 
 export const URL_TO_VIEW: Record<string, ViewType> = {
@@ -23,6 +29,7 @@ export const URL_TO_VIEW: Record<string, ViewType> = {
   '/week': 'week',
   '/3day': '3day',
   '/day': 'day',
+  '/today': 'today',
   '/agenda': 'agenda',
   '/tasks': 'todo',
   '/journal': 'journal',
@@ -45,6 +52,7 @@ export const VIEW_LABEL_KEYS: Record<ViewType, string> = {
   week: 'views.header.weekTab',
   '3day': 'views.header.weekTab',
   day: 'views.header.dayTab',
+  today: 'views.header.todayTab',
   agenda: 'views.header.agendaTab',
   todo: 'views.header.tasksTab',
   journal: 'views.header.journalTab',
@@ -65,6 +73,7 @@ export const ALL_VIEWS: ViewMeta[] = [
   { value: 'agenda', label: 'Agenda', group: 'calendar' },
   { value: 'year', label: 'Year', group: 'calendar' },
   { value: 'day', label: 'Day', group: 'calendar' },
+  { value: 'today', label: 'Today', group: 'tools' },
   { value: 'todo', label: 'Tasks', group: 'tools' },
   { value: 'journal', label: 'Journal', group: 'tools' },
   { value: 'contacts', label: 'Contacts', group: 'tools' },

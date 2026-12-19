@@ -15,6 +15,10 @@
     "save": "Save"
   },
   "ui": {
+    "waitingForTab": "Calino is open in another tab",
+    "tabHandoff": "To keep your changes in sync, only one tab edits your calendar at a time. Close the other tab and this one will open automatically.",
+    "locateTab": "Highlight active tab",
+    "tabMarked": "Look for ◆ Calino in your browser’s tab bar.",
     "errorBoundary": {
       "title": "Something went wrong",
       "unexpected": "An unexpected error occurred",

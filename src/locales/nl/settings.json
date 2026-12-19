@@ -16,7 +16,8 @@
     "searchAriaLabel": "Instellingen zoeken",
     "searchResults": "Zoekresultaten voor instellingen",
     "noSearchResults": "Geen overeenkomende instellingen gevonden",
-    "clearSearch": "Zoekopdracht wissen"
+    "clearSearch": "Zoekopdracht wissen",
+    "about": "Over"
   },
   "saved": "Opgeslagen",
   "general": {
@@ -145,7 +146,7 @@
       "desc": "Toon de kalender van een taak bij aanwijzen of toetsenbordfocus wanneer meerdere taakkalenders zijn ingeschakeld."
     },
     "hideCompletedTasks": {
-      "label": "Voltooide taken verbergen",
+      "label": "Voltooide of geannuleerde taken verbergen",
       "desc": "Voltooide taken niet tonen in het agendaraster"
     },
     "reminders": "Herinneringen",
@@ -165,6 +166,21 @@
   "calendar": {
     "title": "Agenda",
     "display": "Weergave",
+    "schedulingHours": {
+      "label": "Planningstijden",
+      "desc": "Kies dagen en tijden voor vrije tijd en suggesties. Je kunt nog steeds op elk moment afspraken maken.",
+      "weekdays": "Doordeweeks",
+      "weekends": "Weekend",
+      "invalid": "De begintijd moet vóór de eindtijd liggen."
+    },
+    "todayEnabled": {
+      "label": "Weergave Vandaag",
+      "desc": "Toon het dagoverzicht in de navigatie."
+    },
+    "todayStartup": {
+      "label": "Vandaag openen bij opstarten",
+      "desc": "Alleen op dit apparaat. Schakel uit om je gebruikelijke weergave te herstellen, ook Agenda op telefoons."
+    },
     "defaultView": {
       "label": "Standaardweergave",
       "desc": "De weergave die wordt getoond wanneer je de app opent",
@@ -275,6 +291,10 @@
       "custom": "Aangepast…",
       "customAriaLabel": "Aangepaste waarde van standaardherinnering",
       "customUnitAriaLabel": "Eenheid van aangepaste standaardherinnering"
+    },
+    "overlapSuggestions": {
+      "label": "Andere tijden bij overlap voorstellen",
+      "desc": "Toon vrije tijden in de editor zonder opslaan te blokkeren."
     }
   },
   "conflict": {
@@ -945,5 +965,28 @@
       "deleting": "Verwijderen…",
       "dismiss": "Negeren"
     }
+  },
+  "about": {
+    "title": "Nieuw in Calino",
+    "new": "Nieuw",
+    "meet": "Ontdek Vandaag",
+    "intro": "Je agenda, taken en dagboek op één plek.",
+    "try": "Probeer Vandaag",
+    "decline": "Nee, bedankt",
+    "hide": "Vandaag verbergen in de navigatie",
+    "start": "Je startweergave blijft hetzelfde.",
+    "enable": "Inschakelen en openen",
+    "configure": "Instellen",
+    "conflicts": "Synchronisatieconflicten bekijken",
+    "review": "Als een offline wijziging botst met de server, vergelijk je beide versies in de zijbalk voordat je kiest.",
+    "previous": "Eerdere versies",
+    "desktop": "Calino is beschikbaar voor Windows en Linux. Je kunt ook in de instellingen zoeken.",
+    "zones": "Stel per afspraak een tijdzone in en rangschik agenda’s in de zijbalk.",
+    "update": "Calino {{version}} staat klaar.",
+    "reload": "Herladen",
+    "wait": "Rond je bewerkingen af en wacht tot de wijzigingen zijn gesynchroniseerd.",
+    "offline": "Maak opnieuw verbinding om te herladen.",
+    "unreachable": "Deze installatie is niet bereikbaar. Probeer het later opnieuw.",
+    "chunk": "Deze weergave kan niet worden geladen. Controleer de verbinding en herlaad."
   }
 }

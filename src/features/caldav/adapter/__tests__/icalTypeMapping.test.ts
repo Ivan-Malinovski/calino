@@ -1184,11 +1184,11 @@ describe('PR 146: VTODO completion serialization', () => {
     expect(back.percentComplete).toBeLessThan(100)
   })
 
-  it('preserves CANCELLED, which the parser reports as completed', () => {
-    // icalVtodoToCalendarEvent maps CANCELLED to `completed: true`, so keying
-    // the written STATUS off `completed` would silently rewrite every foreign
-    // client's cancelled task as COMPLETED.
-    const back = roundTrip({ completed: true, taskStatus: 'CANCELLED' })
+  it('keeps cancellation distinct even when stale completion metadata is present', () => {
+    const back = roundTrip({ completed: true, taskStatus: 'CANCELLED', percentComplete: 100, completedAt: '2026-03-01T10:00:00Z' })
+    expect(back.completed).toBe(false)
+    expect(back.completedAt).toBeUndefined()
+    expect(back.percentComplete).toBeUndefined()
     expect(back.taskStatus).toBe('CANCELLED')
   })
 })

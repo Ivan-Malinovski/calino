@@ -14,8 +14,6 @@ import { TimeField } from './TimeField'
 import { RecurrenceFields, RecurrenceToggle, type RecurrenceFieldsProps } from './RecurrenceFields'
 
 interface TaskFormFieldsProps {
-  completed: boolean
-  onCompletedChange: (checked: boolean) => void
   dueDate: string
   onDueDateChange: (date: string) => void
   dueTime: string
@@ -32,7 +30,7 @@ interface TaskFormFieldsProps {
   onParentTaskChange: (parentTaskId: string | undefined) => void
   subtasks: TaskTreeItem[]
   onOpenSubtask: (taskId: string) => void
-  onToggleSubtask: (task: CalendarEvent) => void
+  onToggleSubtask: (task: CalendarEvent, control: Element) => void
   rootTaskId?: string
   rootTaskTitle?: string
   taskHasSubtasks: (taskId: string) => boolean
@@ -82,8 +80,6 @@ const DUE_MODE_OPTIONS: { value: DueMode; labelKey: string; testId: string }[] =
 ]
 
 export function TaskFormFields({
-  completed,
-  onCompletedChange,
   dueDate,
   onDueDateChange,
   dueTime,
@@ -177,17 +173,6 @@ export function TaskFormFields({
   return (
     <>
       <div className={`${styles.row} ${styles.taskMetaRow}`}>
-        <div className={styles.field}>
-          <label className={styles.checkbox}>
-            <input
-              type="checkbox"
-              checked={completed}
-              onChange={(e) => onCompletedChange(e.target.checked)}
-            />
-            <span>{t('surface.completed')}</span>
-          </label>
-        </div>
-
         <div
           className={styles.dueModeControl}
           ref={dueModeControlRef}
@@ -300,20 +285,24 @@ export function TaskFormFields({
                 type="checkbox"
                 checked={Boolean(task.completed)}
                 disabled={readOnly || readOnlyTaskIds?.has(task.id)}
-                onChange={() => onToggleSubtask(task)}
-                aria-label={t(
-                  task.completed
-                    ? 'modals.miniTasks.markIncomplete'
-                    : 'modals.miniTasks.markComplete',
-                  { title: task.title }
-                )}
+                onChange={(e) => onToggleSubtask(task, e.currentTarget)}
+                aria-label={
+                  task.taskStatus === 'CANCELLED'
+                    ? t('ui.task.reopen')
+                    : t(
+                        task.completed
+                          ? 'modals.miniTasks.markIncomplete'
+                          : 'modals.miniTasks.markComplete',
+                        { title: task.title }
+                      )
+                }
               />
               <button
                 type="button"
                 className={styles.subtaskTitle}
                 onClick={() => onOpenSubtask(task.id)}
               >
-                {task.title}
+                {task.taskStatus === 'CANCELLED' ? <s>⊘ {task.title}</s> : task.title}
               </button>
               {taskHasSubtasks(task.id) && (
                 <TaskCollapseToggle

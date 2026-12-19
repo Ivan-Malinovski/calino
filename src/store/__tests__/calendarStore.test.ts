@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest'
 import { format } from 'date-fns'
 import { toZoneWallClock } from '@/lib/datetime'
-import { safeLocalStorage } from '@/lib/storage'
+import { cacheStorage } from '@/lib/cacheStorage'
 import { useCalendarStore } from '../calendarStore'
 
 describe('calendarStore', () => {
@@ -2122,7 +2122,7 @@ describe('calendarStore', () => {
 
     it('persists one combined state update and invalidates the range cache once', () => {
       const beforeVersion = useCalendarStore.getState().rangeExpansionVersion
-      const setItem = vi.spyOn(safeLocalStorage, 'setItem')
+      const setItem = vi.spyOn(cacheStorage, 'setItem')
       const subscriber = vi.fn()
       const unsubscribe = useCalendarStore.subscribe(subscriber)
 

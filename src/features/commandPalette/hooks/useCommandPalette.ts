@@ -1,6 +1,7 @@
 import { useMemo, useCallback, useState, useEffect } from 'react'
 import { format } from 'date-fns'
 import { useNavigate } from 'react-router'
+import { visibleTaskRecords } from '@/lib/taskStatus'
 import i18n from '@/lib/i18n'
 import { formatDisplayDate } from '@/lib/datetime'
 import {
@@ -355,7 +356,8 @@ export function useCommandPalette({ isOpen, toggleSidebar, sidebarOpen }: UseCom
     return null
   }, [query, parseInput])
 
-  const taskOverrides = useMemo(() => indexTaskOverrides(events), [events])
+  const searchableEvents = useMemo(() => visibleTaskRecords(events), [events])
+  const taskOverrides = useMemo(() => indexTaskOverrides(searchableEvents), [searchableEvents])
   const searchEvents = useCallback(
     (searchQuery: string): EventResult[] => {
       if (!searchQuery.trim()) return []
@@ -370,7 +372,7 @@ export function useCommandPalette({ isOpen, toggleSidebar, sidebarOpen }: UseCom
       // survive series de-duplication below; overshooting a little is cheaper
       // than scanning the whole calendar.
       const matches: CalendarEvent[] = []
-      for (const event of events) {
+      for (const event of searchableEvents) {
         if (
           event.title.toLowerCase().includes(lowerQuery) ||
           event.location?.toLowerCase().includes(lowerQuery)
@@ -390,11 +392,11 @@ export function useCommandPalette({ isOpen, toggleSidebar, sidebarOpen }: UseCom
       const now = new Date()
       const results: EventResult[] = []
       for (const event of matches) {
-        if (event.recurrenceMasterId && matchedIds.has(event.recurrenceMasterId)) continue
+        if (event.taskStatus !== 'CANCELLED' && event.recurrenceMasterId && matchedIds.has(event.recurrenceMasterId)) continue
 
         // Use the same unfinished occurrence as Tasks, even when it is past due.
         let shape = null
-        if (!event.recurrenceId && resolveRRuleString(event)) {
+        if (event.taskStatus !== 'CANCELLED' && !event.recurrenceId && resolveRRuleString(event)) {
           if (event.type === 'task') {
             shape = nextOpenOccurrence(event, taskOverridesFor(event, taskOverrides))
           }
@@ -403,7 +405,7 @@ export function useCommandPalette({ isOpen, toggleSidebar, sidebarOpen }: UseCom
         const occurrence = shape ? materializeOccurrence(event, shape) : undefined
         results.push({
           id: occurrence?.id ?? event.id,
-          title: event.title,
+          title: event.taskStatus === 'CANCELLED' ? i18n.t('calendar:ui.task.cancelled') + ' · ' + event.title : event.title,
           start: occurrence?.dueDate ?? occurrence?.start ?? event.start,
           calendarId: event.calendarId,
           isAllDay: event.isAllDay,
@@ -414,7 +416,7 @@ export function useCommandPalette({ isOpen, toggleSidebar, sidebarOpen }: UseCom
       }
       return results
     },
-    [events, taskOverrides]
+    [searchableEvents, taskOverrides]
   )
 
   const searchCalendars = useCallback(
@@ -435,8 +437,8 @@ export function useCommandPalette({ isOpen, toggleSidebar, sidebarOpen }: UseCom
   )
 
   const filteredData = useMemo(
-    () => (isOpen ? getFilteredEvents(events, filter) : { matches: [], invalidDateRange: false }),
-    [events, filter, isOpen]
+    () => (isOpen ? getFilteredEvents(searchableEvents, filter) : { matches: [], invalidDateRange: false }),
+    [searchableEvents, filter, isOpen]
   )
 
   const filteredResults = useMemo(
@@ -459,7 +461,7 @@ export function useCommandPalette({ isOpen, toggleSidebar, sidebarOpen }: UseCom
             : occurrence
               ? `${event.id}-${occurrence.occKey}`
               : event.id,
-          title: event.title,
+          title: event.taskStatus === 'CANCELLED' ? i18n.t('calendar:ui.task.cancelled') + ' · ' + event.title : event.title,
           start: displayStart,
           calendarId: event.calendarId,
           isAllDay: event.isAllDay,

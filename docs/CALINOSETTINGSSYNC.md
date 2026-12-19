@@ -41,8 +41,8 @@ PRODID:-//Calino//Settings Sync//EN
 BEGIN:VEVENT
 UID:calino-settings
 DTSTAMP:20260609T185530Z
-DTSTART:19700101T000000Z
-DTEND:19700101T000001Z
+DTSTART:19700101T000001Z
+DTEND:19700101T000002Z
 SUMMARY:Calino Settings
 TRANSP:TRANSPARENT
 CLASS:PRIVATE
@@ -55,7 +55,7 @@ END:VCALENDAR
 | Field                                     | Purpose                                                                                      |
 | ----------------------------------------- | -------------------------------------------------------------------------------------------- |
 | `UID`                                     | Fixed literal shared across all Calino instances — ensures exactly one settings event exists |
-| `DTSTART`                                 | Unix epoch (1970-01-01) — keeps the event out of every real calendar view                    |
+| `DTSTART`                                 | One second after the Unix epoch (Baïkal on PostgreSQL requires a positive start)                    |
 | `TRANSP:TRANSPARENT`                      | Never blocks time in any calendar view                                                       |
 | `CLASS:PRIVATE`                           | Hidden in shared calendar contexts                                                           |
 | `X-CALINO-VERSION`                        | Schema version for future migration support                                                  |

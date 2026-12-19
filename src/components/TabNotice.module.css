@@ -1,0 +1,91 @@
+/* The application theme and global styles only load after handoff. */
+.screen {
+  --paper: #fff;
+  --ink: #2c2823;
+  --secondary: #645d55;
+  --accent: #b07d4f;
+  --line: rgba(44, 40, 33, 0.12);
+  position: fixed;
+  inset: 0;
+  display: grid;
+  place-items: safe center;
+  overflow: auto;
+  background: #faf8f3;
+  color: var(--ink);
+  font:
+    15px/1.55 system-ui,
+    sans-serif;
+  padding: max(20px, env(safe-area-inset-top)) 16px max(20px, env(safe-area-inset-bottom));
+}
+.screen[data-dark='true'] {
+  --ink: #f0ece6;
+  --secondary: #c6bdb2;
+  --paper: #242220;
+  --accent: #c9956a;
+  --line: #ffffff22;
+  background: #1a1816;
+}
+.panel {
+  width: min(100%, 460px);
+  min-width: 0;
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: 20px;
+  overflow: hidden;
+  box-shadow: 0 12px 38px #2518070c;
+  box-sizing: border-box;
+}
+.picture {
+  height: clamp(92px, 17vh, 154px);
+  overflow: hidden;
+}
+.picture svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.body {
+  padding: clamp(22px, 6vw, 34px);
+  overflow-wrap: anywhere;
+}
+.body h1 {
+  font:
+    500 clamp(28px, 6vw, 35px)/1.07 Newsreader,
+    Georgia,
+    serif;
+  letter-spacing: -0.025em;
+  margin: 0 0 10px;
+  text-wrap: balance;
+}
+.body p {
+  color: var(--secondary);
+  margin: 0 0 22px;
+}
+.body button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  min-height: 44px;
+  background: var(--ink);
+  color: var(--paper);
+  padding: 10px 16px;
+  border: 0;
+  border-radius: 11px;
+  cursor: pointer;
+  font:
+    600 14px/1.35 system-ui,
+    sans-serif;
+}
+.body button:hover {
+  opacity: 0.9;
+}
+.body button:focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: 3px;
+}
+.feedback:not(:empty) {
+  font-size: 13px;
+  margin-top: 12px;
+  color: var(--secondary);
+}

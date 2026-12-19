@@ -15,6 +15,10 @@
     "save": "Guardar"
   },
   "ui": {
+    "waitingForTab": "Calino está abierto en otra pestaña",
+    "tabHandoff": "Para proteger tus cambios, solo puedes editar el calendario en una pestaña a la vez. Cierra la otra y el calendario se abrirá aquí automáticamente.",
+    "locateTab": "Resaltar pestaña activa",
+    "tabMarked": "Busca ◆ Calino en la barra de pestañas.",
     "errorBoundary": {
       "title": "Algo salió mal",
       "unexpected": "Se produjo un error inesperado",

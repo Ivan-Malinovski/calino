@@ -66,8 +66,8 @@ class Mock {
 
 /** The persisted contact store, as the app wrote it. */
 async function storedBook(page: Page) {
-  return page.evaluate((key) => {
-    const raw = localStorage.getItem(key)
+  return page.evaluate(async (key) => {
+    const raw = await window.readStored(key)
     if (!raw) return null
     const state = JSON.parse(raw).state
     return {
@@ -113,6 +113,47 @@ test.describe('carddav — namespace-aware, incremental sync', () => {
     // The token lives in the response *body*; a header lookup used to throw and
     // report every token as invalidated.
     await expect.poll(async () => (await storedBook(page))?.syncToken).toMatch(/\/sync\/\d+$/)
+  })
+
+  test('an offline edit survives missing book metadata and uploads after rediscovery', async ({
+    page,
+  }) => {
+    await page.goto('/contacts')
+    await expectContacts(page, ['Alice Adams', 'Bob Brown', 'José Álvarez'])
+    const url = await page.evaluate(async () => {
+      const path = '/src/store/contactStore.ts'
+      const { useContactStore } = await import(path)
+      const state = useContactStore.getState()
+      const contact = state.contacts.find(
+        (c: { displayName: string }) => c.displayName === 'Alice Adams'
+      )
+      state.updateContact(contact.id, {
+        displayName: 'Alice Local',
+        familyName: 'Local',
+        syncStatus: 'pending',
+      })
+      state.addPendingChange({
+        id: 'local-edit',
+        type: 'update',
+        contactId: contact.id,
+        addressBookId: contact.addressBookId,
+        timestamp: new Date().toISOString(),
+        retryCount: 0,
+      })
+      state.setAddressBooks([])
+      const cache = '/src/lib/cacheStorage.ts'
+      if (!(await (await import(cache)).isCacheSaved('calino-contacts')))
+        throw new Error('Save failed')
+      return contact.url as string
+    })
+    // The first pass has no book at replay time. It must keep the edit while
+    // it rediscovers the book and downloads the old server copy.
+    await page.reload()
+    await expect.poll(async () => (await storedBook(page))?.syncToken).toBeTruthy()
+    await expect(page.getByText('Alice Local', { exact: true }).first()).toBeVisible()
+    await page.reload()
+    await expect.poll(async () => (await page.request.get(url)).text()).toContain('FN:Alice Local')
+    await expect(page.getByText('Alice Local', { exact: true }).first()).toBeVisible()
   })
 
   test('the next sync downloads only what changed and applies deletions', async ({ page }) => {

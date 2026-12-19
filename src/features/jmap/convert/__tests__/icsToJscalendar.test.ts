@@ -3,6 +3,7 @@ import ICAL from 'ical.js'
 import { writeFileSync } from 'node:fs'
 import { Buffer } from 'node:buffer'
 import type { JsonObject, JsonValue, JSCalendarObject } from '../../types'
+import { jscalendarToIcs } from '../jscalendarToIcs'
 import { icsToJscalendar } from '../icsToJscalendar'
 import { applyJmapPatch, isJsonObject } from '../jscalendarDiff'
 import { eventToICAL, eventsToICAL } from '../../../caldav/adapter/iCalendarAdapter'
@@ -368,6 +369,19 @@ describe('icsToJscalendar', () => {
       Object.keys(object(renamed.participants))
     )
   })
+  it('round-trips task cancellations as progress rather than an excluded date', () => {
+    const source = event([
+      'SUMMARY:Water plants', 'DTSTART;VALUE=DATE:20260601', 'RRULE:FREQ=DAILY;COUNT=3',
+      'END:VTODO', 'BEGIN:VTODO', 'UID:test@example.org',
+      'RECURRENCE-ID;VALUE=DATE:20260602', 'DTSTART;VALUE=DATE:20260602',
+      'SUMMARY:Water plants', 'STATUS:CANCELLED',
+    ], 'VTODO')
+    const result = jscalendarToIcs(icsToJscalendar(source).event)
+    expect(result).toContain('STATUS:CANCELLED')
+    expect(result).toContain('RECURRENCE-ID')
+    expect(result).not.toContain('EXDATE')
+  })
+
   it('supports Task due, progress, percentComplete and estimatedDuration', () => {
     expect(
       icsToJscalendar(

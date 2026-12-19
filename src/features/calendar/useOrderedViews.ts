@@ -23,6 +23,7 @@ export function useOrderedViews(): ViewMeta[] {
  */
 export function useVisibleViews(): ViewMeta[] {
   const ordered = useOrderedViews()
+  const todayEnabled = useSettingsStore((state) => state.todayEnabled)
   const journalEnabled = useSettingsStore((state) => state.journalEnabled)
   const contactsEnabled = useSettingsStore((state) => state.contactsEnabled)
 
@@ -30,13 +31,14 @@ export function useVisibleViews(): ViewMeta[] {
     () =>
       ordered.filter(
         (v) =>
+          (todayEnabled || v.value !== 'today') &&
           (journalEnabled || v.value !== 'journal') &&
           (contactsEnabled || v.value !== 'contacts') &&
           v.value !== 'todo' &&
           v.value !== 'year' &&
           v.value !== 'day'
       ),
-    [ordered, journalEnabled, contactsEnabled]
+    [ordered, todayEnabled, journalEnabled, contactsEnabled]
   )
 }
 
@@ -90,7 +92,7 @@ function currentArrangement(): { ordered: ViewType[]; visible: ViewType[] } {
   const state = useSettingsStore.getState()
   const ordered = reconcileViewOrder(state.viewOrder).map((v) => v.value)
   const visible = ordered.filter(
-    (v) => (state.journalEnabled || v !== 'journal') && (state.contactsEnabled || v !== 'contacts')
+    (v) => (state.todayEnabled || v !== 'today') && (state.journalEnabled || v !== 'journal') && (state.contactsEnabled || v !== 'contacts')
   )
   return { ordered, visible }
 }

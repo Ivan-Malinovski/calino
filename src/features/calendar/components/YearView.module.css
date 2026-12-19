@@ -96,6 +96,7 @@
 }
 
 .month {
+  position: relative;
   background: var(--panel, rgba(var(--ink-raw), 0.03));
   border: 1px solid var(--line, #e5e0d8);
   border-radius: var(--radius-md);
@@ -131,6 +132,21 @@
   transition: color 0.12s ease;
 }
 
+/* Preserve click-anywhere month cards without nesting day buttons. */
+.monthHeader::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+}
+.month .weekNum,
+.month .day {
+  position: relative;
+  z-index: 1;
+}
+.day:focus-visible {
+  outline: 2px solid var(--accent-strong);
+  outline-offset: 1px;
+}
 .monthHeader:hover {
   color: var(--accent-strong, var(--accent, #b07d4f));
 }

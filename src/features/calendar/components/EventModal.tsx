@@ -1,3 +1,5 @@
+import { celebrateTask, completionFeedback } from '../lib/taskFeedback'
+import { statusOf, taskStatusPatch, type TaskStatus } from '@/lib/taskStatus'
 import type { JSX } from 'react'
 import { useState, useMemo, useEffect, useRef, useCallback, useId } from 'react'
 import { motion } from 'framer-motion'
@@ -36,6 +38,7 @@ import type {
 } from '@/types'
 import { putAttachments, getAttachments, deleteAttachments } from '@/lib/attachmentStore'
 import { TaskFormFields } from './TaskFormFields'
+import { OverlapHint } from './OverlapHint'
 import { EventFormFields } from './EventFormFields'
 import { LocationPicker } from './LocationPicker'
 import { RecurrenceDialog } from './RecurrenceDialog'
@@ -104,6 +107,7 @@ async function runNetworkWrites(writes: Array<() => Promise<void>>): Promise<voi
 export function EventModal(): JSX.Element | null {
   const { t } = useTranslation(['calendar', 'common'])
   const homeZone = useHomeTimezone()
+  const overlapSuggestions = useSettingsStore(s => s.overlapSuggestions)
   const isModalOpen = useCalendarStore((state) => state.isModalOpen)
   const selectedEventId = useCalendarStore((state) => state.selectedEventId)
   const selectedDate = useCalendarStore((state) => state.selectedDate)
@@ -340,7 +344,8 @@ export function EventModal(): JSX.Element | null {
   const [taskStartDate, setTaskStartDate] = useState<string>('')
   const [dueTime, setDueTime] = useState<string>('09:00')
   const [dueAllDay, setDueAllDay] = useState(true)
-  const [completed, setCompleted] = useState(false)
+  const [taskStatus, setTaskStatus] = useState<TaskStatus>('NEEDS-ACTION')
+  const completed = taskStatus === 'COMPLETED'
   const [priority, setPriority] = useState<TaskPriority | undefined>(undefined)
   const [selectedCategories, setSelectedCategories] = useState<string[]>(initialState.categories)
 
@@ -381,7 +386,7 @@ export function EventModal(): JSX.Element | null {
     taskStartDate,
     dueTime,
     dueAllDay,
-    completed,
+    taskStatus,
     priority,
     selectedCategories,
   ])
@@ -712,7 +717,7 @@ export function EventModal(): JSX.Element | null {
         const range =
           existingEvent.rruleString || existingEvent.recurrence ? null : taskDayRange(existingEvent)
         setTaskStartDate(range?.startKey ?? '')
-        setCompleted(existingEvent.completed || false)
+        setTaskStatus(statusOf(existingEvent))
         setPriority(existingEvent.priority)
       } else if (currentSelectedEventType === 'task') {
         // `.split('T')` — selectedDate is a bare `yyyy-MM-dd` from the todo
@@ -733,7 +738,7 @@ export function EventModal(): JSX.Element | null {
         setDueTime(prefillTime || '09:00')
         setDueAllDay(!prefillTime)
         setTaskStartDate(initialTaskStartDate ?? '')
-        setCompleted(false)
+        setTaskStatus('NEEDS-ACTION')
         setPriority(undefined)
       } else {
         setDueDate('')
@@ -741,7 +746,7 @@ export function EventModal(): JSX.Element | null {
         seededDueDateRef.current = ''
         setDueTime('09:00')
         setDueAllDay(true)
-        setCompleted(false)
+        setTaskStatus('NEEDS-ACTION')
         setPriority(undefined)
       }
     }
@@ -885,10 +890,11 @@ export function EventModal(): JSX.Element | null {
   )
 
   const handleSubtaskToggle = useCallback(
-    async (task: CalendarEvent): Promise<void> => {
+    async (task: CalendarEvent, control: Element): Promise<void> => {
       if (readOnlyTaskIds.has(task.id)) return
       try {
         await completeTaskAndSync(task, !task.completed, {
+          onCompleted: completionFeedback(control),
           completeTask,
           completeTaskOccurrence,
           updateCalDAVEvent,
@@ -985,7 +991,7 @@ export function EventModal(): JSX.Element | null {
         taskDueDate !== existingEventForMode.dueDate ||
         (dueDate ? dueAllDay : (existingEventForMode.isAllDay ?? true)) !==
           (existingEventForMode.isAllDay ?? true) ||
-        completed !== (existingEventForMode.completed || false) ||
+        taskStatus !== statusOf(existingEventForMode) ||
         priority !== existingEventForMode.priority ||
         recurrenceChanged ||
         parentTaskId !== existingEventForMode.parentTaskId ||
@@ -1048,7 +1054,7 @@ export function EventModal(): JSX.Element | null {
     effectiveTaskStart,
     dueTime,
     dueAllDay,
-    completed,
+    taskStatus,
     priority,
     parentTaskId,
     recurring,
@@ -1099,6 +1105,12 @@ export function EventModal(): JSX.Element | null {
     return endDate < startDate
   }, [isTaskMode, isAllDay, startDate, startTime, endDate, endTime, parseFormWall])
 
+  // Check only valid, busy timed drafts; never expand a potentially years-long
+  // range while the user is partway through editing the date fields.
+  const checkOverlap = overlapSuggestions && !isTaskMode && !isAllDay && transparency !== 'transparent' && !isTimeRangeInvalid
+  const draftStart = checkOverlap ? +parseFormWall(`${startDate}T${startTime}:00`) : NaN
+  const draftEnd = checkOverlap ? +parseFormWall(`${endDate}T${endTime}:00`) : NaN
+
   const handleSubmit = (e: React.FormEvent): void => {
     e.preventDefault()
 
@@ -1131,6 +1143,16 @@ export function EventModal(): JSX.Element | null {
       hasChanges
     ) {
       saveEvent('this')
+      return
+    }
+
+    // A cancelled master has no generated occurrence to edit.
+    if (
+      isTaskMode &&
+      existingEventForMode?.taskStatus === 'CANCELLED' &&
+      !existingEventForMode.recurrenceId
+    ) {
+      saveEvent('all')
       return
     }
 
@@ -1168,6 +1190,7 @@ export function EventModal(): JSX.Element | null {
      * the next.
      */
     const networkWrites: Array<() => Promise<void>> = []
+    const taskProgress = isTaskMode ? taskStatusPatch(taskStatus, existingEventForMode) : {}
     try {
       if (isEditing && !hasChanges) {
         closeModal()
@@ -1387,7 +1410,9 @@ export function EventModal(): JSX.Element | null {
 
           const exceptionEvent: CalendarEvent = {
             ...(selectedStoredEvent?.recurrenceId ? selectedStoredEvent : masterEvent),
-            id: `${originalEventId}-${originalOccurrenceDate}`,
+            id: selectedStoredEvent?.recurrenceId
+              ? selectedStoredEvent.id
+              : `${originalEventId}-${originalOccurrenceDate}`,
             uid: masterEvent.uid || masterEvent.id,
             calendarId: masterEvent.calendarId,
             title,
@@ -1406,7 +1431,7 @@ export function EventModal(): JSX.Element | null {
             // event-only fields below have no VTODO meaning (see R2.7).
             type: isTaskMode ? 'task' : 'event',
             dueDate: exceptionDue,
-            completed: isTaskMode ? completed : undefined,
+            ...taskProgress,
             priority: isTaskMode ? priority : undefined,
             parentTaskId: isTaskMode ? parentTaskId : undefined,
             travelDuration: isTaskMode ? undefined : travelDuration,
@@ -1442,12 +1467,18 @@ export function EventModal(): JSX.Element | null {
           if (attachments.length > 0) {
             putAttachments(exceptionEvent.id, attachments).catch(() => {})
           }
+          const standalone =
+            isTaskMode &&
+            exceptionEvent.resourceHref &&
+            exceptionEvent.resourceHref !== masterEvent.resourceHref
           networkWrites.push(() =>
-            saveRecurrenceOverride(
-              masterEvent.calendarId,
-              masterWithoutLegacyExdate,
-              exceptionEvent
-            )
+            standalone
+              ? updateCalDAVEvent(masterEvent.calendarId, exceptionEvent)
+              : saveRecurrenceOverride(
+                  masterEvent.calendarId,
+                  masterWithoutLegacyExdate,
+                  exceptionEvent
+                )
           )
         } else if (mode === 'future' && originalEventId) {
           // "This and following events": split the series at the current
@@ -1515,7 +1546,7 @@ export function EventModal(): JSX.Element | null {
                 ? occDateStr
                 : inTaskFrame(`${occDateStr}T${taskTime}`)
               : undefined,
-            completed: isTaskMode ? completed : undefined,
+            ...taskProgress,
             priority: isTaskMode ? priority : undefined,
             parentTaskId: isTaskMode ? parentTaskId : undefined,
             // The split-off series keeps the position the old one had.
@@ -1599,7 +1630,7 @@ export function EventModal(): JSX.Element | null {
             travelDuration: isTaskMode ? undefined : travelDuration,
             type: isTaskMode ? 'task' : 'event',
             dueDate: taskDueDate,
-            completed: isTaskMode ? completed : undefined,
+            ...taskProgress,
             priority: isTaskMode ? priority : undefined,
             parentTaskId: isTaskMode ? parentTaskId : undefined,
             reminders: isTaskMode ? undefined : reminders,
@@ -1651,7 +1682,7 @@ export function EventModal(): JSX.Element | null {
                   travelDuration: isTaskMode ? undefined : travelDuration,
                   type: isTaskMode ? 'task' : 'event',
                   dueDate: taskDueDate,
-                  completed: isTaskMode ? completed : undefined,
+                  ...taskProgress,
                   priority: isTaskMode ? priority : undefined,
                   parentTaskId: isTaskMode ? parentTaskId : undefined,
                   reminders: isTaskMode ? undefined : reminders,
@@ -1677,7 +1708,7 @@ export function EventModal(): JSX.Element | null {
                   travelDuration: isTaskMode ? undefined : travelDuration,
                   type: isTaskMode ? 'task' : 'event',
                   dueDate: taskDueDate,
-                  completed: isTaskMode ? completed : undefined,
+                  ...taskProgress,
                   priority: isTaskMode ? priority : undefined,
                   parentTaskId: isTaskMode ? parentTaskId : undefined,
                   reminders: isTaskMode ? undefined : reminders,
@@ -1724,7 +1755,7 @@ export function EventModal(): JSX.Element | null {
           travelDuration: isTaskMode ? undefined : travelDuration,
           type: isTaskMode ? 'task' : 'event',
           dueDate: taskDueDate,
-          completed: isTaskMode ? completed : undefined,
+          ...taskProgress,
           priority: isTaskMode ? priority : undefined,
           parentTaskId: isTaskMode ? parentTaskId : undefined,
           // A new subtask lands after its ordered siblings.
@@ -1766,6 +1797,9 @@ export function EventModal(): JSX.Element | null {
 
       setShowRecurrenceDialog(false)
       accepted = true
+      if (isTaskMode && completed && !existingEventForMode?.completed) {
+        celebrateTask(saveButtonRef.current)
+      }
       // The store already has the change, so the calendar shows it before the
       // server has heard a word about it.
       closeModal()
@@ -1866,27 +1900,53 @@ export function EventModal(): JSX.Element | null {
           <div className={styles.sheetDragRegion}>
             <div className={styles.dragHandle} aria-hidden="true" />
             <div className={styles.modalHeader}>
-              <button
-                type="button"
-                className={styles.titleEditIcon}
-                onClick={() => titleInputRef.current?.focus()}
-                aria-label={t('modals.eventModal.focusTitleInput')}
-              >
-                <svg
-                  aria-hidden="true"
-                  width="14"
-                  height="14"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="2"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
+              {isTaskMode ? (
+                <label className={styles.taskStatusPicker}>
+                  <span aria-hidden="true">
+                    {
+                      { 'NEEDS-ACTION': '○', 'IN-PROCESS': '◐', COMPLETED: '✓', CANCELLED: '⊘' }[
+                        taskStatus
+                      ]
+                    }
+                  </span>
+                  <svg aria-hidden="true" width="10" height="10" viewBox="0 0 10 10">
+                    <path d="M2 4l3 3 3-3" stroke="currentColor" fill="none" />
+                  </svg>
+                  <select
+                    data-component="task-status"
+                    aria-label={t('ui.task.status')}
+                    value={taskStatus}
+                    onChange={(e) => setTaskStatus(e.target.value as TaskStatus)}
+                  >
+                    <option value="NEEDS-ACTION">○ {t('ui.task.open')}</option>
+                    <option value="IN-PROCESS">◐ {t('ui.task.progress')}</option>
+                    <option value="COMPLETED">✓ {t('surface.completed')}</option>
+                    <option value="CANCELLED">⊘ {t('ui.task.cancelled')}</option>
+                  </select>
+                </label>
+              ) : (
+                <button
+                  type="button"
+                  className={styles.titleEditIcon}
+                  onClick={() => titleInputRef.current?.focus()}
+                  aria-label={t('modals.eventModal.focusTitleInput')}
                 >
-                  <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7" />
-                  <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z" />
-                </svg>
-              </button>
+                  <svg
+                    aria-hidden="true"
+                    width="14"
+                    height="14"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="2"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  >
+                    <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7" />
+                    <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z" />
+                  </svg>
+                </button>
+              )}
               <div className={styles.titleInputWrapper}>
                 <input
                   ref={titleInputRef}
@@ -1972,8 +2032,6 @@ export function EventModal(): JSX.Element | null {
               <div className={styles.modalGroup}>
                 {isTaskMode && (
                   <TaskFormFields
-                    completed={completed}
-                    onCompletedChange={setCompleted}
                     dueDate={dueDate}
                     onDueDateChange={(date) => {
                       setDueDate(date)
@@ -2053,6 +2111,18 @@ export function EventModal(): JSX.Element | null {
                   />
                 )}
 
+                {draftEnd > draftStart && draftEnd - draftStart <= 31 * 86400000 && (
+                  <OverlapHint start={draftStart} end={draftEnd} zone={formZone} travel={travelDuration}
+                    exclude={originalEventId ?? selectedEventId}
+                    onPick={(start,end) => {
+                      const [date, time] = start.split('T')
+                      const [until, finish] = end.split('T')
+                      setStartDate(date)
+                      setStartTime(time)
+                      setEndDate(until)
+                      handleEndTimeChange(finish)
+                    }} />
+                )}
                 {!isTaskMode && (
                   <EventFormFields
                     formTimezone={formZone}
@@ -2362,6 +2432,12 @@ export function EventModal(): JSX.Element | null {
         isOpen={showRecurrenceDialog}
         onClose={() => setShowRecurrenceDialog(false)}
         onConfirm={handleRecurrenceDialogConfirm}
+        cancellingTask={isTaskMode && taskStatus === 'CANCELLED'}
+        seriesOnly={
+          isTaskMode &&
+          taskStatus === 'CANCELLED' &&
+          getCalendar(calendarId)?.taskCompletionMode === 'rolling'
+        }
         isTask={isTaskMode}
       />
 

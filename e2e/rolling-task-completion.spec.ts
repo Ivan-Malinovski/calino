@@ -82,8 +82,8 @@ async function seed(
 }
 
 async function storedTasks(page: Page): Promise<StoredTask[]> {
-  return page.evaluate((key) => {
-    const raw = localStorage.getItem(key)
+  return page.evaluate(async (key) => {
+    const raw = (await window.readStored(key))
     if (!raw) return []
     const events: StoredTask[] = JSON.parse(raw).state.events
     return events.filter((event) => event.type === 'task')
@@ -161,7 +161,7 @@ test('lists the finished repeat under Done at the date it was due', async ({ pag
 
   await page
     .locator('[data-component="todo-segmented"]')
-    .getByRole('button', { name: 'Done' })
+    .getByRole('button', { name: 'Closed' })
     .click()
 
   const doneRows = page.locator('[data-component="task-row"]').filter({ hasText: 'Exercise' })
@@ -427,7 +427,7 @@ test.describe('Rolling completion prompt', () => {
   }
 
   async function storedCalendar(page: Page): Promise<Record<string, unknown>> {
-    return page.evaluate((key) => JSON.parse(localStorage.getItem(key)!).state.calendars[0], STORAGE_KEYS.calendar)
+    return page.evaluate(async (key) => JSON.parse((await window.readStored(key))!).state.calendars[0], STORAGE_KEYS.calendar)
   }
 
   test('asks after completing a repeat in a Tasks.org list, and switches on accept', async ({
@@ -465,7 +465,7 @@ test.describe('Rolling completion prompt', () => {
     // A new session completing the next repeat is not asked again.
     await page.reload()
     await completeFirstExercise(page)
-    await page.waitForTimeout(1000)
+    await expect.poll(async () => (await storedTasks(page)).length).toBe(3)
     await expect(prompt).toHaveCount(0)
   })
 })

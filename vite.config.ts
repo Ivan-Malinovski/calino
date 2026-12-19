@@ -15,7 +15,7 @@ const pkg = JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 
 // Load self-hosted config at build time (baked into bundle, not served as separate file)
 const configPath = new URL('./calino.config.json', import.meta.url)
 let calinoConfig: Record<string, unknown> | null = null
-if (existsSync(configPath)) {
+if (process.env.CALINO_E2E_MOCK !== '1' && existsSync(configPath)) {
   try {
     calinoConfig = JSON.parse(readFileSync(configPath, 'utf-8'))
     const accountCount = Array.isArray(calinoConfig?.accounts) ? calinoConfig.accounts.length : 0
@@ -35,13 +35,11 @@ const isSelfHosted =
   entryCount('accounts') + entryCount('webcalSubscriptions') > 0 ||
   process.env.CALINO_SELF_HOSTED === 'true'
 
-// The E2E specs need an app-link scheme; it is added to whatever config the
-// checkout has.
+// Never bake local account configuration into an E2E bundle.
 if (process.env.CALINO_E2E_MOCK === '1') {
   calinoConfig = {
     version: 1,
-    ...calinoConfig,
-    linkSchemes: { ...(calinoConfig?.linkSchemes as object | undefined), obsidian: 'Obsidian' },
+    linkSchemes: { obsidian: 'Obsidian' },
   }
 }
 
@@ -65,9 +63,7 @@ const devConnectSources = typeof hmr === 'object' ? [`ws://${hmr.host}:${hmr.por
 // The Tauri CLI sets TAURI_ENV_* while it runs the desktop build (desktop/).
 // The desktop shell's IPC channel is `ipc:` on Linux and http://ipc.localhost
 // on Windows; without them in connect-src it falls back to a slower path.
-const desktopConnectSources = process.env.TAURI_ENV_PLATFORM
-  ? ['ipc:', 'http://ipc.localhost']
-  : []
+const desktopConnectSources = process.env.TAURI_ENV_PLATFORM ? ['ipc:', 'http://ipc.localhost'] : []
 
 const appConfig = {
   // The app reads these non-VITE_ build-time values from import.meta.env.
@@ -81,6 +77,23 @@ const appConfig = {
     __CALINO_RUNTIME_CONFIG__: JSON.stringify(isSelfHosted || process.env.CALINO_E2E_MOCK === '1'),
   },
   plugins: [
+    {
+      name: 'calino-deployment-version',
+      generateBundle() {
+        this.emitFile({
+          type: 'asset',
+          fileName: 'calino-version.json',
+          source: JSON.stringify({ version: pkg.version }),
+        })
+      },
+      configureServer(server) {
+        server.middlewares.use('/calino-version.json', (_req, res) => {
+          res.setHeader('Content-Type', 'application/json')
+          res.setHeader('Cache-Control', 'no-store')
+          res.end(JSON.stringify({ version: pkg.version }))
+        })
+      },
+    },
     {
       name: 'calino-content-security-policy',
       enforce: 'pre',
@@ -175,7 +188,16 @@ const appConfig = {
           // The perf spec asserts wall-clock budgets, so it measures whatever
           // else the machine is doing — and the two projects run concurrently.
           // It has no zone dependence, so one run is the whole of its value.
-          exclude: [...configDefaults.exclude, 'e2e/**', '.claude/**', '**/*.perf.test.ts'],
+          // Password derivation is CPU-heavy and independent of local dates.
+          // Keep the full crypto tests (including the worker fallback) in west.
+          exclude: [
+            ...configDefaults.exclude,
+            'e2e/**',
+            '.claude/**',
+            '**/*.perf.test.ts',
+            'src/lib/__tests__/crypto.test.ts',
+            'src/lib/__tests__/cryptoWorker.test.ts',
+          ],
         },
       },
     ],

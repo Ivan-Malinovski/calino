@@ -1068,11 +1068,6 @@
   background: rgba(var(--ink-raw, 44, 40, 33), 0.04);
 }
 
-.taskCompleting .taskTitle {
-  text-decoration: line-through;
-  transition: text-decoration var(--dur-fast) var(--ease-out);
-}
-
 .taskCheckbox {
   flex: 0 0 auto;
   margin-top: 2px;
@@ -1090,6 +1085,11 @@
   transition:
     border-color var(--dur-fast),
     background var(--dur-fast);
+}
+
+.taskRow[data-finishing] .taskTitle {
+  color: var(--ink-3);
+  text-decoration: line-through;
 }
 
 .taskRow:hover .taskCheckbox {
@@ -1113,14 +1113,12 @@
   opacity: 0.4;
 }
 
-.taskCheckbox[aria-checked='true'],
-.taskCompleting .taskCheckbox {
+.taskCheckbox[aria-checked='true'] {
   border-color: var(--event-color, var(--accent));
   background: var(--event-color, var(--accent));
 }
 
-.taskCheckbox[aria-checked='true'] svg,
-.taskCompleting .taskCheckbox svg {
+.taskCheckbox[aria-checked='true'] svg {
   color: #fff;
   opacity: 1;
 }

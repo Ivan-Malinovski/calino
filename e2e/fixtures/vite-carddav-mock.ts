@@ -1,5 +1,5 @@
 import type http from 'node:http'
-import type { Plugin } from 'vite'
+import type { Plugin, ViteDevServer } from 'vite'
 
 /**
  * Dev-only Vite plugin that mounts a CardDAV server at `/mock-carddav/*`.
@@ -363,11 +363,14 @@ export function carddavMockPlugin(): Plugin {
     next()
   }
 
+  function mount(server: Pick<ViteDevServer, 'middlewares'>): void {
+    server.middlewares.use(MOUNT, handler)
+    console.log(`[calino-carddav-mock] mounted at ${MOUNT}/*`)
+  }
+
   return {
     name: 'calino-carddav-mock',
-    configureServer(server) {
-      server.middlewares.use(MOUNT, handler)
-      console.log(`[calino-carddav-mock] mounted at ${MOUNT}/* (dev only)`)
-    },
+    configureServer: mount,
+    configurePreviewServer: mount,
   }
 }

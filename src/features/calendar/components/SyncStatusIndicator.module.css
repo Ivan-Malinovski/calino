@@ -77,3 +77,48 @@
     animation: none;
   }
 }
+
+.row,
+.summary {
+  display: grid;
+  gap: 8px;
+  overflow-wrap: anywhere;
+}
+.row + .row {
+  border-top: 1px solid var(--ink-3);
+  margin-top: 20px;
+  padding-top: 20px;
+}
+.row h3 {
+  font-size: 13px;
+  color: var(--ink-2);
+  margin: 0;
+}
+.summary {
+  padding: 12px;
+  background: color-mix(in srgb, var(--ink) 5%, transparent);
+  border-radius: 8px;
+  font-size: 14px;
+  white-space: pre-wrap;
+  max-height: 12rem;
+  overflow: auto;
+}
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.fieldLabel {
+  color: var(--ink-2);
+}
+.changed {
+  border-inline-start: 3px solid var(--accent);
+  padding-inline-start: 8px;
+  background: color-mix(in srgb, var(--accent) 10%, transparent);
+}
+.changed small {
+  display: inline-block;
+  margin-inline-start: 8px;
+  font-weight: 600;
+}
