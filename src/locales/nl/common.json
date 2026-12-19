@@ -15,7 +15,10 @@
     "save": "Opslaan"
   },
   "ui": {
-    "waitingForTab": "Calino is geopend in een ander tabblad. Sluit het om hier verder te gaan.",
+    "waitingForTab": "Calino is geopend in een ander tabblad",
+    "tabHandoff": "Om je wijzigingen te beschermen kun je de agenda in één tabblad tegelijk bewerken. Sluit het andere tabblad en de agenda opent hier automatisch.",
+    "locateTab": "Actief tabblad markeren",
+    "tabMarked": "Zoek ◆ Calino in de tabbladbalk.",
     "errorBoundary": {
       "title": "Er is iets misgegaan",
       "unexpected": "Er is een onverwachte fout opgetreden",

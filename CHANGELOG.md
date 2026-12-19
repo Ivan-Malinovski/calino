@@ -26,6 +26,8 @@ All notable changes to Calino will be documented in this file.
 
 ### Changed
 
+- Opening Calino in a second tab now shows a waiting screen instead of an error. Highlight the active tab to find it, or close it to continue automatically in the waiting tab.
+
 - Navigate Settings search results with ↑ and ↓, then press Enter to open the selected setting. In Year view, use the arrow keys to move by day or week, with full date labels for screen readers.
 
 - Sync conflict comparisons show localized dates and mark differing fields on both copies.

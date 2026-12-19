@@ -1,20 +1,43 @@
+import { markActiveTab } from './lib/tabSignal'
+
 // The stores hydrate and may migrate data at module evaluation time. Acquire
 // exclusive ownership BEFORE importing them, not in an effect after mounting.
 let acquired = false
+let dismiss: (() => void) | undefined
+let sequence = 0
 async function notice(failed = false): Promise<void> {
-  const { initI18nAsync } = await import('./lib/i18n')
-  const i18n = await initI18nAsync()
-  if (acquired && !failed) return
-  const message = document.createElement('main')
-  message.setAttribute('role', 'alert')
-  message.textContent = i18n.t(failed ? 'errors:toast.storage.error' : 'common:ui.waitingForTab')
-  document.getElementById('root')!.replaceChildren(message)
+  const request = ++sequence
+  const node = document.getElementById('root')!
+  try {
+    const { prepareNotice } = await import('./tabNoticeRoot')
+    const show = await prepareNotice(failed)
+    if (request !== sequence || (acquired && !failed)) return
+    dismiss?.()
+    dismiss = show(node)
+  } catch {
+    // A replacement deployment or offline tab can lose the lazy UI chunk.
+    if (request !== sequence || (acquired && !failed)) return
+    dismiss?.()
+    dismiss = undefined
+    node.textContent = failed
+      ? 'Calino could not start. Reload to try again.'
+      : 'Calino is open in another tab. Close that tab to continue here.'
+    node.style.color = 'CanvasText'
+    node.style.background = 'Canvas'
+  }
 }
 
 async function start(): Promise<void> {
   acquired = true
-  document.getElementById('root')!.replaceChildren()
+  sequence++
+  dismiss?.()
+  dismiss = undefined
+  const root = document.getElementById('root')!
+  root.replaceChildren()
+  root.style.removeProperty('color')
+  root.style.removeProperty('background')
   await import('./foreground')
+  window.addEventListener('pagehide', markActiveTab(), { once: true })
 }
 
 // Plain HTTP origins have IndexedDB but no Web Locks. An upgrade cannot

@@ -15,7 +15,10 @@
     "save": "Enregistrer"
   },
   "ui": {
-    "waitingForTab": "Calino est ouvert dans un autre onglet. Fermez-le pour continuer ici.",
+    "waitingForTab": "Calino est ouvert dans un autre onglet",
+    "tabHandoff": "Pour préserver vos modifications, un seul onglet à la fois peut modifier le calendrier. Fermez l’autre onglet pour que le calendrier s’ouvre automatiquement ici.",
+    "locateTab": "Repérer l’onglet actif",
+    "tabMarked": "Cherchez ◆ Calino dans la barre des onglets.",
     "errorBoundary": {
       "title": "Une erreur s’est produite",
       "unexpected": "Une erreur inattendue s’est produite",

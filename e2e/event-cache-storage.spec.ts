@@ -33,7 +33,14 @@ test.describe('Event cache storage', () => {
       await expect(page.locator('[data-component="calendar-grid"]').first()).toBeVisible()
       const waiting = await context.newPage()
       await waiting.goto('/')
-      await expect(waiting.getByRole('alert')).toContainText('another tab')
+      const notice = waiting.locator('[data-component="tab-notice"]')
+      await expect(notice.getByRole('heading')).toContainText('another tab')
+      await expect(notice.getByText('Calino', { exact: true })).toHaveCount(0)
+      await expect(notice).toContainText('open automatically')
+      await expect(waiting.getByRole('alert')).toHaveCount(0)
+      await notice.getByRole('button', { name: 'Highlight active tab' }).click()
+      await expect(page).toHaveTitle(/^◆ Calino/)
+      await expect(notice.getByRole('status')).toContainText('◆ Calino')
       await expect(waiting.locator('[data-component="calendar-grid"]')).toHaveCount(0)
       await page.evaluate(async () => {
         const path = '/src/store/calendarStore.ts'
@@ -52,6 +59,8 @@ test.describe('Event cache storage', () => {
           throw new Error('Save failed')
       })
       await page.close()
+      await expect(notice).toHaveCount(0)
+      await expect(waiting).toHaveTitle(/^Calino/)
       await expect(
         waiting
           .locator('[data-component="event-card"]')

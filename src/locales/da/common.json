@@ -15,7 +15,10 @@
     "save": "Gem"
   },
   "ui": {
-    "waitingForTab": "Calino er åben i en anden fane. Luk den for at fortsætte her.",
+    "waitingForTab": "Calino er åben i en anden fane",
+    "tabHandoff": "Kun én fane ad gangen kan redigere kalenderen, så dine ændringer ikke går tabt. Luk den anden fane, så åbner kalenderen automatisk her.",
+    "locateTab": "Markér aktiv fane",
+    "tabMarked": "Se efter ◆ Calino i browserens fanelinje.",
     "errorBoundary": {
       "title": "Noget gik galt",
       "unexpected": "Der opstod en uventet fejl",
