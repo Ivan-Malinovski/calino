@@ -195,12 +195,13 @@ test('a queued offline change blocks reload even when online', async ({ page }) 
 
 test('missing lazy view offers manual recovery, not an automatic reload', async ({ page }) => {
   await clearState(page)
-  await page.route(/\/TodayView(?:\.tsx|-[\w-]+\.js)(?:\?.*)?$/, (route) => route.abort(), {
-    times: 1,
-  })
+  // The production bundle can issue both a modulepreload and an import.
+  const chunk = /\/TodayView(?:\.tsx|-[\w-]+\.js)(?:\?.*)?$/
+  await page.route(chunk, (route) => route.abort())
   await page.goto('/today')
   const fallback = page.locator('[data-component="chunk-recovery"]')
   await expect(fallback).toBeVisible()
+  await page.unroute(chunk)
   await page.route(
     '**/calino-version.json',
     (route) => route.fulfill({ contentType: 'text/html', body: '<html>login</html>' }),

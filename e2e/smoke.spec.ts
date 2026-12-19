@@ -385,6 +385,8 @@ test.describe('smoke', () => {
   })
 
   test('view switcher navigates between month, week, day, agenda', async ({ page }) => {
+    // Leave room for the entire strip, including Today, even with a long week title.
+    await page.setViewportSize({ width: 1600, height: 900 })
     await page.goto('/month')
     await expect(page.locator('[data-component="header"]')).toBeVisible()
 
