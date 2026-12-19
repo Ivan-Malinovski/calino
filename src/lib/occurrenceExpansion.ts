@@ -713,14 +713,12 @@ export function materializeOccurrence(event: CalendarEvent, shape: OccurrenceSha
   const occurrence: CalendarEvent = {
     ...event,
     id: `${event.id}-${shape.occKey}`,
+    occurrenceMasterId: event.id,
     start: shape.occStartStr,
     end: shape.occEndStr,
   }
   if (event.type === 'task') {
     occurrence.dueDate = occurrenceDueDate(event, shape)
-    // Lets an interactive card complete THIS occurrence without reverse
-    // engineering the master's id out of the synthetic occurrence id.
-    occurrence.occurrenceMasterId = event.id
   }
   return occurrence
 }

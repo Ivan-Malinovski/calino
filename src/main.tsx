@@ -64,7 +64,12 @@ function acquireDatabaseLock(version?: number): void {
     }
     owner = db
     owner.onclose = () => location.reload()
-    void start()
+    void start().catch(() => {
+      db.onclose = null
+      db.close()
+      owner = undefined
+      void notice(true)
+    })
   }
 }
 

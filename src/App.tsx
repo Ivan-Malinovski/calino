@@ -1,4 +1,4 @@
-import { DeploymentUpdate } from './features/releases/DeploymentUpdate'
+import { ChunkRecovery, DeploymentUpdate } from './features/releases/DeploymentUpdate'
 import { TodayAnnouncement } from './features/releases/TodayAnnouncement'
 import type { JSX, MouseEvent as ReactMouseEvent } from 'react'
 import { useCallback, useEffect, useState, useRef, lazy, Suspense } from 'react'
@@ -375,9 +375,11 @@ function CalendarApp(): JSX.Element {
     // early never fire in the Capacitor WebView, so on native this preload
     // silently never ran at all. See the view-chunk preload below.
     const timer = setTimeout(() => {
-      void import('./features/commandPalette/components/CommandPalette').then(() => {
-        if (!cancelled) setPaletteMounted(true)
-      })
+      void import('./features/commandPalette/components/CommandPalette')
+        .then(() => {
+          if (!cancelled) setPaletteMounted(true)
+        })
+        .catch(() => { /* Keep preload silent. An explicit open has a recovery boundary. */ })
     }, 0)
     return () => {
       cancelled = true
@@ -774,6 +776,12 @@ function CalendarApp(): JSX.Element {
     setIsSidebarOpen(false)
   }, [])
 
+  const dismissPaletteError = useCallback(() => {
+    setIsCommandPaletteOpen(false)
+    setOverlayOpen(false)
+    setPaletteMounted(false) // reset a failed lazy boundary before another attempt
+  }, [setOverlayOpen])
+
   const handleOpenCommandPalette = useCallback(() => {
     setIsCommandPaletteOpen(true)
     setOverlayOpen(true)
@@ -925,17 +933,22 @@ function CalendarApp(): JSX.Element {
       <PreviewPopupWrapper />
       <IcsDropZone />
       {paletteMounted && (
-        <Suspense fallback={null}>
-          <CommandPalette
-            isOpen={isCommandPaletteOpen}
-            onClose={() => {
-              setIsCommandPaletteOpen(false)
-              setOverlayOpen(false)
-            }}
-            toggleSidebar={handleToggleSidebar}
-            sidebarOpen={window.innerWidth <= 950 ? isSidebarOpen : !sidebarCollapsed}
-          />
-        </Suspense>
+        <ErrorBoundary
+          fallback={isCommandPaletteOpen ? <ChunkRecovery onClose={dismissPaletteError} /> : null}
+          onError={() => setOverlayOpen(false)}
+        >
+          <Suspense fallback={null}>
+            <CommandPalette
+              isOpen={isCommandPaletteOpen}
+              onClose={() => {
+                setIsCommandPaletteOpen(false)
+                setOverlayOpen(false)
+              }}
+              toggleSidebar={handleToggleSidebar}
+              sidebarOpen={window.innerWidth <= 950 ? isSidebarOpen : !sidebarCollapsed}
+            />
+          </Suspense>
+        </ErrorBoundary>
       )}
       <OnboardingModal onAddCalendar={() => setShowAddCalendar(true)} />
       <ShortcutsHelp

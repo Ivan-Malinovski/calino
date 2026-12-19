@@ -77,13 +77,18 @@ function Reload({ recovery }: { recovery: boolean }): JSX.Element {
 }
 
 // React.lazy caches a failed import. Re-rendering the boundary won't retry it.
-export function ChunkRecovery(): JSX.Element {
+export function ChunkRecovery({ onClose }: { onClose?: () => void }): JSX.Element {
   const { t } = useTranslation('settings')
   return (
-    <section className={styles.recovery} role="alert" data-component="chunk-recovery">
+    <section className={onClose ? styles.update : styles.recovery} role="alert" data-component="chunk-recovery">
       <h2>{t('about.chunk')}</h2>
       <div className={styles.actions}>
         <Reload recovery />
+        {onClose && (
+          <button aria-label={t('common:actions.close')} onClick={onClose}>
+            <X size={15} />
+          </button>
+        )}
       </div>
     </section>
   )

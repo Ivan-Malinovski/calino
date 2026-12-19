@@ -413,7 +413,7 @@ export interface CalendarActions {
   closePreview: () => void
   openJournalModal: (date: string, startInCompose?: boolean) => void
   closeJournalModal: () => void
-  getEventsForDateRange: (start: string, end: string) => CalendarEvent[]
+  getEventsForDateRange: (start: string, end: string, includeOngoing?: boolean) => CalendarEvent[]
   getVisibleEvents: () => CalendarEvent[]
 }
 

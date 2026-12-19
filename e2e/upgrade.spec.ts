@@ -116,20 +116,21 @@ test('clean installation has no promotion and Today never becomes home by itself
   await page.goto('/settings?tab=calendar')
   await expect(page.locator('[data-setting="overlap-suggestions"] input')).toBeChecked()
   await expect(page.locator('[data-setting="today-startup"] input')).not.toBeChecked()
-  await page.evaluate(
-    (key) =>
-      localStorage.setItem(
+  for (const defaultView of ['today', ['today']]) {
+    await page.evaluate(
+      ({ key, defaultView }) => localStorage.setItem(
         key,
         JSON.stringify({
           version: 4,
-          state: { defaultView: 'today', todayStartup: 'false', hasCompletedOnboarding: true },
+          state: { defaultView, todayStartup: 'false', hasCompletedOnboarding: true },
         })
       ),
-    STORAGE_KEYS.settings
-  )
-  await page.goto('/')
-  await expect(page).toHaveURL(/\/month$/)
-  await expect(page.locator(announcement)).toHaveCount(0)
+      { key: STORAGE_KEYS.settings, defaultView }
+    )
+    await page.goto('/')
+    await expect(page).toHaveURL(/\/month$/)
+    await expect(page.locator(announcement)).toHaveCount(0)
+  }
 })
 
 test('server upgrades are manual, dismissible and do not interrupt a draft', async ({ page }) => {
@@ -209,4 +210,20 @@ test('missing lazy view offers manual recovery, not an automatic reload', async 
   await expect(fallback).toContainText('Couldn’t reach')
   await fallback.getByRole('button', { name: 'Reload' }).click()
   await expect(page.locator('[data-component="today-view"]')).toBeVisible()
+})
+
+test('a missing search chunk leaves the calendar usable and offers recovery', async ({ page }) => {
+  await clearState(page)
+  await page.route(/\/CommandPalette(?:\.tsx|-[\w-]+\.js)(?:\?.*)?$/, (route) => route.abort())
+  await page.goto('/month')
+  const grid = page.locator('[data-component="calendar-grid"]').first()
+  await expect(grid).toBeVisible()
+  await page.keyboard.press('Control+k')
+  const fallback = page.locator('[data-component="chunk-recovery"]')
+  await expect(fallback).toBeVisible()
+  await fallback.getByRole('button', { name: 'Close' }).click()
+  await expect(fallback).toHaveCount(0)
+  await expect(grid).toBeVisible()
+  await page.keyboard.press('Control+k')
+  await expect(fallback).toBeVisible()
 })

@@ -38,12 +38,10 @@ export function OverlapHint({
   const departure = start - travel * MINUTE
   const day = homeDayKey(new Date(start))
   const items = useAppointments(homeDayKey(new Date(departure)), homeDayKey(new Date(end)))
+  // The recurring editor seeds from the series anchor, not the clicked date.
+  // Detached overrides have independent IDs and can genuinely conflict.
   const busy = busyIntervals(items).filter(
-    ({ event }) =>
-      !exclude ||
-      (event.id !== exclude &&
-        event.occurrenceMasterId !== exclude &&
-        event.recurrenceMasterId !== exclude)
+    ({ event }) => !exclude || (event.id !== exclude && event.occurrenceMasterId !== exclude)
   )
   const clashes = busy.filter((i) => i.start < end && i.end > departure)
   if (!clashes.length) return null

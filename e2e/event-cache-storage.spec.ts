@@ -203,3 +203,14 @@ test.describe('Event cache storage', () => {
     await expect(toggle).not.toBeChecked()
   })
 })
+
+test('a missing foreground chunk on plain HTTP releases ownership and offers a retry', async ({ page, context }) => {
+  await clearState(page)
+  await context.addInitScript(() => Object.defineProperty(navigator, 'locks', { value: undefined }))
+  await page.route(/\/foreground\.tsx(?:\?.*)?$/, (route) => route.abort())
+  await page.goto('/month')
+  await expect(page.locator('[data-component="tab-notice"]').getByRole('button', { name: 'Try again' })).toBeVisible()
+  const second = await context.newPage()
+  await second.goto('/month')
+  await expect(second.locator('[data-component="calendar-grid"]').first()).toBeVisible()
+})

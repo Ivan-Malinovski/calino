@@ -1,3 +1,4 @@
+import { isDefaultView } from '@/features/calendar/viewRoutes'
 import { normalizeCategoryStyleRules } from './categoryStyles'
 /**
  * CalDAV Settings Sync
@@ -184,7 +185,7 @@ export function mergeSettings(
     if (key in remoteSettings) {
       const value = remoteSettings[key]
       if (value !== undefined) {
-        if (key === 'defaultView' && value === 'today') continue
+        if (key === 'defaultView' && !isDefaultView(value)) continue
         if (key === 'categoryStyleRules') {
           merged.categoryStyleRules = normalizeCategoryStyleRules(
             value,

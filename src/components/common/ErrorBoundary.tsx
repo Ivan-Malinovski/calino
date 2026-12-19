@@ -8,6 +8,7 @@ import styles from './ErrorBoundary.module.css'
 export interface ErrorBoundaryProps {
   children: ReactNode
   fallback?: ReactNode
+  onError?: () => void
 }
 
 export interface ErrorBoundaryState {
@@ -26,6 +27,7 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
   }
 
   componentDidCatch(error: Error, errorInfo: ErrorInfo): void {
+    this.props.onError?.()
     console.error('ErrorBoundary caught an error:', error, errorInfo)
   }
 

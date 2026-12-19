@@ -18,6 +18,11 @@ export const VIEW_ROUTES: Record<ViewType, string> = {
   contacts: '/contacts',
 }
 
+/** Today is only a local opt-in, never a synced or persisted default route. */
+export function isDefaultView(value: unknown): value is Exclude<ViewType, 'today'> {
+  return typeof value === 'string' && value !== 'today' && Object.hasOwn(VIEW_ROUTES, value)
+}
+
 export const URL_TO_VIEW: Record<string, ViewType> = {
   '/month': 'month',
   '/year': 'year',

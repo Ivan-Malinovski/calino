@@ -1495,10 +1495,10 @@ export const useCalendarStore = create<CalendarStore>()(
         set({ isJournalModalOpen: false, journalModalDate: null, journalStartInCompose: false })
       },
 
-      getEventsForDateRange: (start: string, end: string): CalendarEvent[] => {
+      getEventsForDateRange: (start: string, end: string, includeOngoing = false): CalendarEvent[] => {
         const state = get()
 
-        const cacheKey = `${start}|${end}|${homeTimezone()}`
+        const cacheKey = `${start}|${end}|${homeTimezone()}|${includeOngoing}`
         const cached = rangeExpansionCache.get(cacheKey)
         if (
           cached &&
@@ -1637,9 +1637,15 @@ export const useCalendarStore = create<CalendarStore>()(
 
               // TZID timed series expand in their own zone (wall clock held
               // across DST); the rrule path stays for all-day/UTC/floating.
+              // Availability needs starts before the window, but only for the
+              // duration of this series. Never widen every other series too.
+              const duration = Math.max(0, +eventEnd - +eventStart)
+              const from = includeOngoing && event.type !== 'task' && duration > 0
+                ? new Date(startMs - duration)
+                : startDate
               const occurrences =
-                expandZonedOccurrences(event, startDate, endDate) ??
-                rule.between(...rruleWindow(event.isAllDay, startDate, endDate), true)
+                expandZonedOccurrences(event, from, endDate) ??
+                rule.between(...rruleWindow(event.isAllDay, from, endDate), true)
               const excludedDates = event.excludedDates || []
 
               // A legacy override carries only a bare date. Before issue #126 a

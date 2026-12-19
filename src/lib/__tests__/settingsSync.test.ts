@@ -47,6 +47,7 @@ describe('settingsSync', () => {
     const { updateSettings } = useSettingsStore.getState()
     updateSettings({ defaultView: 'week' })
     applyRemotePayload({ settings: { defaultView: 'today', todayStartup: true } })
+    applyRemotePayload({ settings: { defaultView: ['today'] as unknown as 'today' } })
     expect(useSettingsStore.getState()).toMatchObject({ defaultView: 'week', todayStartup: false })
     updateSettings({
       todayStartup: true,

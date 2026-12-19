@@ -774,3 +774,27 @@ test('Concert artwork keeps the guitar and amp on shore in phone and desktop cro
   await optionsDialog(page).getByLabel('Event-inspired artwork').uncheck()
   await expect(instrument).toHaveCount(0)
 })
+
+test('multi-day repeats block free time and an edited repeat never clashes with itself', async ({ page }) => {
+  await seed(page)
+  await page.addInitScript((key) => {
+    const data = JSON.parse(localStorage.getItem(key)!)
+    const base = { type: 'event', calendarId: 'work', isAllDay: false, rruleString: 'FREQ=WEEKLY' }
+    data.state.events = [
+      { ...base, id: 'conference', title: 'Conference', start: '2026-12-05T12:00:00Z', end: '2026-12-07T14:00:00Z' },
+      { ...base, id: 'class', title: 'Violin class', start: '2026-12-07T15:00:00Z', end: '2026-12-07T16:00:00Z' },
+    ]
+    localStorage.setItem(key, JSON.stringify(data))
+  }, STORAGE_KEYS.calendar)
+  await page.goto('/today')
+  const today = page.locator(view)
+  await expect(today.getByText('Conference', { exact: true }).first()).toBeVisible()
+  await expect(today.getByRole('button', { name: /1h free · 14:00 – 15:00/ })).toBeVisible()
+  await today.getByRole('button', { name: /Violin class/ }).first().click()
+  const editor = page.locator(modal)
+  await expect(editor.getByLabel('Start time')).toHaveValue('15:00')
+  await expect(editor.locator(warning)).toHaveCount(0)
+  await editor.getByLabel('Start time').fill('13:30')
+  await editor.getByLabel('Start time').blur()
+  await expect(editor.locator(warning)).toContainText('Conference')
+})

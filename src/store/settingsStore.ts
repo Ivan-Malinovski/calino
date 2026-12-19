@@ -21,7 +21,7 @@ import type {
 } from '@/types'
 import { getBrowserLanguage } from '@/lib/languages'
 import { config, DEFAULT_CALENDAR_COLOR, EVENT_COLORS as _EVENT_COLORS_FROM_CONFIG } from '@/config'
-import { ALL_VIEWS, DEFAULT_DIVIDER_AFTER } from '@/features/calendar/viewRoutes'
+import { ALL_VIEWS, DEFAULT_DIVIDER_AFTER, isDefaultView } from '@/features/calendar/viewRoutes'
 
 export const selectThemeMode = (state: SettingsStore) => state.themeMode
 export const selectUpdateSettings = (state: SettingsStore) => state.updateSettings
@@ -247,7 +247,7 @@ export const useSettingsStore = create<SettingsStore>()(
 
       updateSettings: (updates: Partial<UserSettings>): void => {
         set((state) => {
-          if (updates.defaultView === 'today')
+          if ('defaultView' in updates && !isDefaultView(updates.defaultView))
             updates = { ...updates, defaultView: state.defaultView }
           if (
             updates.todayEnabled === false ||
@@ -295,10 +295,7 @@ export const useSettingsStore = create<SettingsStore>()(
           ...currentState,
           ...persisted,
           // Only the explicit, local startup switch may make Today the home view.
-          defaultView:
-            persisted.defaultView === 'today'
-              ? config.defaultView
-              : (persisted.defaultView ?? config.defaultView),
+          defaultView: isDefaultView(persisted.defaultView) ? persisted.defaultView : config.defaultView,
           todayLocation: validLocation(persisted.todayLocation) ? persisted.todayLocation : null,
           todayStartup: persisted.todayStartup === true && persisted.todayEnabled !== false,
           schedulingHours: normalizeSchedulingHours(persisted.schedulingHours),
