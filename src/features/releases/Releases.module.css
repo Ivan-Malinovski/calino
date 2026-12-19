@@ -1,0 +1,170 @@
+.badge {
+  margin-inline-start: 5px;
+  padding: 2px 4px;
+  color: var(--accent-contrast, white);
+  background: var(--accent);
+  border-radius: 5px;
+  font: 700 9px/1.1 system-ui;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+.art {
+  background: linear-gradient(135deg, #bfbcfa, #ffd2a6);
+  height: clamp(88px, 14vw, 170px);
+  overflow: hidden;
+}
+.art svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.announcement {
+  position: relative;
+  flex: none;
+  overflow: hidden;
+  background: var(--panel);
+  color: var(--ink);
+  border: 1px solid var(--line);
+  box-shadow: var(--shadow-card);
+  border-radius: 14px;
+}
+.announcement .art {
+  height: 64px;
+}
+.copy {
+  padding: 11px 13px 12px;
+}
+.copy strong {
+  font: 500 23px/1.1 var(--font-serif, Georgia, serif);
+  letter-spacing: -0.025em;
+}
+.copy p,
+.history p {
+  font-size: 13px;
+  line-height: 1.4;
+  color: var(--ink-2);
+  margin: 4px 0 10px;
+}
+.actions,
+.update {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex-wrap: wrap;
+}
+.actions button,
+.close,
+.update button {
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ink-2);
+  background: transparent;
+  border: 0;
+  padding: 7px 9px;
+  border-radius: 9px;
+  cursor: pointer;
+}
+.actions .primary,
+.update .primary {
+  background: var(--accent);
+  color: var(--accent-contrast, white);
+  padding-inline: 12px;
+}
+.close {
+  display: grid;
+  place-items: center;
+  position: absolute;
+  inset: 6px 6px auto auto;
+  background: color-mix(in srgb, var(--panel) 90%, transparent);
+  border-radius: 50%;
+  padding: 8px;
+  color: var(--ink);
+}
+.actions button:hover,
+.close:hover,
+.update button:hover {
+  box-shadow: inset 0 0 0 1px var(--ink-3);
+}
+:global(.app) > .announcement {
+  display: flex;
+  margin: 8px 10px 0;
+  max-height: 35vh;
+  overflow-y: auto;
+  padding-right: 28px;
+}
+:global(.app) > .announcement .art {
+  width: 22%;
+  height: auto;
+  position: relative;
+  flex: none;
+}
+:global(.app) > .announcement .art svg {
+  position: absolute;
+  inset: 0;
+}
+:global(.app) > .announcement .copy {
+  padding: 9px 10px;
+}
+:global(.app) > .announcement .copy strong {
+  font-size: 20px;
+}
+:global(.app) > .announcement p {
+  margin-bottom: 5px;
+}
+:global(.app) > .announcement .close {
+  top: 1px;
+  right: 1px;
+}
+.history {
+  padding: 16px 20px;
+  border-top: 1px solid var(--line);
+  font-size: 14px;
+  color: var(--ink);
+}
+.history summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+.history p {
+  margin: 10px 0 0;
+}
+.update,
+.recovery {
+  color: var(--ink);
+  background: var(--panel);
+  font-size: 14px;
+  padding: 14px 16px;
+}
+.update {
+  position: fixed;
+  bottom: calc(16px + var(--safe-area-bottom, 0px));
+  right: 16px;
+  max-width: min(460px, calc(100vw - 32px));
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  box-shadow: var(--shadow-card);
+  z-index: 120;
+  gap: 10px;
+}
+.update span:first-child {
+  flex: 1 1 170px;
+}
+.update button:disabled,
+.recovery button:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+.recovery {
+  text-align: center;
+  padding: 15vh 16px;
+  flex: 1;
+}
+.recovery .actions {
+  justify-content: center;
+}
+@media (max-width: 768px) {
+  .update {
+    bottom: calc(88px + var(--safe-area-bottom, 0px));
+  }
+}

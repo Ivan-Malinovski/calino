@@ -1,3 +1,4 @@
+import { TodayBadge } from '@/features/releases/TodayAnnouncement'
 import type { JSX } from 'react'
 import React, { useState, useCallback, useEffect, useRef, useLayoutEffect } from 'react'
 import { format, parseISO, startOfWeek, addDays } from 'date-fns'
@@ -45,8 +46,9 @@ export function CalendarHeader({
   const setCurrentDate = useCalendarStore((state) => state.setCurrentDate)
   const setCurrentView = useCalendarStore((state) => state.setCurrentView)
   const firstDayOfWeek = useSettingsStore((state) => state.firstDayOfWeek)
-  const defaultView = useSettingsStore((state) => state.defaultView)
+  const defaultView = useSettingsStore((state) => state.todayEnabled && state.todayStartup ? 'today' : state.defaultView)
   const weekWindowStart = useWeekWindowStart()
+  const todayEnabled = useSettingsStore((state) => state.todayEnabled)
   const journalEnabled = useSettingsStore((state) => state.journalEnabled)
   const contactsEnabled = useSettingsStore((state) => state.contactsEnabled)
   const sidebarWidth = useSettingsStore((state) => state.sidebarWidth)
@@ -274,6 +276,7 @@ export function CalendarHeader({
     evaluateSwitcherMode()
   }, [
     evaluateSwitcherMode,
+    todayEnabled,
     journalEnabled,
     contactsEnabled,
     currentView,
@@ -365,6 +368,8 @@ export function CalendarHeader({
       }
       case 'day':
         return formatDisplayDate(date, 'EEE, MMMM d')
+      case 'today':
+        return t('views.header.todayTab')
       case 'agenda':
         return formatDisplayDate(date, 'MMMM')
       case 'todo':
@@ -567,8 +572,8 @@ export function CalendarHeader({
       {/* Navigator - prev/today/next, plus the one-day week-window stepper */}
       <div className={styles.navigationGroup}>
         <div
-          className={`${styles.navigator} ${currentView === 'todo' || currentView === 'contacts' ? styles.navigatorHidden : ''}`}
-          aria-hidden={currentView === 'todo' || currentView === 'contacts'}
+          className={`${styles.navigator} ${currentView === 'today' || currentView === 'todo' || currentView === 'contacts' ? styles.navigatorHidden : ''}`}
+          aria-hidden={currentView === 'today' || currentView === 'todo' || currentView === 'contacts'}
         >
           <button
             className={styles.navArrow}
@@ -787,7 +792,7 @@ export function CalendarHeader({
                   handleViewChange(view.value)
                 }}
               >
-                {item.label}
+                {item.label}{view.value === 'today' && <TodayBadge />}
               </button>
             )
             return (
@@ -954,7 +959,7 @@ export function CalendarHeader({
                     role="menuitem"
                     tabIndex={isViewDropdownOpen ? 0 : -1}
                   >
-                    {t(VIEW_LABEL_KEYS[view.value], { ns: 'calendar' })}
+                    {t(VIEW_LABEL_KEYS[view.value], { ns: 'calendar' })}{view.value === 'today' && <TodayBadge />}
                   </button>
                 </React.Fragment>
               ))}

@@ -6,6 +6,16 @@ All notable changes to Calino will be documented in this file.
 
 ### Added
 
+- **What’s new** in Settings → About highlights recent changes. Upgrading users can try Today, dismiss the introductory card or hide the view entirely. Your existing view order is preserved and Today never becomes your startup view unless you explicitly choose it on this device.
+
+- **Self-hosted updates** now offer a manual reload when a newer version is available, with recovery for missing views and safeguards for editors and pending offline changes.
+
+- **Scheduling hours** in Settings → Calendar let you choose weekday and weekend time ranges, include the full day or skip individual days for free-time and task suggestions.
+
+- **Today adapts throughout the day.** See when to leave, follow ongoing appointments, expand earlier events and preview tomorrow’s tasks and departures. Open Customize Today from any card menu for optional local daylight based on a city or coordinates stored only on this device. The animated scenery respects reduced motion and can be turned off.
+
+- **Today** brings your schedule, available gaps, tasks, journal and a preview of tomorrow together. Right-click or long-press a card to customize it, schedule time for a task, or open Today at startup. The banner cycles through 25 landscapes, including nine scenes from Japan, Thailand and China, with changing light, seasons and optional artwork inspired by visible events. Travel days can show a train crossing a viaduct, a ferry, a road trip, a departing plane or a signpost with luggage. The separate overlap suggestions in Settings → Calendar are opt-in for existing installations and never block Save.
+
 - **Review offline sync conflicts from the sidebar.** Compare your changes with the server copy and choose which to keep, even for a task or event you deleted offline. If the server copy changes again during review, Calino asks you to review it again before overwriting it (#340).
 
 - Cancel and reopen tasks, individual occurrences or whole series without deleting them (#311). Rolling calendars support whole-series cancellation only.

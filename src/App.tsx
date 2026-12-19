@@ -1,3 +1,5 @@
+import { DeploymentUpdate } from './features/releases/DeploymentUpdate'
+import { TodayAnnouncement } from './features/releases/TodayAnnouncement'
 import type { JSX, MouseEvent as ReactMouseEvent } from 'react'
 import { useCallback, useEffect, useState, useRef, lazy, Suspense } from 'react'
 import { BrowserRouter, Routes, Route, useNavigate, useLocation } from 'react-router'
@@ -71,6 +73,7 @@ const VIEW_LOADERS = {
   week: () => import('./features/calendar/components/WeekView'),
   '3day': () => import('./features/calendar/components/WeekView'),
   day: () => import('./features/calendar/components/DayView'),
+  today: () => import('./features/calendar/components/TodayView'),
   agenda: () => import('./features/calendar/components/AgendaView'),
   todo: () => import('./features/calendar/components/TodoView'),
   journal: () => import('./features/calendar/components/JournalView'),
@@ -80,6 +83,7 @@ const VIEW_LOADERS = {
 const CalendarGrid = lazy(() => VIEW_LOADERS.month().then((m) => ({ default: m.CalendarGrid })))
 const WeekView = lazy(() => VIEW_LOADERS.week().then((m) => ({ default: m.WeekView })))
 const DayView = lazy(() => VIEW_LOADERS.day().then((m) => ({ default: m.DayView })))
+const TodayView = lazy(() => VIEW_LOADERS.today().then((m) => ({ default: m.TodayView })))
 const AgendaView = lazy(() => VIEW_LOADERS.agenda().then((m) => ({ default: m.AgendaView })))
 const TodoView = lazy(() => VIEW_LOADERS.todo().then((m) => ({ default: m.TodoView })))
 const JournalView = lazy(() => VIEW_LOADERS.journal().then((m) => ({ default: m.JournalView })))
@@ -111,6 +115,7 @@ const VIEW_COMPONENTS: Record<ViewType, unknown> = {
   week: WeekView,
   '3day': WeekView,
   day: DayView,
+  today: TodayView,
   agenda: AgendaView,
   todo: TodoView,
   journal: JournalView,
@@ -196,6 +201,8 @@ function useViewManager(): void {
   const currentView = useCalendarStore((state) => state.currentView)
   const setCurrentView = useCalendarStore((state) => state.setCurrentView)
   const defaultView = useSettingsStore((state) => state.defaultView)
+  const todayEnabled = useSettingsStore((state) => state.todayEnabled)
+  const todayStartup = useSettingsStore((state) => state.todayStartup)
   const isMobile = useIsMobile()
 
   const isMounted = useRef(false)
@@ -234,11 +241,11 @@ function useViewManager(): void {
     if (!isMounted.current) return
     if (isRedirecting) return // Wait for GitHub Pages redirect to complete
 
-    // Handle root route - redirect to the user's default view. Mobile keeps
-    // opening the agenda: the view is chosen for a phone's screen, not for
-    // desktop, and predates the setting.
-    if (isRootRoute) {
-      navigate(isMobile ? VIEW_ROUTES.agenda : VIEW_ROUTES[defaultView], { replace: true })
+    // Today is a reversible startup override, including on phones.
+    if (isRootRoute || (!todayEnabled && location.pathname === VIEW_ROUTES.today)) {
+      const startup = todayEnabled && todayStartup ? 'today' : isMobile ? 'agenda' : defaultView
+      lastUrlView.current = null
+      navigate(VIEW_ROUTES[startup], { replace: true })
       return
     }
 
@@ -260,6 +267,8 @@ function useViewManager(): void {
     navigate,
     isMobile,
     defaultView,
+    todayEnabled,
+    todayStartup,
   ])
 
   // Handle keyboard shortcuts - navigate and update state
@@ -487,7 +496,7 @@ function CalendarApp(): JSX.Element {
         return
       }
       const view = currentViewRef.current
-      if (view === 'todo' || view === 'journal' || view === 'contacts') return
+      if (view === 'today' || view === 'todo' || view === 'journal' || view === 'contacts') return
 
       const passedDistance = Math.abs(info.offset.x) > 60
       const passedVelocity = Math.abs(info.velocity.x) > 500
@@ -626,6 +635,7 @@ function CalendarApp(): JSX.Element {
         isCommandPaletteOpen ||
         isShortcutsHelpOpen ||
         isJournalModalOpen ||
+        document.querySelector('[data-component="today-options"]') ||
         useCalendarStore.getState().isModalOpen
       ) {
         document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
@@ -729,6 +739,8 @@ function CalendarApp(): JSX.Element {
           return <WeekView dayCount={3} />
         case 'day':
           return <DayView />
+        case 'today':
+          return <TodayView />
         case 'agenda':
           return <AgendaView />
         case 'todo':
@@ -797,6 +809,7 @@ function CalendarApp(): JSX.Element {
         onToggleSidebar={handleToggleSidebar}
         onOpenCommandPalette={handleOpenCommandPalette}
       />
+      {(isSidebarDrawerMode || sidebarCollapsed) && <TodayAnnouncement />}
       <div className="appContent" data-sidebar-collapsed={sidebarCollapsed || undefined}>
         <ErrorBoundary fallback={null}>
           <Sidebar
@@ -1052,12 +1065,14 @@ function App(): JSX.Element {
           {!Capacitor.isNativePlatform() && <CookieConsent />}
           <HostedConfigSignIn />
           <MasterPasswordPrompt />
+          {__CALINO_RUNTIME_CONFIG__ && !Capacitor.isNativePlatform() && <DeploymentUpdate />}
           <Routes>
             <Route path="/month" element={<CalendarApp />} />
             <Route path="/year" element={<CalendarApp />} />
             <Route path="/week" element={<CalendarApp />} />
             <Route path="/3day" element={<CalendarApp />} />
             <Route path="/day" element={<CalendarApp />} />
+            <Route path="/today" element={<CalendarApp />} />
             <Route path="/agenda" element={<CalendarApp />} />
             <Route path="/tasks" element={<CalendarApp />} />
             <Route path="/journal" element={<CalendarApp />} />
@@ -1068,17 +1083,21 @@ function App(): JSX.Element {
             <Route
               path="/settings"
               element={
-                <Suspense fallback={null}>
-                  <SettingsPage />
-                </Suspense>
+                <ErrorBoundary>
+                  <Suspense fallback={null}>
+                    <SettingsPage />
+                  </Suspense>
+                </ErrorBoundary>
               }
             />
             <Route
               path="/privacy"
               element={
-                <Suspense fallback={null}>
-                  <PrivacyPolicy />
-                </Suspense>
+                <ErrorBoundary>
+                  <Suspense fallback={null}>
+                    <PrivacyPolicy />
+                  </Suspense>
+                </ErrorBoundary>
               }
             />
             <Route path="/setup" element={<SetupPage />} />

@@ -1,3 +1,4 @@
+import { TodayBadge } from '@/features/releases/TodayAnnouncement'
 import type { JSX } from 'react'
 
 import { useNavigate, useLocation } from 'react-router'
@@ -241,6 +242,7 @@ export function NavExpandedGrid({
               <span className={isActive ? styles.tileLabelActive : styles.tileLabel}>
                 {t(VIEW_LABEL_KEYS[view.value])}
               </span>
+              {view.value === 'today' && <TodayBadge />}
             </motion.button>
           )
         })}

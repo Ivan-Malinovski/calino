@@ -88,7 +88,8 @@ import { useContextMenuStore } from '@/store/contextMenuStore'
 import { useRovingGrid } from '@/hooks/useRovingGrid'
 import { AgendaView } from './AgendaView'
 import { DayView } from './DayView'
-import type { CalendarEvent, ViewType } from '@/types'
+import { VIEW_ROUTES } from '../viewRoutes'
+import type { CalendarEvent } from '@/types'
 import { getJournalDates, getTasksForDay } from '@/store/calendarStore'
 import { hasDueTime } from '@/lib/events'
 import { isWeekScopedTask, weekScopedTasksInRange } from '@/lib/weekTasks'
@@ -155,18 +156,6 @@ const journalIndicatorIcon = (
     <path d="M7.5 4.5l2 2" />
   </svg>
 )
-
-const VIEW_ROUTES: Record<ViewType, string> = {
-  month: '/month',
-  year: '/year',
-  week: '/week',
-  '3day': '/3day',
-  day: '/day',
-  agenda: '/agenda',
-  todo: '/tasks',
-  journal: '/journal',
-  contacts: '/contacts',
-}
 
 /**
  * How long after a scroll that the content consumed to keep ignoring the wheel

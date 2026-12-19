@@ -16,7 +16,7 @@ export function CalendarSkeleton({ view = 'month' }: CalendarSkeletonProps): JSX
       {view === 'year' && <YearSkeleton />}
       {view === 'week' && <WeekSkeleton />}
       {view === 'day' && <DaySkeleton />}
-      {view === 'agenda' && <AgendaSkeleton />}
+      {(view === 'agenda' || view === 'today') && <AgendaSkeleton />}
       {view === 'todo' && <TodoSkeleton />}
       {view === 'journal' && <JournalSkeleton />}
     </div>

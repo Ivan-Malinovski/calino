@@ -16,7 +16,8 @@
     "searchAriaLabel": "Søg i indstillinger",
     "searchResults": "Søgeresultater for indstillinger",
     "noSearchResults": "Ingen matchende indstillinger fundet",
-    "clearSearch": "Ryd søgning"
+    "clearSearch": "Ryd søgning",
+    "about": "Om"
   },
   "saved": "Gemt",
   "general": {
@@ -165,6 +166,21 @@
   "calendar": {
     "title": "Kalender",
     "display": "Visning",
+    "schedulingHours": {
+      "label": "Planlægningstider",
+      "desc": "Vælg dage og tider til ledig tid og forslag. Du kan stadig oprette begivenheder når som helst.",
+      "weekdays": "Hverdage",
+      "weekends": "Weekender",
+      "invalid": "Vælg et starttidspunkt før sluttidspunktet."
+    },
+    "todayEnabled": {
+      "label": "Visningen I dag",
+      "desc": "Vis din dagsoversigt i navigationen."
+    },
+    "todayStartup": {
+      "label": "Åbn I dag ved start",
+      "desc": "Kun på denne enhed. Slå fra for at gendanne din normale visning, også Agenda på telefoner."
+    },
     "defaultView": {
       "label": "Standardvisning",
       "desc": "Visningen, der vises, når du åbner appen",
@@ -275,6 +291,10 @@
       "custom": "Brugerdefineret…",
       "customAriaLabel": "Brugerdefineret værdi for standardpåmindelse",
       "customUnitAriaLabel": "Enhed for brugerdefineret standardpåmindelse"
+    },
+    "overlapSuggestions": {
+      "label": "Foreslå tider ved overlap",
+      "desc": "Vis ledige tider i editoren uden at blokere for at gemme."
     }
   },
   "conflict": {
@@ -945,5 +965,28 @@
       "deleting": "Sletter …",
       "dismiss": "Afvis"
     }
+  },
+  "about": {
+    "title": "Nyt i Calino",
+    "new": "Nyt",
+    "meet": "Mød I dag",
+    "intro": "Din kalender, dine opgaver og din dagbog samlet ét sted.",
+    "try": "Prøv I dag",
+    "decline": "Nej tak",
+    "hide": "Skjul I dag i navigationen",
+    "start": "Din startvisning ændres ikke.",
+    "enable": "Aktivér og åbn",
+    "configure": "Indstil",
+    "conflicts": "Gennemgå synkroniseringskonflikter",
+    "review": "Hvis en offlineændring er i konflikt med serveren, kan du sammenligne begge versioner i sidepanelet, før du vælger.",
+    "previous": "Tidligere versioner",
+    "desktop": "Calino fås til Windows og Linux. Du kan også søge i indstillingerne.",
+    "zones": "Angiv tidszoner for enkelte begivenheder, og skift rækkefølgen af kalendere i sidepanelet.",
+    "update": "Calino {{version}} er klar.",
+    "reload": "Genindlæs",
+    "wait": "Afslut redigeringen, og lad ændringerne synkronisere først.",
+    "offline": "Opret forbindelse igen for at genindlæse.",
+    "unreachable": "Kan ikke nå installationen. Prøv igen senere.",
+    "chunk": "Visningen kunne ikke indlæses. Kontrollér forbindelsen, og genindlæs."
   }
 }

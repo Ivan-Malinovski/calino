@@ -63,9 +63,7 @@ const devConnectSources = typeof hmr === 'object' ? [`ws://${hmr.host}:${hmr.por
 // The Tauri CLI sets TAURI_ENV_* while it runs the desktop build (desktop/).
 // The desktop shell's IPC channel is `ipc:` on Linux and http://ipc.localhost
 // on Windows; without them in connect-src it falls back to a slower path.
-const desktopConnectSources = process.env.TAURI_ENV_PLATFORM
-  ? ['ipc:', 'http://ipc.localhost']
-  : []
+const desktopConnectSources = process.env.TAURI_ENV_PLATFORM ? ['ipc:', 'http://ipc.localhost'] : []
 
 const appConfig = {
   // The app reads these non-VITE_ build-time values from import.meta.env.
@@ -79,6 +77,23 @@ const appConfig = {
     __CALINO_RUNTIME_CONFIG__: JSON.stringify(isSelfHosted || process.env.CALINO_E2E_MOCK === '1'),
   },
   plugins: [
+    {
+      name: 'calino-deployment-version',
+      generateBundle() {
+        this.emitFile({
+          type: 'asset',
+          fileName: 'calino-version.json',
+          source: JSON.stringify({ version: pkg.version }),
+        })
+      },
+      configureServer(server) {
+        server.middlewares.use('/calino-version.json', (_req, res) => {
+          res.setHeader('Content-Type', 'application/json')
+          res.setHeader('Cache-Control', 'no-store')
+          res.end(JSON.stringify({ version: pkg.version }))
+        })
+      },
+    },
     {
       name: 'calino-content-security-policy',
       enforce: 'pre',

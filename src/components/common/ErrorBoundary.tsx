@@ -1,3 +1,5 @@
+import { isChunkError } from '@/features/releases/deployment'
+import { ChunkRecovery } from '@/features/releases/DeploymentUpdate'
 import { type ReactNode } from 'react'
 import { Component, type ErrorInfo } from 'react'
 import i18n from '@/lib/i18n'
@@ -29,7 +31,8 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
 
   render(): ReactNode {
     if (this.state.hasError) {
-      if (this.props.fallback) {
+      if (isChunkError(this.state.error) && this.props.fallback === undefined) return <ChunkRecovery />
+      if (this.props.fallback !== undefined) {
         return this.props.fallback
       }
 

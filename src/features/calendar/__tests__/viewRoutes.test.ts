@@ -18,6 +18,7 @@ describe('reconcileViewOrder', () => {
       'week',
       'year',
       'day',
+      'today',
       'journal',
       'contacts',
     ]

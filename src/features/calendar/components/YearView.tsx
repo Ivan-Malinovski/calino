@@ -20,23 +20,11 @@ import {
 import { useTranslation } from 'react-i18next'
 import { useCalendarStore } from '@/store/calendarStore'
 import { useSettingsStore } from '@/store/settingsStore'
-import type { ViewType } from '@/types'
+import { VIEW_ROUTES } from '../viewRoutes'
 import { toEventInstant, formatDisplayDate } from '@/lib/datetime'
 import { homeDayKey, isHomeToday, useHomeTimezone } from '@/lib/homeTimezone'
 import { getNarrowWeekdayLabels } from './weekdayLabels'
 import styles from './YearView.module.css'
-
-const VIEW_ROUTES: Record<ViewType, string> = {
-  month: '/month',
-  year: '/year',
-  week: '/week',
-  '3day': '/3day',
-  day: '/day',
-  agenda: '/agenda',
-  todo: '/tasks',
-  journal: '/journal',
-  contacts: '/contacts',
-}
 
 export function YearView(): JSX.Element {
   const { t } = useTranslation('calendar')

@@ -1,3 +1,4 @@
+import { WhatsNew } from './WhatsNew'
 import type { JSX } from 'react'
 import { useMemo, useState, useRef, useEffect } from 'react'
 import { useNavigate, useSearchParams } from 'react-router'
@@ -28,6 +29,7 @@ type SettingsTab =
   | 'caldav'
   | 'data'
   | 'aiVision'
+  | 'about'
 
 interface NavItem {
   id: SettingsTab
@@ -62,6 +64,7 @@ const SETTINGS_SEARCH_SECTIONS: Array<{
   { tab: 'notifications', resourceKey: 'notifications', labelKey: 'nav.notifications' },
   { tab: 'caldav', resourceKey: 'caldav', labelKey: 'nav.sync' },
   { tab: 'data', resourceKey: 'data', labelKey: 'nav.data' },
+  { tab: 'about', resourceKey: 'about', labelKey: 'nav.about' },
   { tab: 'aiVision', resourceKey: 'aiVision', labelKey: 'nav.aiVision' },
 ]
 
@@ -304,6 +307,13 @@ const BASE_NAV_ITEMS: NavItem[] = [
       </svg>
     ),
   },
+  {
+    id: 'about',
+    labelKey: 'nav.about',
+    icon: <svg className={styles.navIcon} viewBox="0 0 18 18" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round">
+      <circle cx="9" cy="9" r="7" /><path d="M9 8v4M9 5.5v.1" />
+    </svg>,
+  },
 ]
 
 const AI_VISION_NAV_ITEM: NavItem = {
@@ -336,6 +346,7 @@ const VALID_TABS: SettingsTab[] = [
   'caldav',
   'data',
   'aiVision',
+  'about',
 ]
 
 export function SettingsPage(): JSX.Element {
@@ -414,6 +425,8 @@ export function SettingsPage(): JSX.Element {
         return <CalDAVSettings searchControl={searchControl} />
       case 'data':
         return <DataSettings searchControl={searchControl} />
+      case 'about':
+        return <WhatsNew searchControl={searchControl} configure={(title) => selectSearchResult({tab: 'calendar', title, sectionTitle: t('nav.calendar')})} />
       case 'aiVision':
         return <AIVisionSettings searchControl={searchControl} />
       default:

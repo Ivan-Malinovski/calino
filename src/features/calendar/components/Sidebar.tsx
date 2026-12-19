@@ -1,3 +1,4 @@
+import { TodayAnnouncement } from '@/features/releases/TodayAnnouncement'
 import type { JSX } from 'react'
 import { useMemo, useState, useRef, useEffect, useCallback } from 'react'
 import { Link, useNavigate } from 'react-router'
@@ -716,6 +717,7 @@ export function Sidebar({
             </button>
           </div>
 
+          {!isCompact && !isCollapsed && <TodayAnnouncement />}
           <div className={styles.calendars}>
             <div className={styles.sectionTitleRow}>
               <button

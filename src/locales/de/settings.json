@@ -16,7 +16,8 @@
     "searchAriaLabel": "Einstellungen durchsuchen",
     "searchResults": "Suchergebnisse in den Einstellungen",
     "noSearchResults": "Keine passenden Einstellungen gefunden",
-    "clearSearch": "Suche löschen"
+    "clearSearch": "Suche löschen",
+    "about": "Über"
   },
   "saved": "Gespeichert",
   "general": {
@@ -165,6 +166,21 @@
   "calendar": {
     "title": "Kalender",
     "display": "Anzeige",
+    "schedulingHours": {
+      "label": "Planungszeiten",
+      "desc": "Wähle Tage und Zeiten für freie Zeit und Vorschläge. Termine sind weiterhin jederzeit möglich.",
+      "weekdays": "Montag bis Freitag",
+      "weekends": "Wochenende",
+      "invalid": "Die Startzeit muss vor der Endzeit liegen."
+    },
+    "todayEnabled": {
+      "label": "Ansicht „Heute“",
+      "desc": "Tagesübersicht in der Navigation anzeigen."
+    },
+    "todayStartup": {
+      "label": "Beim Start „Heute“ öffnen",
+      "desc": "Nur auf diesem Gerät. Deaktivieren stellt die bisherige Ansicht wieder her, auch die Agenda auf dem Handy."
+    },
     "defaultView": {
       "label": "Standardansicht",
       "desc": "Ansicht, die beim Öffnen der App angezeigt wird",
@@ -275,6 +291,10 @@
       "custom": "Benutzerdefiniert…",
       "customAriaLabel": "Benutzerdefinierter Wert der Standarderinnerung",
       "customUnitAriaLabel": "Einheit der benutzerdefinierten Standarderinnerung"
+    },
+    "overlapSuggestions": {
+      "label": "Alternativen bei Überschneidungen",
+      "desc": "Freie Zeiten im Editor vorschlagen, ohne das Speichern zu blockieren."
     }
   },
   "conflict": {
@@ -945,5 +965,28 @@
       "deleting": "Wird gelöscht …",
       "dismiss": "Verwerfen"
     }
+  },
+  "about": {
+    "title": "Neu in Calino",
+    "new": "Neu",
+    "meet": "Heute entdecken",
+    "intro": "Termine, Aufgaben und Tagebuch an einem Ort.",
+    "try": "Heute testen",
+    "decline": "Nein danke",
+    "hide": "Heute in der Navigation ausblenden",
+    "start": "Deine Startansicht bleibt unverändert.",
+    "enable": "Aktivieren und öffnen",
+    "configure": "Einrichten",
+    "conflicts": "Synchronisierungskonflikte prüfen",
+    "review": "Wenn eine Offline-Änderung mit dem Server in Konflikt steht, kannst du in der Seitenleiste beide Versionen vergleichen und eine auswählen.",
+    "previous": "Frühere Versionen",
+    "desktop": "Calino gibt es für Windows und Linux. Auch die Einstellungen lassen sich durchsuchen.",
+    "zones": "Zeitzonen pro Termin festlegen und Kalender in der Seitenleiste neu anordnen.",
+    "update": "Calino {{version}} ist bereit.",
+    "reload": "Neu laden",
+    "wait": "Beende die Bearbeitung und warte, bis die Änderungen synchronisiert sind.",
+    "offline": "Zum Neuladen Verbindung wiederherstellen.",
+    "unreachable": "Installation nicht erreichbar. Versuche es später erneut.",
+    "chunk": "Die Ansicht konnte nicht geladen werden. Prüfe die Verbindung und lade neu."
   }
 }

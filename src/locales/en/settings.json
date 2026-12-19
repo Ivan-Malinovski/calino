@@ -16,7 +16,8 @@
     "searchAriaLabel": "Search settings",
     "searchResults": "Settings search results",
     "noSearchResults": "No matching settings found",
-    "clearSearch": "Clear search"
+    "clearSearch": "Clear search",
+    "about": "About"
   },
   "saved": "Saved",
   "general": {
@@ -165,6 +166,21 @@
   "calendar": {
     "title": "Calendar",
     "display": "Display",
+    "schedulingHours": {
+      "label": "Scheduling hours",
+      "desc": "Select the days and hours for free time and suggestions. Events can still be created at any time.",
+      "weekdays": "Weekdays",
+      "weekends": "Weekends",
+      "invalid": "Enter a start time before the end time."
+    },
+    "todayEnabled": {
+      "label": "Today view",
+      "desc": "Show the daily overview in navigation."
+    },
+    "todayStartup": {
+      "label": "Open Today on startup",
+      "desc": "On this device only. Turn off to restore your usual view, including Agenda on phones."
+    },
     "defaultView": {
       "label": "Default View",
       "desc": "The view shown when you open the app",
@@ -275,6 +291,10 @@
       "custom": "Custom…",
       "customAriaLabel": "Custom default reminder value",
       "customUnitAriaLabel": "Custom default reminder unit"
+    },
+    "overlapSuggestions": {
+      "label": "Suggest times for overlapping events",
+      "desc": "Show available alternatives in the editor without blocking Save."
     }
   },
   "conflict": {
@@ -945,5 +965,28 @@
       "deleting": "Deleting…",
       "dismiss": "Dismiss"
     }
+  },
+  "about": {
+    "title": "What’s new in Calino",
+    "new": "New",
+    "meet": "Meet Today",
+    "intro": "Your schedule, tasks and journal in one place.",
+    "try": "Try Today",
+    "decline": "No thanks",
+    "hide": "Hide Today from navigation",
+    "start": "Your startup view stays the same.",
+    "enable": "Enable and open",
+    "configure": "Configure",
+    "conflicts": "Review sync conflicts",
+    "review": "If an offline change conflicts with the server, use Review in the sidebar to compare both versions before choosing one.",
+    "previous": "Previous releases",
+    "desktop": "Calino is available on Windows and Linux. You can also search Settings.",
+    "zones": "Set time zones for individual events and reorder calendars in the sidebar.",
+    "update": "Calino {{version}} is ready.",
+    "reload": "Reload",
+    "wait": "Finish editing and let changes sync before reloading.",
+    "offline": "Reconnect to reload.",
+    "unreachable": "Couldn’t reach this installation. Try again later.",
+    "chunk": "This view couldn’t load. Check your connection and reload."
   }
 }

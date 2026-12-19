@@ -16,7 +16,8 @@
     "searchAriaLabel": "搜索设置",
     "searchResults": "设置搜索结果",
     "noSearchResults": "没有找到匹配的设置",
-    "clearSearch": "清除搜索"
+    "clearSearch": "清除搜索",
+    "about": "关于"
   },
   "saved": "已保存",
   "general": {
@@ -165,6 +166,21 @@
   "calendar": {
     "title": "日历",
     "display": "显示",
+    "schedulingHours": {
+      "label": "日程安排时段",
+      "desc": "选择显示空闲时间和建议的日期与时段。你仍可在任何时间创建日程。",
+      "weekdays": "工作日",
+      "weekends": "周末",
+      "invalid": "开始时间必须早于结束时间。"
+    },
+    "todayEnabled": {
+      "label": "今天视图",
+      "desc": "在导航中显示每日概览。"
+    },
+    "todayStartup": {
+      "label": "启动时打开今天视图",
+      "desc": "仅在此设备上生效。关闭后恢复原来的启动视图（包括手机上的议程）。"
+    },
     "defaultView": {
       "label": "默认视图",
       "desc": "打开应用时显示的视图",
@@ -275,6 +291,10 @@
       "custom": "自定义…",
       "customAriaLabel": "自定义默认提醒值",
       "customUnitAriaLabel": "自定义默认提醒单位"
+    },
+    "overlapSuggestions": {
+      "label": "日程重叠时建议其他时间",
+      "desc": "在编辑器中显示空闲时段，不影响保存。"
     }
   },
   "conflict": {
@@ -945,5 +965,28 @@
       "deleting": "正在删除…",
       "dismiss": "忽略"
     }
+  },
+  "about": {
+    "title": "Calino 新功能",
+    "new": "新",
+    "meet": "认识“今天”",
+    "intro": "在一处查看日程、任务和日记。",
+    "try": "试用“今天”",
+    "decline": "不用了",
+    "hide": "在导航中隐藏“今天”",
+    "start": "启动视图不会改变。",
+    "enable": "启用并打开",
+    "configure": "设置",
+    "conflicts": "查看同步冲突",
+    "review": "离线更改与服务器冲突时，请在侧边栏中比较两个版本，然后选择要保留的版本。",
+    "previous": "历史版本",
+    "desktop": "Calino 支持 Windows 和 Linux，也可在设置中搜索。",
+    "zones": "为单个日程指定时区，并在侧边栏中调整日历顺序。",
+    "update": "Calino {{version}} 已就绪。",
+    "reload": "重新加载",
+    "wait": "请完成编辑并等待同步结束后再重新加载。",
+    "offline": "请重新连接网络后再加载。",
+    "unreachable": "无法访问此服务，请稍后重试。",
+    "chunk": "无法加载此视图。请检查网络连接并重新加载。"
   }
 }

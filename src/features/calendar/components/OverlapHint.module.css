@@ -1,0 +1,26 @@
+.hint {
+  padding: 10px 12px;
+  background: color-mix(in srgb, #d49932 11%, var(--panel));
+  border-inline-start: 3px solid #d49932;
+  border-radius: var(--radius-md);
+  font-size: 13px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+.hint svg {
+  vertical-align: text-bottom;
+  margin-inline-end: 4px;
+}
+.hint button {
+  margin: 6px 0 0 6px;
+  padding: 6px 9px;
+  border-radius: 8px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  color: var(--accent-strong);
+  font: inherit;
+  cursor: pointer;
+}
+.hint button:hover {
+  border-color: currentColor;
+}

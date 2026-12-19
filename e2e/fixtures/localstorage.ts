@@ -5,6 +5,7 @@ import type { Page } from '@playwright/test'
 // accountStorage.ts (`calino_caldav_accounts`), calendarStore.ts (`calino-storage`).
 // Keep them in sync here.
 export const STORAGE_KEYS = {
+  discovery: 'calino-discovery',
   settings: 'calino-settings',
   credentials: 'calino_caldav_credentials',
   accounts: 'calino_caldav_accounts',
@@ -274,6 +275,10 @@ export async function clearState(page: Page): Promise<void> {
         monthViewEventLimit: 3,
       }
       localStorage.setItem(keys.settings, JSON.stringify(parsed))
+      // Ordinary fixtures represent users of this release, not an upgrade.
+      localStorage.setItem(keys.discovery, JSON.stringify({
+        lastSeenVersion: '0.44.0', upgraded: false, features: { today: 'included' },
+      }))
       localStorage.setItem(keys.cookieConsent, 'dismissed')
     } catch {
       /* noop */

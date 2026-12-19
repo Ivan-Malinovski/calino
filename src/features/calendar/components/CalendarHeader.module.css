@@ -976,6 +976,7 @@
 /* ≤768px (mobile): flex layout, smaller fonts */
 @media (max-width: 768px) {
   .header {
+    border-bottom: 1px solid var(--line);
     display: flex;
     align-items: center;
     padding: calc(17px + var(--safe-area-top)) 0 12px;

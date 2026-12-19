@@ -16,7 +16,8 @@
     "searchAriaLabel": "Rechercher dans les paramètres",
     "searchResults": "Résultats de recherche des paramètres",
     "noSearchResults": "Aucun paramètre correspondant trouvé",
-    "clearSearch": "Effacer la recherche"
+    "clearSearch": "Effacer la recherche",
+    "about": "À propos"
   },
   "saved": "Enregistré",
   "general": {
@@ -165,6 +166,21 @@
   "calendar": {
     "title": "Calendrier",
     "display": "Affichage",
+    "schedulingHours": {
+      "label": "Plages de planification",
+      "desc": "Choisissez les jours et les heures pour les disponibilités et les suggestions. Vous pouvez toujours créer des événements à toute heure.",
+      "weekdays": "En semaine",
+      "weekends": "Week-end",
+      "invalid": "L’heure de début doit précéder l’heure de fin."
+    },
+    "todayEnabled": {
+      "label": "Vue Aujourd’hui",
+      "desc": "Afficher le résumé quotidien dans la navigation."
+    },
+    "todayStartup": {
+      "label": "Ouvrir Aujourd’hui au démarrage",
+      "desc": "Sur cet appareil uniquement. Désactivez pour retrouver votre vue habituelle, y compris Agenda sur mobile."
+    },
     "defaultView": {
       "label": "Vue par défaut",
       "desc": "Vue affichée à l’ouverture de l’application",
@@ -275,6 +291,10 @@
       "custom": "Personnalisé…",
       "customAriaLabel": "Valeur personnalisée du rappel par défaut",
       "customUnitAriaLabel": "Unité du rappel par défaut personnalisé"
+    },
+    "overlapSuggestions": {
+      "label": "Suggérer des horaires en cas de chevauchement",
+      "desc": "Proposer des créneaux libres dans l’éditeur sans bloquer l’enregistrement."
     }
   },
   "conflict": {
@@ -945,5 +965,28 @@
       "deleting": "Suppression…",
       "dismiss": "Ignorer"
     }
+  },
+  "about": {
+    "title": "Nouveautés de Calino",
+    "new": "Nouveau",
+    "meet": "Découvrez Aujourd’hui",
+    "intro": "Votre agenda, vos tâches et votre journal au même endroit.",
+    "try": "Essayer Aujourd’hui",
+    "decline": "Non merci",
+    "hide": "Masquer Aujourd’hui dans la navigation",
+    "start": "Votre vue de démarrage reste inchangée.",
+    "enable": "Activer et ouvrir",
+    "configure": "Configurer",
+    "conflicts": "Examiner les conflits de synchronisation",
+    "review": "Si une modification hors ligne entre en conflit avec le serveur, comparez les deux versions depuis la barre latérale avant de choisir.",
+    "previous": "Versions précédentes",
+    "desktop": "Calino est disponible sur Windows et Linux. Vous pouvez aussi rechercher des réglages.",
+    "zones": "Définissez un fuseau horaire par événement et réorganisez les calendriers dans la barre latérale.",
+    "update": "Calino {{version}} est disponible.",
+    "reload": "Recharger",
+    "wait": "Terminez vos modifications et attendez la fin de la synchronisation.",
+    "offline": "Reconnectez-vous pour recharger.",
+    "unreachable": "Installation inaccessible. Réessayez plus tard.",
+    "chunk": "Impossible de charger cette vue. Vérifiez la connexion et rechargez."
   }
 }

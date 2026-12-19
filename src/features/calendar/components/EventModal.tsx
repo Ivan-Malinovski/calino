@@ -37,6 +37,7 @@ import type {
 } from '@/types'
 import { putAttachments, getAttachments, deleteAttachments } from '@/lib/attachmentStore'
 import { TaskFormFields } from './TaskFormFields'
+import { OverlapHint } from './OverlapHint'
 import { EventFormFields } from './EventFormFields'
 import { LocationPicker } from './LocationPicker'
 import { RecurrenceDialog } from './RecurrenceDialog'
@@ -104,6 +105,7 @@ async function runNetworkWrites(writes: Array<() => Promise<void>>): Promise<voi
 export function EventModal(): JSX.Element | null {
   const { t } = useTranslation(['calendar', 'common'])
   const homeZone = useHomeTimezone()
+  const overlapSuggestions = useSettingsStore(s => s.overlapSuggestions)
   const isModalOpen = useCalendarStore((state) => state.isModalOpen)
   const selectedEventId = useCalendarStore((state) => state.selectedEventId)
   const selectedDate = useCalendarStore((state) => state.selectedDate)
@@ -1099,6 +1101,12 @@ export function EventModal(): JSX.Element | null {
     }
     return endDate < startDate
   }, [isTaskMode, isAllDay, startDate, startTime, endDate, endTime, parseFormWall])
+
+  // Check only valid, busy timed drafts; never expand a potentially years-long
+  // range while the user is partway through editing the date fields.
+  const checkOverlap = overlapSuggestions && !isTaskMode && !isAllDay && transparency !== 'transparent' && !isTimeRangeInvalid
+  const draftStart = checkOverlap ? +parseFormWall(`${startDate}T${startTime}:00`) : NaN
+  const draftEnd = checkOverlap ? +parseFormWall(`${endDate}T${endTime}:00`) : NaN
 
   const handleSubmit = (e: React.FormEvent): void => {
     e.preventDefault()
@@ -2097,6 +2105,18 @@ export function EventModal(): JSX.Element | null {
                   />
                 )}
 
+                {draftEnd > draftStart && draftEnd - draftStart <= 31 * 86400000 && (
+                  <OverlapHint start={draftStart} end={draftEnd} zone={formZone} travel={travelDuration}
+                    exclude={originalEventId ?? selectedEventId}
+                    onPick={(start,end) => {
+                      const [date, time] = start.split('T')
+                      const [until, finish] = end.split('T')
+                      setStartDate(date)
+                      setStartTime(time)
+                      setEndDate(until)
+                      handleEndTimeChange(finish)
+                    }} />
+                )}
                 {!isTaskMode && (
                   <EventFormFields
                     formTimezone={formZone}

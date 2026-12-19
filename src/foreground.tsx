@@ -1,3 +1,4 @@
+import { saveDiscovery } from './features/releases/discovery'
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import './index.css'
@@ -28,6 +29,7 @@ if (config.enableServiceWorker && 'serviceWorker' in navigator) {
 }
 
 const renderApp = (): void => {
+  saveDiscovery()
   createRoot(document.getElementById('root')!).render(
     cacheBlocked() ? (
       <main role="alert">
