@@ -1101,7 +1101,7 @@ export function EventPreviewPopup({
 
                 <div className={styles.content} ref={scrollRef}>
                   {isTask && currentTask.taskStatus === 'CANCELLED' && (
-                    <button className={styles.taskCompletion} disabled={isReadOnlyCalendar} onClick={() => void handleTaskCompletion(currentTask)}>
+                    <button className={styles.taskCompletion} disabled={isReadOnlyCalendar} onClick={(e) => void handleTaskCompletion(currentTask, e.currentTarget)}>
                       ⊘ {t('ui.task.cancelled')} · {t('ui.task.reopen')}
                     </button>
                   )}

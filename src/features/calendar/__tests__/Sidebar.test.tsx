@@ -61,7 +61,7 @@ describe('Sidebar', () => {
 
   it('renders today button', () => {
     renderWithRouter(<Sidebar />)
-    expect(screen.getByRole('button', { name: /today/i })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Today' })).toBeInTheDocument()
   })
 
   it('reveals the calendars list when requested', async () => {
