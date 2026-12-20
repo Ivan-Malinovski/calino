@@ -107,14 +107,7 @@ export function TimeInput({
   const optionRefs = useRef<Array<HTMLLIElement | null>>([])
   const alignHighlightToTopRef = useRef(false)
   const hasNavigatedRef = useRef(false)
-  const [menuPosition, setMenuPosition] = useState<MenuPosition>({
-    left: 0,
-    width: 0,
-    top: 0,
-    bottom: 0,
-    maxHeight: 280,
-    placement: 'below',
-  })
+  const [menuPosition, setMenuPosition] = useState<MenuPosition | null>(null)
 
   useEffect(() => {
     setDraft(formattedValue)
@@ -172,6 +165,7 @@ export function TimeInput({
       const target = event.target as Node
       if (!wrapperRef.current?.contains(target) && !menuRef.current?.contains(target)) {
         setOpen(false)
+        setMenuPosition(null)
         setHighlightedIndex(-1)
         setHasTypedQuery(false)
         setShowAllOptionsForKeyboard(false)
@@ -192,8 +186,10 @@ export function TimeInput({
     }
   }, [listIsOpen, updateMenuPosition])
 
+  const menuReady = menuPosition !== null
+
   useLayoutEffect(() => {
-    if (highlightedIndex < 0) return
+    if (!menuReady || highlightedIndex < 0) return
     const option = optionRefs.current[highlightedIndex]
     const menu = menuRef.current
     if (!option || !menu) return
@@ -205,7 +201,7 @@ export function TimeInput({
       return
     }
     option.scrollIntoView?.({ block: 'nearest' })
-  }, [highlightedIndex, visibleOptions])
+  }, [highlightedIndex, visibleOptions, menuReady])
 
   useLayoutEffect(() => {
     const menu = menuRef.current
@@ -234,6 +230,7 @@ export function TimeInput({
     setDraft(formatTimeValue(suggestion, resolvedTimeFormat))
     if (suggestion !== value) onChange(suggestion)
     setOpen(false)
+    setMenuPosition(null)
     setHasTypedQuery(false)
     setShowAllOptionsForKeyboard(false)
     setHighlightedIndex(-1)
@@ -262,6 +259,7 @@ export function TimeInput({
       event.preventDefault()
       event.stopPropagation()
       setOpen(false)
+      setMenuPosition(null)
       setHasTypedQuery(false)
       setShowAllOptionsForKeyboard(false)
       setHighlightedIndex(-1)
@@ -395,6 +393,7 @@ export function TimeInput({
         onBlur={() => {
           commit()
           setOpen(false)
+          setMenuPosition(null)
           setHasTypedQuery(false)
           setShowAllOptionsForKeyboard(false)
           setHighlightedIndex(-1)
@@ -421,6 +420,7 @@ export function TimeInput({
         required
       />
       {listIsOpen &&
+        menuPosition &&
         createPortal(
           <div
             className={styles.timePickerViewport}

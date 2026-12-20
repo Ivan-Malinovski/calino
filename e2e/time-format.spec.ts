@@ -60,6 +60,26 @@ test.describe('time format in event form', () => {
     await expect(options).toBeHidden()
   })
 
+  test('opens the 12-hour picker scrolled to the field time', async ({ page }) => {
+    await page.goto('/settings')
+    await page.getByRole('radio', { name: '12-hour (2:30 PM)' }).click()
+
+    await page.goto('/month')
+    await page.locator('[data-date]').first().waitFor()
+    await page.keyboard.press('c')
+
+    const endTime = page.locator('[data-component="event-end-time"]')
+    await endTime.click()
+
+    const options = page.locator('[data-component="time-picker-options"]')
+    await expect(options).toBeVisible()
+    const menuBox = await options.boundingBox()
+    const currentOptionBox = await options.getByRole('option', { name: '10:00 AM' }).boundingBox()
+    expect(menuBox).not.toBeNull()
+    expect(currentOptionBox).not.toBeNull()
+    expect((currentOptionBox?.y ?? 0) - (menuBox?.y ?? 0)).toBeLessThan(45)
+  })
+
   test('shrinks filtered times and navigates the picker with arrow keys', async ({ page }) => {
     await page.goto('/month')
     await page.locator('[data-date]').first().waitFor()
