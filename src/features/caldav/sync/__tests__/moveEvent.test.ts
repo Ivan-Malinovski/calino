@@ -300,6 +300,31 @@ describe('moveEventGroup', () => {
       expect(targetEngine.putEventGroup).toHaveBeenCalledOnce()
     })
 
+    it('treats a Fastmail 403 carrying unique-scheduling-object-resource as a UID conflict', async () => {
+      const { targetEngine, sourceEngine, order } = makeEngines()
+      vi.mocked(targetEngine.putEventGroup)
+        .mockImplementationOnce(async () => {
+          order.push('put')
+          throw Object.assign(new Error('Forbidden'), {
+            status: 403,
+            body: '<?xml version="1.0"?><D:error xmlns:D="DAV:" xmlns:C="urn:ietf:params:xml:ns:caldav"><C:unique-scheduling-object-resource/></D:error>',
+          })
+        })
+        .mockImplementationOnce(async () => {
+          order.push('put')
+          return { url: 'https://dav.example/work/event-1.ics', etag: '"new"' }
+        })
+
+      const result = await moveEventGroup([makeEvent()], {
+        targetEngine,
+        sourceEngine,
+        sourceHref: SOURCE_HREF,
+      })
+
+      expect(order).toEqual(['put', 'delete', 'put'])
+      expect(result.sourceDeleted).toBe(true)
+    })
+
     it('treats a 403 carrying the no-uid-conflict precondition as a UID conflict', async () => {
       // Some servers (iCloud, Google) express the duplicate-UID precondition
       // through a 403 with the C:no-uid-conflict marker in the body.

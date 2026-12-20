@@ -76,10 +76,11 @@ export function classifyPendingChangeError(
 
   // 403 Forbidden: tell a CalDAV precondition (duplicate UID, invalid data)
   // apart from a plain permission denial. iCloud/Google express
-  // <C:no-uid-conflict/> through a 403, so the response body is the signal.
+  // <C:no-uid-conflict/> through a 403, while Cyrus/Fastmail uses
+  // <C:unique-scheduling-object-resource/>, so the response body is the signal.
   if (status === 403) {
     const body = readBody(err).toLowerCase()
-    if (body.includes('no-uid-conflict')) {
+    if (body.includes('no-uid-conflict') || body.includes('unique-scheduling-object')) {
       return {
         kind: 'drop',
         message: i18n.t('errors:toast.pendingReason.duplicateUid'),
