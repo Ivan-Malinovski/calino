@@ -1,4 +1,5 @@
 import type { CollectionSelection } from '@/features/caldav/sync/collectionSelection'
+import { ListChecks } from 'lucide-react'
 import type { JSX } from 'react'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -97,6 +98,8 @@ export function AddCalendarModal({
   }, [account])
 
   type Choice = { url: string; name: string }
+  const [discovery, setDiscovery] = useState('')
+  const busy = isSaving || isTesting || Boolean(discovery)
   const [choices, setChoices] = useState<{ calendars: Choice[]; books?: Choice[] }>()
   const [selection, setSelection] = useState<CollectionSelection>()
   const resetChoices = (): void => {
@@ -241,7 +244,7 @@ export function AddCalendarModal({
     if (!form?.reportValidity()) return
     const { serverUrl, username, password, proxyUrl } = readForm(form)
     clearFailure()
-    setIsTesting(true)
+    setDiscovery(t('caldav:progress.checkingConnection'))
     try {
       const customHeaders = rowsToHeaders(headerRows, proxyUrl)
       const secret =
@@ -266,6 +269,7 @@ export function AddCalendarModal({
         password: secret,
         customHeaders,
       }
+      setDiscovery(t('caldav:progress.lookingForCalendars'))
       const { createCalendarBackend } = await import('@/features/caldav/client/createBackend')
       const client = await createCalendarBackend(resolved, credential, proxyUrl, probe.protocol, {
         fresh: true,
@@ -273,6 +277,7 @@ export function AddCalendarModal({
       const calendars = await client.fetchCalendars()
       let books: Choice[] | undefined
       try {
+        setDiscovery(t('caldav:progress.checkingForContacts'))
         const { createContactsBackend } = await import('@/features/carddav/client/createBackend')
         books = await (
           await createContactsBackend(resolved, credential, proxyUrl, probe.protocol)
@@ -299,7 +304,7 @@ export function AddCalendarModal({
       setConnectionStatus('error')
       setConnectionError((error as Error).message)
     } finally {
-      setIsTesting(false)
+      setDiscovery('')
     }
   }
 
@@ -377,7 +382,7 @@ export function AddCalendarModal({
 
     // Synchronous re-entrancy guard. React state lands a tick too late to stop
     // a double-tap from firing two submits, which would add the account twice.
-    if (isSavingRef.current) return
+    if (isSavingRef.current || busy) return
 
     const { serverUrl, username, password, accountName, proxyUrl } = readForm(e.currentTarget)
     let customHeaders: Record<string, string>
@@ -633,7 +638,7 @@ export function AddCalendarModal({
                       setForceCalDAV(checked)
                       clearFailure()
                     },
-                    disabled: isSaving || isTesting,
+                    disabled: busy,
                     label: t('surface.forceCalDAV'),
                     hint: t('surface.forceCalDAVHint'),
                     summary: t('surface.forceCalDAVSummary'),
@@ -643,76 +648,73 @@ export function AddCalendarModal({
             onOpenChange={setSettingsOpen}
             nudge={nudge?.target ?? null}
             nudgeLabel={nudge?.label}
-          />
-          <div className={styles.formGroup} data-component="sync-picker">
-            {!choices ? (
-              <button
-                type="button"
-                className={styles.formLabel}
-                disabled={isTesting || isSaving}
-                onClick={discoverCollections}
-              >
-                {t('collections.choose')}
-              </button>
-            ) : (
-              <>
-                <small>{t('collections.hint')}</small>
-                {(['calendars', 'books'] as const).map((kind) => {
-                  const list = choices[kind]
-                  if (!list) return <p key={kind}>{t('collections.unavailable')}</p>
-                  if (!list.length) return null
-                  const selected = selection?.[kind] ?? list.map((item) => item.url)
-                  return (
-                    <fieldset
-                      key={kind}
-                      disabled={isSaving}
-                      style={{
-                        border: '1px solid var(--line)',
-                        borderRadius: 8,
-                        maxHeight: 180,
-                        overflow: 'auto',
-                      }}
-                    >
-                      <legend>{t(`collections.${kind}`)}</legend>
-                      <label style={{ display: 'block' }}>
-                        <input
-                          type="checkbox"
-                          checked={!selection?.[kind]}
-                          onChange={(e) =>
-                            setSelection({
-                              ...selection,
-                              [kind]: e.target.checked ? undefined : [],
-                            })
-                          }
-                        />{' '}
-                        {t('collections.all')}
-                      </label>
-                      {list.map((item) => (
-                        <label
-                          key={item.url}
-                          style={{ display: 'block', paddingBlock: 4, overflowWrap: 'anywhere' }}
-                        >
+          >
+            <div className={styles.picker} data-component="sync-picker">
+              {!choices ? (
+                <button
+                  type="button"
+                  className={`${styles.button} ${styles.buttonSecondary} ${styles.discover}`}
+                  disabled={busy}
+                  aria-label={t('collections.choose')}
+                  aria-busy={Boolean(discovery)}
+                  onClick={discoverCollections}
+                >
+                  {discovery ? (
+                    <span className={styles.buttonSpinner} aria-hidden="true" />
+                  ) : (
+                    <ListChecks size={17} aria-hidden="true" />
+                  )}
+                  <span role="status">{discovery || t('collections.choose')}</span>
+                </button>
+              ) : (
+                <>
+                  <strong>{t('collections.choose')}</strong>
+                  <small>{t('collections.hint')}</small>
+                  {(['calendars', 'books'] as const).map((kind) => {
+                    const list = choices[kind]
+                    if (!list) return <p key={kind}>{t('collections.unavailable')}</p>
+                    if (!list.length) return null
+                    const selected = selection?.[kind] ?? list.map((item) => item.url)
+                    return (
+                      <fieldset key={kind} disabled={isSaving} className={styles.collectionGroup}>
+                        <legend>{t(`collections.${kind}`)}</legend>
+                        <label className={styles.selectAll}>
                           <input
                             type="checkbox"
-                            checked={selected.includes(item.url)}
+                            checked={!selection?.[kind]}
                             onChange={(e) =>
                               setSelection({
                                 ...selection,
-                                [kind]: e.target.checked
-                                  ? [...selected, item.url]
-                                  : selected.filter((url) => url !== item.url),
+                                [kind]: e.target.checked ? undefined : [],
                               })
                             }
                           />{' '}
-                          {item.name}
+                          {t('collections.all')}
                         </label>
-                      ))}
-                    </fieldset>
-                  )
-                })}
-              </>
-            )}
-          </div>
+                        {list.map((item) => (
+                          <label key={item.url} className={styles.collectionRow}>
+                            <input
+                              type="checkbox"
+                              checked={selected.includes(item.url)}
+                              onChange={(e) =>
+                                setSelection({
+                                  ...selection,
+                                  [kind]: e.target.checked
+                                    ? [...selected, item.url]
+                                    : selected.filter((url) => url !== item.url),
+                                })
+                              }
+                            />{' '}
+                            <span>{item.name}</span>
+                          </label>
+                        ))}
+                      </fieldset>
+                    )
+                  })}
+                </>
+              )}
+            </div>
+          </CustomHeadersEditor>
           {isSaving && progressTask && (
             <div className={styles.progress} role="status" aria-live="polite">
               <div
@@ -758,7 +760,7 @@ export function AddCalendarModal({
                 type="button"
                 className={`${styles.button} ${styles.buttonSecondary}`}
                 onClick={handleTestClick}
-                disabled={isTesting || isSaving}
+                disabled={busy}
                 data-action="test-connection"
               >
                 {isTesting ? t('ui.calModal.testing') : t('ui.calModal.test')}
@@ -767,7 +769,7 @@ export function AddCalendarModal({
             <button
               type="submit"
               className={`${styles.button} ${styles.buttonPrimary}`}
-              disabled={isTesting || isSaving}
+              disabled={busy}
               aria-busy={isSaving}
               data-component="modal-save"
             >

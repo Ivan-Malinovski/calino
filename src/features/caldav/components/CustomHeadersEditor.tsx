@@ -1,4 +1,4 @@
-import type { JSX } from 'react'
+import type { JSX, ReactNode } from 'react'
 import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { ChevronDown, Eye, EyeOff, KeyRound, Plus, Trash2 } from 'lucide-react'
@@ -41,7 +41,9 @@ export function CustomHeadersEditor({
   onOpenChange,
   nudge,
   nudgeLabel,
+  children,
 }: {
+  children?: ReactNode
   rows: HeaderRow[]
   onChange: (rows: HeaderRow[]) => void
   proxy?: ProxyField
@@ -245,6 +247,7 @@ export function CustomHeadersEditor({
               <div className={styles.groupHint}>{forceCalDAV.hint}</div>
             </div>
           )}
+          {children}
         </div>
       ) : (
         open && (

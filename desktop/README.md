@@ -100,7 +100,8 @@ per key combination. Focus and window placement remain compositor-controlled.
 
 On Wayland, bottom-right placement uses the optional `libgtk-layer-shell.so.0`
 library and compositor support for layer-shell. Without either, the mini calendar
-uses a borderless window and the compositor may choose its position. This is
+uses a borderless window and the compositor may choose its position. The AppImage
+includes the library; DEB and RPM packages request it from the package manager. This is
 independent of GlobalShortcuts portal support.
 
 ### Where your data lives
@@ -128,7 +129,7 @@ installed copy.
   ```
 - **Linux (Debian/Ubuntu):**
   ```sh
-  sudo apt install libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev patchelf build-essential
+  sudo apt install libwebkit2gtk-4.1-dev libgtk-layer-shell-dev libayatana-appindicator3-dev librsvg2-dev patchelf build-essential
   ```
 
 ### Run and build

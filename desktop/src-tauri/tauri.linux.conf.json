@@ -1,0 +1,16 @@
+{
+  "build": {
+    "beforeBuildCommand": "bash scripts/stage-layer-shell.sh && node scripts/icons.mjs && pnpm --dir .. build"
+  },
+  "bundle": {
+    "linux": {
+      "deb": { "depends": ["libgtk-layer-shell0 (>= 0.6.0)"] },
+      "rpm": { "depends": ["libgtk-layer-shell.so.0()(64bit)"] },
+      "appimage": {
+        "files": {
+          "usr/lib/libgtk-layer-shell.so.0": "target/packaging/libgtk-layer-shell.so.0"
+        }
+      }
+    }
+  }
+}

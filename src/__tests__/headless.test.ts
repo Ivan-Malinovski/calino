@@ -94,17 +94,15 @@ describe('runHeadlessSync', () => {
     bridge = bridgeStub()
     ;(globalThis as { CalinoHeadless?: HeadlessBridge }).CalinoHeadless = bridge
 
-    mockGetAllAccounts
-      .mockReset()
-      .mockReturnValue([
-        {
-          id: 'acct-1',
-          name: 'Radicale',
-          serverUrl: 'https://dav.test',
-          proxyUrl: null,
-          credentialId: 'cred-1',
-        },
-      ])
+    mockGetAllAccounts.mockReset().mockReturnValue([
+      {
+        id: 'acct-1',
+        name: 'Radicale',
+        serverUrl: 'https://dav.test',
+        proxyUrl: null,
+        credentialId: 'cred-1',
+      },
+    ])
     mockGetAllCalendars
       .mockReset()
       .mockReturnValue([
@@ -128,6 +126,14 @@ describe('runHeadlessSync', () => {
     expect(result).toEqual({ accounts: 1, calendars: 1, events: 1 })
     const payload = JSON.parse(bridge.synced[0]) as { events: { id: string }[] }
     expect(payload.events.map((e) => e.id)).toEqual(['e1'])
+  })
+
+  it('skips even visible cached calendars excluded from background sync', async () => {
+    const [account] = mockGetAllAccounts()
+    mockGetAllAccounts.mockReturnValue([{ ...account, collections: { calendars: [] } }])
+    expect((await runHeadlessSync()).calendars).toBe(0)
+    expect(mockFetchEvents).not.toHaveBeenCalled()
+    expect(bridge.synced).toEqual([])
   })
 
   it('leaves hidden calendars alone', async () => {

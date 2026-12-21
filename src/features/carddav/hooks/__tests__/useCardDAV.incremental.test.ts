@@ -243,3 +243,23 @@ it('does not fetch contacts from an excluded address book', async () => {
   expect(syncCollection).not.toHaveBeenCalled()
   expect(fetchContactsByUrls).not.toHaveBeenCalled()
 })
+
+it('fully downloads a re-enabled address book without its old sync token', async () => {
+  seedStore([makeContact('old')])
+  useContactStore.getState().deleteAddressBook(BOOK_URL)
+  expect(urls()).toEqual([])
+  vi.mocked(accountStorage.getAccountById).mockReturnValue({
+    ...accountStorage.getAccountById(ACCOUNT_ID)!,
+    collections: { books: [BOOK_URL] },
+  })
+  syncCollection.mockResolvedValue({
+    tokenInvalidated: false,
+    newSyncToken: 'fresh',
+    changes: [{ url: '/book-a/new.vcf', etag: 'etag-new', status: 'added' }],
+  })
+  fetchContactsByUrls.mockResolvedValue([makeContact('new')])
+  await runSync()
+  expect(syncCollection).toHaveBeenCalledWith(expect.objectContaining({ url: BOOK_URL }), null)
+  expect(useContactStore.getState().addressBooks[0].syncToken).toBe('fresh')
+  expect(urls()).toEqual([`${BOOK_URL}new.vcf`])
+})

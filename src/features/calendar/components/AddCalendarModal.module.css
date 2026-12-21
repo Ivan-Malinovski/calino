@@ -476,3 +476,61 @@
     animation-duration: 3s;
   }
 }
+
+.picker {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+  padding-top: 14px;
+  border-top: 1px solid var(--color-border-visible, #e4dfd8);
+  font-size: 13px;
+  color: var(--color-text-primary);
+}
+.picker small {
+  color: var(--color-text-secondary);
+  font-size: 12px;
+  line-height: 1.5;
+}
+.picker .discover {
+  justify-self: start;
+  font-size: 13px;
+  min-height: 38px;
+}
+.collectionGroup {
+  margin: 4px 0 0;
+  min-width: 0;
+  max-height: 200px;
+  overflow: auto;
+  padding: 0 6px 6px;
+  border: 1px solid var(--color-border-visible, #e4dfd8);
+  border-radius: var(--radius-sm);
+}
+.collectionGroup legend {
+  font-weight: 600;
+  padding: 0 6px;
+}
+.collectionRow,
+.selectAll {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px;
+  min-height: 24px;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+.selectAll {
+  font-weight: 500;
+  border-bottom: 1px solid var(--color-border-visible, #e4dfd8);
+}
+.collectionGroup label:hover {
+  background: var(--color-bg-hover);
+  border-radius: var(--radius-sm);
+}
+.collectionGroup input {
+  margin: 0;
+  flex: none;
+  width: 16px;
+  height: 16px;
+  accent-color: var(--accent-strong, var(--color-accent));
+}

@@ -16,7 +16,28 @@ test('account discovery can exclude calendars before first download', async ({ p
   await dialog.getByLabel('Username').fill('user')
   await dialog.getByLabel('Password').fill('pass')
   await dialog.getByLabel(/display name/i).fill('Selective')
-  await dialog.getByText('Choose what to sync').click()
+  const picker = dialog.locator('[data-component="sync-picker"]')
+  await expect(picker).toBeHidden()
+  await dialog.getByRole('button', { name: /Connection settings/ }).click()
+  let resume!: () => void
+  const gate = new Promise<void>((resolve) => {
+    resume = resolve
+  })
+  await page.route(
+    '**/mock-caldav/**',
+    async (route) => {
+      await gate
+      await route.continue()
+    },
+    { times: 1 }
+  )
+  await picker.getByRole('button', { name: 'Choose what to sync' }).click()
+  try {
+    await expect(picker.getByRole('status')).toContainText('Checking connection')
+    await expect(dialog.locator('[data-component="modal-save"]')).toBeDisabled()
+  } finally {
+    resume()
+  }
   const group = dialog.getByRole('group', { name: 'Calendars' })
   await group.getByLabel('All, including new ones').uncheck({ timeout: 8000 })
   await dialog.getByRole('button', { name: 'Connect', exact: true }).click()
@@ -28,6 +49,31 @@ test('account discovery can exclude calendars before first download', async ({ p
     )
   ).toEqual([])
   expect(downloads).toEqual([])
+
+  const deletes: string[] = []
+  page.on('request', (req) => {
+    if (req.method() === 'DELETE') deletes.push(req.url())
+  })
+  for (const enabled of [true, false, true]) {
+    await page.reload()
+    await page.getByRole('button', { name: /^Sync$/ }).click()
+    await page.locator('[data-action="edit-account"]').first().click()
+    const edit = page.getByRole('dialog', { name: /edit caldav account/i })
+    await edit.getByRole('button', { name: /Connection settings/ }).click()
+    await edit.getByText('Choose what to sync').click()
+    const all = edit.getByRole('group', { name: 'Calendars' }).getByLabel('All, including new ones')
+    await expect(all).toBeChecked({ checked: !enabled })
+    await all.setChecked(enabled)
+    downloads.length = 0
+    await edit.locator('[data-component="modal-save"]').click()
+    await expect(edit).toBeHidden({ timeout: 12000 })
+    const cached = await page.evaluate(
+      () => JSON.parse(localStorage.getItem('calino_caldav_calendars') ?? '[]').length
+    )
+    expect(cached > 0).toBe(enabled)
+    expect(downloads.length > 0).toBe(enabled)
+    expect(deletes).toEqual([])
+  }
 })
 
 async function desktopBridge(page: import('@playwright/test').Page, cold = false) {
@@ -63,6 +109,7 @@ async function desktopBridge(page: import('@playwright/test').Page, cold = false
 }
 
 test('desktop shortcut recording and compact calendar quick entry', async ({ page }) => {
+  await page.clock.setFixedTime(new Date(2027, 0, 4, 12))
   const popup = await desktopBridge(page)
   await page.goto('/settings')
   const shortcut = page.locator('[data-component="shortcut-mini"]')
@@ -78,14 +125,18 @@ test('desktop shortcut recording and compact calendar quick entry', async ({ pag
   await expect(page.getByRole('dialog', { name: 'Mini calendar' })).toHaveCount(0)
   const dialog = popup.getByRole('dialog', { name: 'Mini calendar' })
   await expect(dialog).toBeVisible()
-  await dialog
-    .getByRole('button', { name: /^\d{4}-\d\d-15$/ })
-    .first()
-    .click()
+  await dialog.getByRole('button', { name: '2027-01-04' }).click()
   const input = dialog.getByRole('textbox')
   await input.fill('Team breakfast at 9am')
   await input.press('Enter')
   await expect(dialog.locator('p').filter({ hasText: /Team breakfast/i })).toBeVisible()
+  const breakfast = dialog.locator('p').filter({ hasText: /Team breakfast/i })
+  await dialog.getByRole('button', { name: '2026-12-29' }).click()
+  await expect(breakfast).toBeVisible()
+  await dialog.getByRole('button', { name: '2026-12-28' }).click()
+  await expect(breakfast).toHaveCount(0)
+  await dialog.getByRole('button', { name: '2026-12-29' }).click()
+  await expect(breakfast).toBeVisible()
   await input.fill('Keep this draft')
   await popup.keyboard.press('Escape')
   await expect(dialog).toBeHidden()

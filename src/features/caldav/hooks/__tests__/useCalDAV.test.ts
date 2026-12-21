@@ -1591,6 +1591,34 @@ describe('useCalDAV', () => {
       return rendered
     }
 
+    it.each(['create', 'update', 'delete', 'move'])(
+      'protects an offline %s when disabling a calendar',
+      async (type) => {
+        const { result } = await renderWithAccount()
+        mockAccountStorage.getCalendarsByAccountId.mockReturnValue([mockCalendar])
+        mockAccountStorage.getPendingChanges.mockReturnValue([
+          {
+            type,
+            calendarId: type === 'move' ? 'cal-2' : 'cal-1',
+            data: JSON.stringify({ sourceCalendarId: 'cal-1' }),
+          },
+        ])
+        await act(async () => {
+          await expect(
+            result.current.updateAccount('acc-1', {
+              name: 'Test Account',
+              serverUrl: mockAccount.serverUrl,
+              username: 'user',
+              collections: { calendars: [] },
+            })
+          ).rejects.toThrow(/pending changes/)
+        })
+        expect(mockCredentials.updateCredential).not.toHaveBeenCalled()
+        expect(mockAccountStorage.updateAccount).not.toHaveBeenCalled()
+        expect(accountStorage.deleteCalendar).not.toHaveBeenCalled()
+      }
+    )
+
     it('persists nothing when the probe fails', async () => {
       mockDiscovery.probeConnection.mockResolvedValue({
         ok: false,

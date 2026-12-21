@@ -35,7 +35,10 @@ export default function MiniCalendar(): null {
       color: calendars.find((c) => c.id === e.calendarId)?.color,
     }))
     .sort((a, b) => a.event.start.localeCompare(b.event.start))
-  const upcoming = events.filter((e) => e.last >= key(date)).slice(0, 30)
+  // Keep the full grid's dots, but only list events overlapping these seven local dates.
+  const firstDay = key(date)
+  const afterWeek = key(addDays(date, 7))
+  const upcoming = events.filter((e) => e.last >= firstDay && e.day < afterWeek)
   const save = async (draft: string): Promise<void> => {
     if (!draft.trim() || busy) return
     setBusy(true)
