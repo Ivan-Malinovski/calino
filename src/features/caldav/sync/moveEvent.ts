@@ -1,3 +1,4 @@
+import { hasUidConflictPrecondition } from './uidConflict'
 import type { CalendarEvent } from '@/types'
 import type { SyncEngine } from './syncEngine'
 import i18n from '@/lib/i18n'
@@ -75,18 +76,21 @@ function isAlreadyGone(err: unknown): boolean {
  *
  * 409 is the RFC 4791 §5.3.2.1 response for a duplicate UID, but some
  * servers (iCloud, Google) express the same <C:no-uid-conflict/> precondition
- * through a 403. A bare 403 is far more likely to mean "permission denied" —
- * a read-only or shared destination — and treating that as a UID conflict
- * would DELETE the source event for no benefit, losing data. So 403 counts
- * only when the response body actually carries the precondition marker;
- * otherwise the move aborts with the source untouched.
+ * through a 403. Cyrus/Fastmail instead enforces RFC 6638 §3.2.4.1 for
+ * scheduling objects and returns a 403 carrying
+ * <C:unique-scheduling-object-resource/>. A bare 403 is far more likely to
+ * mean "permission denied" — a read-only or shared destination — and treating
+ * that as a UID conflict would DELETE the source event for no benefit, losing
+ * data. So 403 counts only when the response body actually carries a
+ * duplicate-UID precondition; otherwise the move aborts with the source
+ * untouched.
  */
 function isUidConflict(err: unknown): boolean {
   const status = statusOf(err)
   if (status === 409) return true
   if (status !== 403) return false
   const maybe = err as { body?: unknown }
-  return typeof maybe.body === 'string' && /no-uid-conflict/i.test(maybe.body)
+  return hasUidConflictPrecondition(maybe.body)
 }
 
 /**

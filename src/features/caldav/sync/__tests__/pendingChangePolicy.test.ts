@@ -103,6 +103,19 @@ describe('classifyPendingChangeError — 403 / 401', () => {
     expect(d.message).toContain('duplicate')
   })
 
+  it('403 with a unique-scheduling-object body → drop (duplicate UID)', () => {
+    const d = classifyPendingChangeError(
+      statusError(
+        403,
+        'HTTP 403',
+        '<D:error xmlns:D="DAV:" xmlns:C="urn:ietf:params:xml:ns:caldav"><C:unique-scheduling-object-resource/></D:error>'
+      ),
+      'create'
+    )
+    expect(d.kind).toBe('drop')
+    expect(d.message).toContain('duplicate')
+  })
+
   it('403 with a valid-calendar body → drop (invalid data)', () => {
     const d = classifyPendingChangeError(
       statusError(403, 'HTTP 403', 'valid-calendar violation'),

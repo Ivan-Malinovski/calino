@@ -249,12 +249,18 @@ describe('moveEventGroup', () => {
       expect(result.sourceDeleted).toBe(true)
     })
 
-    it('reports a lost source distinctly when the retry also fails', async () => {
+    it.each([
+      { status: 409 },
+      {
+        status: 403,
+        body: '<unique-scheduling-object-resource xmlns="urn:ietf:params:xml:ns:caldav"/>',
+      },
+    ])('reports a lost source when retry after $status also fails', async (conflict) => {
       // The caller must re-CREATE here, not re-move: the source is gone, so a
       // move would have nothing to move.
       const { targetEngine, sourceEngine } = makeEngines()
       vi.mocked(targetEngine.putEventGroup)
-        .mockRejectedValueOnce(Object.assign(new Error('Conflict'), { status: 409 }))
+        .mockRejectedValueOnce(Object.assign(new Error('Conflict'), conflict))
         .mockRejectedValueOnce(new Error('503 unavailable'))
 
       await expect(
@@ -298,6 +304,46 @@ describe('moveEventGroup', () => {
       // Source untouched, no delete, no retry.
       expect(sourceEngine.deleteEvent).not.toHaveBeenCalled()
       expect(targetEngine.putEventGroup).toHaveBeenCalledOnce()
+    })
+
+    it.each([
+      'Permission denied: unique-scheduling-object-resource',
+      '<error xmlns="DAV:"><unique-scheduling-object-resource/></error>',
+      '<error xmlns="DAV:"><responsedescription>no-uid-conflict</responsedescription></error>',
+      '<unique-scheduling-object-resource-extra xmlns="urn:ietf:params:xml:ns:caldav"/>',
+    ])('preserves the source for unrelated 403 responses: %s', async (body) => {
+      const { targetEngine, sourceEngine } = makeEngines()
+      const rejected = Object.assign(new Error('Forbidden'), { status: 403, body })
+      vi.mocked(targetEngine.putEventGroup).mockRejectedValueOnce(rejected)
+      await expect(
+        moveEventGroup([makeEvent()], { targetEngine, sourceEngine, sourceHref: SOURCE_HREF })
+      ).rejects.toBe(rejected)
+      expect(sourceEngine.deleteEvent).not.toHaveBeenCalled()
+    })
+
+    it('treats a Fastmail 403 carrying unique-scheduling-object-resource as a UID conflict', async () => {
+      const { targetEngine, sourceEngine, order } = makeEngines()
+      vi.mocked(targetEngine.putEventGroup)
+        .mockImplementationOnce(async () => {
+          order.push('put')
+          throw Object.assign(new Error('Forbidden'), {
+            status: 403,
+            body: '<?xml version="1.0"?><D:error xmlns:D="DAV:" xmlns:C="urn:ietf:params:xml:ns:caldav"><C:unique-scheduling-object-resource/></D:error>',
+          })
+        })
+        .mockImplementationOnce(async () => {
+          order.push('put')
+          return { url: 'https://dav.example/work/event-1.ics', etag: '"new"' }
+        })
+
+      const result = await moveEventGroup([makeEvent()], {
+        targetEngine,
+        sourceEngine,
+        sourceHref: SOURCE_HREF,
+      })
+
+      expect(order).toEqual(['put', 'delete', 'put'])
+      expect(result.sourceDeleted).toBe(true)
     })
 
     it('treats a 403 carrying the no-uid-conflict precondition as a UID conflict', async () => {
