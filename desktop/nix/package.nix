@@ -9,6 +9,7 @@
   pkg-config,
   wrapGAppsHook3,
   glib-networking,
+  gtk-layer-shell,
   libayatana-appindicator,
   openssl,
   webkitgtk_4_1,
@@ -42,7 +43,7 @@ rustPlatform.buildRustPackage (finalAttrs: {
     };
     pnpm = pnpm_10;
     fetcherVersion = 5;
-    hash = "sha256-9VjW+WCckN71hYIogB4sFKw7lpHNP2+rwwel5iN5wiA=";
+    hash = "sha256-RzhRvTOBr2X9Tt6p1kGMkFI/Jtwg7mSxYu/nQd3guNE=";
   };
 
   nativeBuildInputs = [
@@ -82,9 +83,9 @@ rustPlatform.buildRustPackage (finalAttrs: {
     )
   '';
 
-  # The tray icon loads libayatana-appindicator with dlopen at runtime.
+  # The tray and Wayland popup load their libraries with dlopen at runtime.
   preFixup = ''
-    gappsWrapperArgs+=(--prefix LD_LIBRARY_PATH : ${lib.makeLibraryPath [ libayatana-appindicator ]})
+    gappsWrapperArgs+=(--prefix LD_LIBRARY_PATH : ${lib.makeLibraryPath [ libayatana-appindicator gtk-layer-shell ]})
   '';
 
   doCheck = false;
