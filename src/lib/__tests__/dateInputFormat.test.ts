@@ -44,3 +44,9 @@ describe('parseDateInput', () => {
     )
   })
 })
+
+it('round trips the additional numeric formats', () => {
+  for (const pattern of ['dd.MM.yyyy', 'dd-MM-yyyy', 'yyyy/MM/dd', 'auto'] as const) {
+    expect(parseDateInput(formatDateInput('2028-02-29', pattern), pattern)).toBe('2028-02-29')
+  }
+})

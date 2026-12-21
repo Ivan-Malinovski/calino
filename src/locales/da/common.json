@@ -58,7 +58,7 @@
     "onboarding": {
       "title": "Kom i gang med din kalender",
       "connectLine": "Forbind iCloud, Nextcloud, Fastmail eller en hvilken som helst CalDAV-server.",
-      "dataStays": "Dine data forbliver i din browser.",
+      "dataStays": "Dine data gemmes på denne enhed.",
       "how": "Hvordan?",
       "howText": "Calino har ingen egen backend. Den taler direkte med din CalDAV-server og gemmer en kopi lokalt. Du kan sikkerhedskopiere eller flytte dine data med eksport/import i Indstillinger.",
       "connectAccount": "Forbind CalDAV-konto",

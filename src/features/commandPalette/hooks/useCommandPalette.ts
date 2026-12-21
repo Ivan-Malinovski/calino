@@ -392,7 +392,12 @@ export function useCommandPalette({ isOpen, toggleSidebar, sidebarOpen }: UseCom
       const now = new Date()
       const results: EventResult[] = []
       for (const event of matches) {
-        if (event.taskStatus !== 'CANCELLED' && event.recurrenceMasterId && matchedIds.has(event.recurrenceMasterId)) continue
+        if (
+          event.taskStatus !== 'CANCELLED' &&
+          event.recurrenceMasterId &&
+          matchedIds.has(event.recurrenceMasterId)
+        )
+          continue
 
         // Use the same unfinished occurrence as Tasks, even when it is past due.
         let shape = null
@@ -405,7 +410,10 @@ export function useCommandPalette({ isOpen, toggleSidebar, sidebarOpen }: UseCom
         const occurrence = shape ? materializeOccurrence(event, shape) : undefined
         results.push({
           id: occurrence?.id ?? event.id,
-          title: event.taskStatus === 'CANCELLED' ? i18n.t('calendar:ui.task.cancelled') + ' · ' + event.title : event.title,
+          title:
+            event.taskStatus === 'CANCELLED'
+              ? i18n.t('calendar:ui.task.cancelled') + ' · ' + event.title
+              : event.title,
           start: occurrence?.dueDate ?? occurrence?.start ?? event.start,
           calendarId: event.calendarId,
           isAllDay: event.isAllDay,
@@ -437,7 +445,10 @@ export function useCommandPalette({ isOpen, toggleSidebar, sidebarOpen }: UseCom
   )
 
   const filteredData = useMemo(
-    () => (isOpen ? getFilteredEvents(searchableEvents, filter) : { matches: [], invalidDateRange: false }),
+    () =>
+      isOpen
+        ? getFilteredEvents(searchableEvents, filter)
+        : { matches: [], invalidDateRange: false },
     [searchableEvents, filter, isOpen]
   )
 
@@ -461,7 +472,10 @@ export function useCommandPalette({ isOpen, toggleSidebar, sidebarOpen }: UseCom
             : occurrence
               ? `${event.id}-${occurrence.occKey}`
               : event.id,
-          title: event.taskStatus === 'CANCELLED' ? i18n.t('calendar:ui.task.cancelled') + ' · ' + event.title : event.title,
+          title:
+            event.taskStatus === 'CANCELLED'
+              ? i18n.t('calendar:ui.task.cancelled') + ' · ' + event.title
+              : event.title,
           start: displayStart,
           calendarId: event.calendarId,
           isAllDay: event.isAllDay,
@@ -718,7 +732,7 @@ function calendarToItem(cal: CalendarResult, navigate: (path: string) => void): 
   }
 }
 
-function quickAddToItem(
+export function quickAddToItem(
   qa: QuickAddResult,
   rawInput: string,
   calendars: Calendar[],

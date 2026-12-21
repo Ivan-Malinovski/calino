@@ -295,7 +295,9 @@ export const useSettingsStore = create<SettingsStore>()(
           ...currentState,
           ...persisted,
           // Only the explicit, local startup switch may make Today the home view.
-          defaultView: isDefaultView(persisted.defaultView) ? persisted.defaultView : config.defaultView,
+          defaultView: isDefaultView(persisted.defaultView)
+            ? persisted.defaultView
+            : config.defaultView,
           todayLocation: validLocation(persisted.todayLocation) ? persisted.todayLocation : null,
           todayStartup: persisted.todayStartup === true && persisted.todayEnabled !== false,
           schedulingHours: normalizeSchedulingHours(persisted.schedulingHours),
@@ -331,6 +333,10 @@ export const useSettingsStore = create<SettingsStore>()(
 )
 
 export const DATE_FORMAT_OPTIONS: { value: DateFormat; labelKey: string }[] = [
+  { value: 'auto', labelKey: 'general.dateFormat.auto' },
+  { value: 'dd.MM.yyyy', labelKey: 'general.dateFormat.dots' },
+  { value: 'dd-MM-yyyy', labelKey: 'general.dateFormat.dashes' },
+  { value: 'yyyy/MM/dd', labelKey: 'general.dateFormat.slashes' },
   { value: 'MM/dd/yyyy', labelKey: 'general.dateFormat.mmddyyyy' },
   { value: 'dd/MM/yyyy', labelKey: 'general.dateFormat.ddmmyyyy' },
   { value: 'yyyy-MM-dd', labelKey: 'general.dateFormat.yyyymmdd' },

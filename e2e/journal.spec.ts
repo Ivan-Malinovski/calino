@@ -216,6 +216,23 @@ test.describe('Journal view', () => {
     })
   })
 
+  test('Journal remembers All and displays calendar colors', async ({ page }) => {
+    await page.goto('/journal')
+    await page.locator('[data-component="journal-mode-all"]').click()
+    await page.reload()
+    await expect(page.locator('[data-component="journal-list-header"]')).toContainText(/all/i)
+    const entry = page.locator('[data-entry-id="personal-entry"]')
+    const stripe = () =>
+      entry.evaluate((el) => {
+        const css = getComputedStyle(el, '::before')
+        return [css.backgroundColor, css.width, parseFloat(css.height) > 0]
+      })
+    expect(await stripe()).toEqual(['rgb(232, 113, 10)', '4px', true])
+    await entry.click()
+    await expect(entry).toHaveAttribute('aria-current', 'true')
+    expect(await stripe()).toEqual(['rgb(232, 113, 10)', '4px', true])
+  })
+
   test('entry dates include the month and year', async ({ page }) => {
     await page.goto('/journal')
     await page.locator('[data-component="journal-mode-all"]').click()

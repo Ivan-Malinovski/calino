@@ -1,3 +1,9 @@
+import {
+  contactSyncs,
+  selectedCollections,
+  type CollectionSelection,
+} from '../sync/collectionSelection'
+import { useContactStore } from '@/store/contactStore'
 import { useState, useCallback, useContext, useEffect, useMemo } from 'react'
 import { Capacitor } from '@capacitor/core'
 import { addDays } from 'date-fns'
@@ -467,6 +473,7 @@ function tracked<A extends unknown[], R>(
 }
 
 export interface AddAccountOptions extends ConnectionOptions {
+  collections?: CollectionSelection
   onProtocolDetected?: (protocol: CalendarProtocol) => void
   provisioned?: boolean
 }
@@ -488,6 +495,7 @@ export interface UseCalDAVReturn {
   updateAccount: (
     accountId: string,
     updates: {
+      collections?: CollectionSelection
       name: string
       serverUrl: string
       username: string
@@ -1046,7 +1054,10 @@ export function useCalDAVInstance(): UseCalDAVReturn {
             account.proxyUrl,
             account.protocol
           )
-          const addressBooks = await carddavClient.fetchAddressBooks()
+          const addressBooks = selectedCollections(
+            await carddavClient.fetchAddressBooks(),
+            account.collections?.books
+          )
           if (addressBooks.length > 0) {
             let hasContacts = false
             for (const book of addressBooks) {
@@ -1148,10 +1159,14 @@ export function useCalDAVInstance(): UseCalDAVReturn {
         )
         reportProgress({ label: i18n.t('caldav:progress.lookingForCalendars') })
         console.log('[CalDAV] addAccount: fetching calendars...')
-        const serverCalendars = await client.fetchCalendars()
+        const serverCalendars = selectedCollections(
+          await client.fetchCalendars(),
+          options.collections?.calendars
+        )
         console.log('[CalDAV] addAccount: found', serverCalendars.length, 'calendars')
 
         const newAccount = storage.saveAccount({
+          collections: options.collections,
           name,
           serverUrl: discoveredUrl,
           protocol: detectedProtocol,
@@ -1397,7 +1412,10 @@ export function useCalDAVInstance(): UseCalDAVReturn {
               proxyUrl ?? null,
               detectedProtocol
             )
-            const addressBooks = await carddavClient.fetchAddressBooks()
+            const addressBooks = selectedCollections(
+              await carddavClient.fetchAddressBooks(),
+              newAccount.collections?.books
+            )
             if (addressBooks.length > 0) {
               // Only enable contacts if we actually find at least one contact
               let hasContacts = false
@@ -1462,7 +1480,7 @@ export function useCalDAVInstance(): UseCalDAVReturn {
             setLastSyncedAt,
           } = await import('@/lib/settingsSync')
           const existingPrimary = getPrimaryAccountId()
-          if (!existingPrimary) {
+          if (!existingPrimary && serverCalendars.length) {
             const settingsClient = await createCalendarBackend(
               newAccount.serverUrl,
               credential,
@@ -1570,7 +1588,10 @@ export function useCalDAVInstance(): UseCalDAVReturn {
         if (account.calendarUserAddress === undefined) {
           await rememberCalendarUser(client, accountId)
         }
-        const accountCalendars = storage.getCalendarsByAccountId(accountId)
+        const accountCalendars = selectedCollections(
+          storage.getCalendarsByAccountId(accountId),
+          account.collections?.calendars
+        )
         let calendarsToSync = accountCalendars
 
         // Change cursors as the server reports them *right now*, keyed by
@@ -1583,7 +1604,10 @@ export function useCalDAVInstance(): UseCalDAVReturn {
         // Re-discover collections on every sync. This migrates capabilities
         // saved by older versions and picks up calendars created elsewhere.
         try {
-          const serverCalendars = await client.fetchCalendars()
+          const serverCalendars = selectedCollections(
+            await client.fetchCalendars(),
+            account.collections?.calendars
+          )
 
           // A PROPFIND that comes back empty almost always means a transient
           // failure, an auth/scope hiccup, or a misbehaving server response —
@@ -2237,6 +2261,7 @@ export function useCalDAVInstance(): UseCalDAVReturn {
     async (
       accountId: string,
       updates: {
+        collections?: CollectionSelection
         name: string
         serverUrl: string
         username: string
@@ -2292,6 +2317,52 @@ export function useCalDAVInstance(): UseCalDAVReturn {
         const principalChanged =
           resolvedUrl !== account.serverUrl || updates.username !== account.username
 
+        const collections =
+          updates.collections ?? (principalChanged ? undefined : account.collections)
+        const contacts = useContactStore.getState()
+        const disabled = !collections?.calendars
+          ? []
+          : storage
+              .getCalendarsByAccountId(accountId)
+              .filter((cal) => collections?.calendars && !collections.calendars.includes(cal.url))
+        const disabledBooks = !collections?.books
+          ? []
+          : contacts.addressBooks.filter(
+              (book) =>
+                book.accountId === accountId &&
+                collections?.books &&
+                !collections.books.includes(book.url)
+            )
+        const ensureIdle = (): void => {
+          if (
+            updates.collections &&
+            (inFlightSyncs.has(accountId) ||
+              contactSyncs.has(accountId) ||
+              storage
+                .getPendingChanges()
+                .some((change) =>
+                  disabled.some(
+                    (cal) =>
+                      cal.id === change.calendarId ||
+                      (change.type === 'move' && change.data?.includes(cal.id))
+                  )
+                ) ||
+              useContactStore
+                .getState()
+                .pendingChanges.some((change) =>
+                  disabledBooks.some((book) => book.id === change.addressBookId)
+                ) ||
+              useCalendarStore
+                .getState()
+                .events.some(
+                  (e) =>
+                    disabled.some((cal) => cal.id === e.calendarId) &&
+                    (e.syncStatus === 'pending' || e.syncStatus === 'failed')
+                ))
+          )
+            throw new Error(i18n.t('calendar:collections.busy'))
+        }
+        ensureIdle()
         await updateCredential(account.credentialId, {
           serverUrl: resolvedUrl,
           username: updates.username,
@@ -2300,7 +2371,9 @@ export function useCalDAVInstance(): UseCalDAVReturn {
           password: updates.password || undefined,
           customHeaders: effectiveHeaders,
         })
+        ensureIdle()
         storage.updateAccount(accountId, {
+          collections,
           name: updates.name,
           serverUrl: resolvedUrl,
           username: updates.username,
@@ -2315,6 +2388,12 @@ export function useCalDAVInstance(): UseCalDAVReturn {
             : {}),
         })
 
+        // Local cache removal only. Do not send DAV DELETE or keep stale cursors.
+        for (const cal of disabled) {
+          storage.deleteCalendar(cal.id)
+          storeDeleteCalendar(cal.id)
+        }
+        for (const book of disabledBooks) contacts.deleteAddressBook(book.id)
         if (principalChanged) {
           // syncAccount only walks calendars already stored for the account, so
           // it can never discover the new principal's calendars. Re-fetch and
@@ -2333,7 +2412,10 @@ export function useCalDAVInstance(): UseCalDAVReturn {
             proxyUrl,
             account.protocol
           )
-          const serverCalendars = await client.fetchCalendars()
+          const serverCalendars = selectedCollections(
+            await client.fetchCalendars(),
+            updates.collections?.calendars
+          )
 
           const storedCalendars = storage.getCalendarsByAccountId(accountId)
           const serverUrls = new Set(serverCalendars.map((c) => c.url))

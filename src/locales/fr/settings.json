@@ -31,6 +31,10 @@
       "noResults": "Aucun fuseau horaire correspondant"
     },
     "dateFormat": {
+      "auto": "Automatique",
+      "dots": "DD.MM.YYYY (31.12.2024)",
+      "dashes": "DD-MM-YYYY (31-12-2024)",
+      "slashes": "YYYY/MM/DD (2024/12/31)",
       "label": "Format de date",
       "desc": "Format d’affichage des dates dans l’application",
       "ariaLabel": "Format de date",

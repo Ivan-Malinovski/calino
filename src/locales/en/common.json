@@ -58,7 +58,7 @@
     "onboarding": {
       "title": "Start with your calendar",
       "connectLine": "Connect iCloud, Nextcloud, Fastmail or any CalDAV server.",
-      "dataStays": "Your data stays in your browser.",
+      "dataStays": "Your data is stored locally on this device.",
       "how": "How?",
       "howText": "Calino has no backend of its own. It talks directly to your CalDAV server and stores a copy locally. You can back up or move your data with export/import in Settings.",
       "connectAccount": "Connect CalDAV account",

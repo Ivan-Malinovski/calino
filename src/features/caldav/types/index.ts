@@ -2,6 +2,7 @@
 export type CalendarProtocol = 'caldav' | 'jmap'
 
 export interface CalDAVAccount {
+  collections?: import('../sync/collectionSelection').CollectionSelection
   id: string
   name: string
   serverUrl: string

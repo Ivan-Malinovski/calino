@@ -7,13 +7,14 @@ use tauri::{App, Url, WebviewWindowBuilder};
 
 /// Builds the window from `tauri.conf.json`, which sets `create: false` so
 /// that these handlers can be attached to it.
-pub fn create_main_window(app: &App) -> tauri::Result<()> {
+pub fn create_main_window(app: &App, visible: bool) -> tauri::Result<()> {
     let config = app.config().app.windows[0].clone();
     let dev_url = tauri::is_dev()
         .then(|| app.config().build.dev_url.clone())
         .flatten();
 
     WebviewWindowBuilder::from_config(app, &config)?
+        .visible(visible)
         // `target="_blank"` and `window.open`.
         .on_new_window(|url, _features| {
             open_external(&url);

@@ -457,6 +457,7 @@ function JournalEditor({
 }
 
 interface JournalEntryRowProps {
+  color?: string
   entry: CalendarEvent
   selected: boolean
   removing: boolean
@@ -466,6 +467,7 @@ interface JournalEntryRowProps {
 }
 
 const JournalEntryRow = memo(function JournalEntryRow({
+  color,
   entry,
   selected,
   removing,
@@ -479,6 +481,7 @@ const JournalEntryRow = memo(function JournalEntryRow({
     <article
       className={`${styles.entryRow} ${selected ? styles.entrySelected : ''} ${removing ? styles.entryRemoving : ''}`}
       data-component="journal-entry-row"
+      style={color ? ({ '--entry-color': color } as React.CSSProperties) : undefined}
       data-date={entry.start}
       data-entry-id={entry.id}
       aria-current={selected ? 'true' : undefined}
@@ -549,7 +552,9 @@ export function JournalView(): JSX.Element {
     deleteEventByHref: deleteCalDAVEventByHref,
   } = useCalDAV()
 
-  const [viewMode, setViewMode] = useState<'month' | 'all'>('month')
+  const [viewMode, setViewMode] = useState<'month' | 'all'>(() =>
+    localStorage.getItem('calino-journal-view') === 'all' ? 'all' : 'month'
+  )
   const [editorMode, setEditorMode] = useState<EditorMode>('read')
   const [listOnly, setListOnly] = useState(true)
   const [selectedId, setSelectedId] = useState<string | null>(null)
@@ -928,7 +933,10 @@ export function JournalView(): JSX.Element {
                   className={`${styles.segmentTab} ${viewMode === mode ? styles.segmentTabActive : ''}`}
                   data-component={`journal-mode-${mode}`}
                   type="button"
-                  onClick={() => setViewMode(mode)}
+                  onClick={() => {
+                    setViewMode(mode)
+                    localStorage.setItem('calino-journal-view', mode)
+                  }}
                 >
                   {mode === 'month' ? t('surface.journalMonth') : t('surface.journalAll')}
                 </button>
@@ -970,6 +978,7 @@ export function JournalView(): JSX.Element {
               ) : (
                 entries.map((entry) => (
                   <JournalEntryRow
+                    color={calendars.find((cal) => cal.id === entry.calendarId)?.color}
                     key={entry.id}
                     entry={entry}
                     selected={entry.id === activeId}

@@ -228,3 +228,18 @@ describe('useCardDAV — an incomplete multiget must not advance the token', () 
     expect(urls()).toEqual([`${BOOK_URL}a.vcf`, `${BOOK_URL}b.vcf`, `${BOOK_URL}new.vcf`])
   })
 })
+
+it('does not fetch contacts from an excluded address book', async () => {
+  seedStore([])
+  ;(accountStorage.getAccountById as ReturnType<typeof vi.fn>).mockReturnValue({
+    id: ACCOUNT_ID,
+    serverUrl: 'https://dav.example/',
+    credentialId: 'cred-1',
+    collections: { books: [] },
+  })
+  await runSync()
+  expect(fetchAddressBooks).toHaveBeenCalled()
+  expect(fetchContacts).not.toHaveBeenCalled()
+  expect(syncCollection).not.toHaveBeenCalled()
+  expect(fetchContactsByUrls).not.toHaveBeenCalled()
+})

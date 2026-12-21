@@ -31,6 +31,10 @@
       "noResults": "Ingen matchende tidszone"
     },
     "dateFormat": {
+      "auto": "Automatisk",
+      "dots": "DD.MM.YYYY (31.12.2024)",
+      "dashes": "DD-MM-YYYY (31-12-2024)",
+      "slashes": "YYYY/MM/DD (2024/12/31)",
       "label": "Datoformat",
       "desc": "Sådan vises datoer i hele appen",
       "ariaLabel": "Datoformat",

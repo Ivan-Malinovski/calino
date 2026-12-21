@@ -31,6 +31,10 @@
       "noResults": "Ninguna zona horaria coincide"
     },
     "dateFormat": {
+      "auto": "Automático",
+      "dots": "DD.MM.YYYY (31.12.2024)",
+      "dashes": "DD-MM-YYYY (31-12-2024)",
+      "slashes": "YYYY/MM/DD (2024/12/31)",
       "label": "Formato de fecha",
       "desc": "Cómo aparecen las fechas en la aplicación",
       "ariaLabel": "Formato de fecha",

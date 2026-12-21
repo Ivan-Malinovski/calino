@@ -1,3 +1,7 @@
+import {
+  contactSyncs as inFlightSyncs,
+  selectedCollections,
+} from '@/features/caldav/sync/collectionSelection'
 import { useState, useCallback, useEffect } from 'react'
 import type { AddressBook, Contact, CardDAVSyncState, PendingContactChange } from '../types'
 import type { PendingDeleteSnapshot } from '@/lib/deleteContactWithUndo'
@@ -39,7 +43,6 @@ const MAX_REPLAY_RETRIES = 3
  * of racing: each run snapshots the contact list, so the slower one used to finish last and
  * write its stale snapshot back, resurrecting just-deleted contacts.
  */
-const inFlightSyncs = new Map<string, Promise<void>>()
 
 /**
  * At most one follow-up sync per account. A sync requested while another is running cannot
@@ -305,7 +308,10 @@ export function useCardDAV(): UseCardDAVReturn {
         // so the hasPending check still protects those contacts from being overwritten
         replayedChangeIds = await replayPendingChanges(client, accountId)
 
-        const serverAddressBooks = await client.fetchAddressBooks()
+        const serverAddressBooks = selectedCollections(
+          await client.fetchAddressBooks(),
+          account.collections?.books
+        )
 
         // Update address books in store
         const newAddressBooks: AddressBook[] = serverAddressBooks.map((ab) => ({

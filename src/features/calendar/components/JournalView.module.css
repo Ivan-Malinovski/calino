@@ -170,17 +170,28 @@
   text-transform: uppercase;
 }
 .entryRow {
+  position: relative;
   display: grid;
   grid-template-columns: 48px minmax(0, 1fr) 28px;
   gap: 12px;
   align-items: start;
   padding: 15px 10px;
+  padding-inline-start: 16px;
   border-bottom: 1px solid var(--line-2);
   border-radius: var(--radius-md);
   cursor: pointer;
   transition:
     background 0.15s,
     box-shadow 0.15s;
+}
+.entryRow::before {
+  content: '';
+  position: absolute;
+  inset-block: 12px;
+  inset-inline-start: 4px;
+  width: 4px;
+  border-radius: 4px;
+  background: var(--entry-color, var(--accent));
 }
 .entryRow:hover {
   background: var(--surface-bg);
@@ -190,8 +201,7 @@
   outline-offset: -2px;
 }
 .entrySelected {
-  background: var(--accent-soft, rgba(196, 168, 154, 0.1));
-  box-shadow: inset 3px 0 var(--accent-strong, var(--accent));
+  background: color-mix(in srgb, var(--entry-color, var(--accent)) 11%, var(--panel));
 }
 .entryRemoving {
   pointer-events: none;
@@ -209,7 +219,7 @@
   color: var(--ink-3);
 }
 .rowDate strong {
-  color: var(--ink);
+  color: color-mix(in srgb, var(--entry-color, var(--accent)) 70%, var(--ink));
   font: 400 28px/1 var(--font-serif, Georgia, serif);
   font-variant-numeric: tabular-nums;
 }

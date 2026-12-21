@@ -31,6 +31,10 @@
       "noResults": "Nessun fuso orario corrispondente"
     },
     "dateFormat": {
+      "auto": "Automatico",
+      "dots": "DD.MM.YYYY (31.12.2024)",
+      "dashes": "DD-MM-YYYY (31-12-2024)",
+      "slashes": "YYYY/MM/DD (2024/12/31)",
       "label": "Formato data",
       "desc": "Come vengono visualizzate le date nell'app",
       "ariaLabel": "Formato data",

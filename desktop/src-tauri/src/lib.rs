@@ -1,4 +1,8 @@
 mod links;
+mod popup;
+#[cfg(target_os = "linux")]
+mod portal;
+mod shortcuts;
 mod titlebar;
 mod tray;
 
@@ -16,19 +20,45 @@ pub fn run() {
         )
         .build();
 
-    tauri::Builder::default()
+    let builder = tauri::Builder::default()
         // Must be registered first. Launching Calino again (e.g. while it sits in
         // the tray) brings the running window back instead of starting a copy.
-        .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
-            tray::show_main(app)
+        .plugin(tauri_plugin_single_instance::init(|app, args, _cwd| {
+            shortcuts::launch(app, &args, false)
         }))
+        .manage(shortcuts::DesktopState::default());
+    // The global-hotkey Linux backend requires X11, even for initialization.
+    let builder = if shortcuts::direct() {
+        builder.plugin(tauri_plugin_global_shortcut::Builder::new().build())
+    } else {
+        builder
+    };
+    builder
         .plugin(tauri_plugin_http::init())
         .plugin(tauri_plugin_notification::init())
         .plugin(shim)
-        .invoke_handler(tauri::generate_handler![titlebar::set_titlebar_colors])
+        .invoke_handler(tauri::generate_handler![
+            titlebar::set_titlebar_colors,
+            shortcuts::shortcut_backend,
+            shortcuts::portal_shortcuts,
+            popup::mini_active,
+            popup::mini_message,
+            shortcuts::set_shortcut,
+            shortcuts::exit_mini
+        ])
         .setup(|app| {
-            links::create_main_window(app)?;
-            Ok(tray::create(app.handle())?)
+            let compact = std::env::args_os().nth(1).is_some_and(|s| s == "--mini");
+            links::create_main_window(app, !compact)?;
+            popup::create(app.handle())?;
+            tray::create(app.handle())?;
+            shortcuts::launch(
+                app.handle(),
+                &std::env::args_os()
+                    .map(|arg| arg.to_string_lossy().into_owned())
+                    .collect::<Vec<_>>(),
+                true,
+            );
+            Ok(())
         })
         .on_window_event(tray::on_window_event)
         .run(tauri::generate_context!())

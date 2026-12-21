@@ -1,0 +1,83 @@
+.controls {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.binding,
+.clear {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--ink-2);
+  font: inherit;
+  font-size: 13px;
+  min-height: 36px;
+  border-radius: var(--radius-md);
+  padding: 5px 7px;
+  cursor: pointer;
+}
+.binding:hover,
+.clear:hover {
+  background: var(--surface-bg);
+  color: var(--ink);
+}
+.binding[aria-pressed='true'],
+.binding:focus-visible,
+.clear:focus-visible {
+  border-color: var(--accent);
+  color: var(--accent-strong);
+  background: var(--accent-soft);
+}
+.binding kbd {
+  line-height: 1.2;
+  font-family: inherit;
+  font-weight: 600;
+  font-size: 12px;
+  min-width: 25px;
+  padding: 4px 6px;
+  border-radius: 6px;
+  border: 1px solid var(--line);
+  background: var(--surface-bg);
+  color: var(--ink);
+  box-shadow: 0 2px 0 var(--line-2);
+}
+.portal {
+  font: inherit;
+  font-size: 13px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  padding: 7px 12px;
+  cursor: pointer;
+  color: var(--ink);
+  background: var(--panel);
+}
+.portal:enabled:hover {
+  background: var(--accent-soft);
+}
+.portal:disabled {
+  opacity: 0.55;
+  cursor: progress;
+}
+.controls {
+  flex-wrap: wrap;
+}
+.command {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 8px;
+  font-size: 13px;
+  color: var(--ink-2);
+}
+.command code {
+  min-width: 16ch;
+  user-select: all;
+  white-space: nowrap;
+  padding: 4px 6px;
+  border-radius: 6px;
+  color: var(--ink);
+  background: var(--surface-bg);
+}

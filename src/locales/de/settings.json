@@ -24,13 +24,17 @@
     "title": "Allgemein",
     "homeTimezone": {
       "label": "Heimatzeitzone",
-      "desc": "Termine werden in dieser Zeitzone angezeigt und erstellt. Automatisch folgt dem Browser.",
+      "desc": "Termine werden in dieser Zeitzone angezeigt und erstellt. Automatisch verwendet die Systemzeitzone.",
       "ariaLabel": "Heimatzeitzone",
-      "automatic": "Automatisch (Browser)",
+      "automatic": "Automatisch (System)",
       "search": "Zeitzonen suchen",
       "noResults": "Keine passende Zeitzone"
     },
     "dateFormat": {
+      "auto": "Automatisch",
+      "dots": "DD.MM.YYYY (31.12.2024)",
+      "dashes": "DD-MM-YYYY (31-12-2024)",
+      "slashes": "YYYY/MM/DD (2024/12/31)",
       "label": "Datumsformat",
       "desc": "So werden Datumsangaben in der App angezeigt",
       "ariaLabel": "Datumsformat",
@@ -778,13 +782,13 @@
     "lastUpdated": "Zuletzt aktualisiert: Juli 2026",
     "section1": {
       "heading": "1. Ihre Daten bleiben auf Ihrem Gerät",
-      "body": "Calino ist eine lokale Kalenderanwendung. Alle Ihre Termine, Einstellungen und Präferenzen werden lokal in Ihrem Browser mithilfe von IndexedDB und localStorage gespeichert. Wir haben keinen Zugriff auf Ihre personenbezogenen Daten."
+      "body": "Calino ist eine lokale Kalenderanwendung. Alle Ihre Termine, Einstellungen und Präferenzen werden lokal auf diesem Gerät mithilfe von IndexedDB und localStorage gespeichert. Wir haben keinen Zugriff auf Ihre personenbezogenen Daten."
     },
     "section2": {
       "heading": "2. CalDAV-Synchronisierung (optional)",
       "intro": "Calino kann mit CalDAV-Servern synchronisieren, die Sie selbst einrichten, etwa Nextcloud, ownCloud oder andere CalDAV-konforme Dienste. Wenn Sie ein CalDAV-Konto hinzufügen:",
-      "item1": "Ihre Anmeldedaten (Benutzername/Passwort) werden nur im localStorage Ihres Browsers gespeichert",
-      "item2": "Daten werden direkt zwischen Ihrem Browser und Ihrem CalDAV-Server übertragen",
+      "item1": "Ihre Anmeldedaten (Benutzername/Passwort) werden nur im lokalen Speicher dieses Geräts gespeichert",
+      "item2": "Daten werden direkt zwischen Calino und Ihrem CalDAV-Server übertragen",
       "item3": "Wir sehen oder speichern Ihre Anmeldedaten niemals auf einem externen Server"
     },
     "section3": {

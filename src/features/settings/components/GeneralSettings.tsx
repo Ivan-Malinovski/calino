@@ -1,3 +1,4 @@
+import { DesktopShortcuts } from '@/features/desktop/Desktop'
 import { useState, useEffect } from 'react'
 import type { JSX } from 'react'
 import { Capacitor } from '@capacitor/core'
@@ -148,6 +149,7 @@ export function GeneralSettings({ searchControl }: { searchControl?: JSX.Element
       data-component="general-settings"
     >
       <SettingsPageHeading title={t('general.title')} searchControl={searchControl} />
+      <DesktopShortcuts />
       <div className={styles.group}>
         <div
           className={styles.row}
@@ -184,7 +186,7 @@ export function GeneralSettings({ searchControl }: { searchControl?: JSX.Element
               aria-label={t('general.dateFormat.ariaLabel')}
               onChange={(e) =>
                 updateSettings({
-                  dateFormat: e.target.value as 'MM/dd/yyyy' | 'dd/MM/yyyy' | 'yyyy-MM-dd',
+                  dateFormat: e.target.value as typeof dateFormat,
                 })
               }
             >

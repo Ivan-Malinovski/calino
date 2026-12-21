@@ -58,7 +58,7 @@
     "onboarding": {
       "title": "从你的日历开始",
       "connectLine": "连接 iCloud、Nextcloud、Fastmail 或任意 CalDAV 服务器。",
-      "dataStays": "你的数据保存在浏览器里。",
+      "dataStays": "你的数据保存在此设备上。",
       "how": "怎么做到？",
       "howText": "Calino 没有自己的后端，它直接和你的 CalDAV 服务器通信，并在本地保存一份副本。你可以在设置的导出 / 导入里备份或迁移数据。",
       "connectAccount": "连接 CalDAV 账户",

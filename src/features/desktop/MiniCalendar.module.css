@@ -1,0 +1,131 @@
+.mini {
+  box-sizing: border-box;
+  position: fixed;
+  inset: 10px;
+  margin: 0;
+  width: auto;
+  height: auto;
+  max-width: none;
+  max-height: none;
+  overflow: auto;
+  background: var(--panel, #fffdf9);
+  color: var(--ink, #302920);
+  border: 1px solid var(--line, #ddd);
+  border-radius: 18px;
+  box-shadow:
+    0 2px 6px -1px rgb(0 0 0 / 16%),
+    0 1px 2px rgb(0 0 0 / 8%);
+  padding: 16px;
+  font:
+    14px/1.4 system-ui,
+    sans-serif;
+}
+.mini header,
+.mini form {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-bottom: 12px;
+}
+.mini strong,
+.mini input {
+  flex: 1;
+  min-width: 0;
+}
+.mini button,
+.mini input {
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  border: 0;
+  border-radius: 8px;
+  padding: 7px;
+}
+.mini input {
+  border: 1px solid var(--line);
+  padding: 10px;
+}
+.mini button {
+  cursor: pointer;
+  min-height: 34px;
+}
+.mini header button,
+.mini form button {
+  display: inline-grid;
+  place-items: center;
+  min-width: 32px;
+  padding: 5px;
+}
+.mini header button {
+  font-size: 13px;
+}
+.mini form button:not(:disabled) {
+  background: var(--accent);
+  color: white;
+}
+.mini button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+.mini button:enabled:hover {
+  background: color-mix(in srgb, currentColor 10%, transparent);
+}
+.mini button[aria-pressed='true'] {
+  background: var(--accent, #3366ad);
+  color: white;
+}
+.month {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  text-align: center;
+  gap: 2px;
+}
+.month span {
+  display: flex;
+  justify-content: center;
+  gap: 2px;
+  height: 4px;
+}
+.month i {
+  height: 4px;
+  width: 4px;
+  border-radius: 50%;
+}
+.mini h3 {
+  margin: 14px 0 8px;
+  padding-top: 10px;
+  border-top: 1px solid var(--line);
+  font-size: 0.95rem;
+}
+.mini p {
+  padding: 5px 10px;
+  margin: 6px 0;
+  overflow-wrap: anywhere;
+}
+.mini time,
+.month small {
+  opacity: 0.76;
+  font-variant-numeric: tabular-nums;
+}
+.mini header strong {
+  font-size: 16px;
+  letter-spacing: -0.3px;
+}
+.mini button:focus-visible,
+.mini input:focus-visible {
+  outline: 2px solid var(--accent, #aa7651);
+  outline-offset: 1px;
+}
+.mini form input {
+  border-radius: 11px;
+}
+.month small {
+  padding: 3px 0;
+  font-weight: 600;
+}
+.mini h3 {
+  font-size: 13px;
+}
+.mini p {
+  font-size: 14px;
+}

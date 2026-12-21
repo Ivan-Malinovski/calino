@@ -1,3 +1,4 @@
+import { numericDatePattern } from '@/lib/datetime'
 import { type JSX, type KeyboardEvent, useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { addDays, formatDateInput, parseDateInput } from '@/lib/datetime'
@@ -125,7 +126,7 @@ export function DateField({
         autoComplete="off"
         id={id}
         value={draft ?? formatted}
-        placeholder={dateFormat.replace('yyyy', 'YYYY').replace('dd', 'DD')}
+        placeholder={numericDatePattern(dateFormat).replace('yyyy', 'YYYY').replace('dd', 'DD')}
         onChange={(e) => {
           const text = e.target.value
           setDraft(text)

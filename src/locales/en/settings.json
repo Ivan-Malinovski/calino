@@ -24,13 +24,17 @@
     "title": "General",
     "homeTimezone": {
       "label": "Home timezone",
-      "desc": "Events are shown and created in this zone. Automatic follows the browser.",
+      "desc": "Events are shown and created in this zone. Automatic uses the system time zone.",
       "ariaLabel": "Home timezone",
-      "automatic": "Automatic (browser)",
+      "automatic": "Automatic (system)",
       "search": "Search time zones",
       "noResults": "No matching time zone"
     },
     "dateFormat": {
+      "auto": "Automatic",
+      "dots": "DD.MM.YYYY (31.12.2024)",
+      "dashes": "DD-MM-YYYY (31-12-2024)",
+      "slashes": "YYYY/MM/DD (2024/12/31)",
       "label": "Date Format",
       "desc": "How dates appear throughout the app",
       "ariaLabel": "Date format",
@@ -778,13 +782,13 @@
     "lastUpdated": "Last updated: July 2026",
     "section1": {
       "heading": "1. Your Data Stays on Your Device",
-      "body": "Calino is a local-first calendar application. All your calendar events, settings, and preferences are stored locally in your browser using IndexedDB and localStorage. We do not have access to your personal data."
+      "body": "Calino is a local-first calendar application. All your calendar events, settings, and preferences are stored locally on this device using IndexedDB and localStorage. We do not have access to your personal data."
     },
     "section2": {
       "heading": "2. CalDAV Sync (Optional)",
       "intro": "Calino can sync with CalDAV servers (like Nextcloud, ownCloud, or other CalDAV-compliant services) you personally configure. When you add a CalDAV account:",
-      "item1": "Your credentials (username/password) are stored only in your browser's localStorage",
-      "item2": "Data is transferred directly between your browser and your CalDAV server",
+      "item1": "Your credentials (username/password) are stored only in localStorage on this device",
+      "item2": "Data is transferred directly between Calino and your CalDAV server",
       "item3": "We never see or store your credentials on any external server"
     },
     "section3": {

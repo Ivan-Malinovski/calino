@@ -58,7 +58,7 @@
     "onboarding": {
       "title": "Commencez avec votre agenda",
       "connectLine": "Connectez iCloud, Nextcloud, Fastmail ou n’importe quel serveur CalDAV.",
-      "dataStays": "Vos données restent dans votre navigateur.",
+      "dataStays": "Vos données sont stockées sur cet appareil.",
       "how": "Comment ?",
       "howText": "Calino n’a pas de serveur propre. Il communique directement avec votre serveur CalDAV et conserve une copie locale. Vous pouvez sauvegarder ou déplacer vos données avec l’export/import dans les Paramètres.",
       "connectAccount": "Connecter un compte CalDAV",

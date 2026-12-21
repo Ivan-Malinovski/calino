@@ -95,8 +95,10 @@ export async function runHeadlessSync(): Promise<HeadlessResult> {
   }
 
   for (const account of getAllAccounts()) {
-    const targets = (calendarsByAccountId.get(account.id) ?? []).filter((calendar) =>
-      visibleById.has(calendar.id)
+    const targets = (calendarsByAccountId.get(account.id) ?? []).filter(
+      (calendar) =>
+        visibleById.has(calendar.id) &&
+        (!account.collections?.calendars || account.collections.calendars.includes(calendar.url))
     )
     if (targets.length === 0) continue
 

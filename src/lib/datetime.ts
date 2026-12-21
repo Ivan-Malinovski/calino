@@ -288,13 +288,28 @@ export function toZoneWallClock(iso: string, timezone: string): string {
  * the browser locale and ignores the setting, so those fields type in this
  * format instead. Anything that isn't a plain date comes back unchanged.
  */
+export function numericDatePattern(value: DateFormat): Exclude<DateFormat, 'auto'> {
+  if (value !== 'auto') return value
+  switch (currentLanguage()) {
+    case 'de':
+    case 'da':
+      return 'dd.MM.yyyy'
+    case 'nl':
+      return 'dd-MM-yyyy'
+    case 'zh':
+      return 'yyyy/MM/dd'
+    case 'en':
+      return 'MM/dd/yyyy'
+    default:
+      return 'dd/MM/yyyy'
+  }
+}
+
 export function formatDateInput(iso: string, dateFormat: DateFormat): string {
   const match = iso.match(/^(\d{4})-(\d{2})-(\d{2})/)
   if (!match) return iso
   const [, y, m, d] = match
-  if (dateFormat === 'MM/dd/yyyy') return `${m}/${d}/${y}`
-  if (dateFormat === 'dd/MM/yyyy') return `${d}/${m}/${y}`
-  return `${y}-${m}-${d}`
+  return numericDatePattern(dateFormat).replace('yyyy', y).replace('MM', m).replace('dd', d)
 }
 
 /**
@@ -310,7 +325,8 @@ export function parseDateInput(text: string, dateFormat: DateFormat): string | n
   let y: string
   let m: string
   let d: string
-  if (dateFormat === 'yyyy-MM-dd') {
+  dateFormat = numericDatePattern(dateFormat)
+  if (dateFormat.startsWith('yyyy')) {
     ;[y, m, d] = [a, b, c]
   } else if (dateFormat === 'MM/dd/yyyy') {
     ;[m, d, y] = [a, b, c]

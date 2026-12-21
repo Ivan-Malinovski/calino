@@ -1,3 +1,4 @@
+import type { CollectionSelection } from '@/features/caldav/sync/collectionSelection'
 import type { JSX } from 'react'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -95,9 +96,17 @@ export function AddCalendarModal({
     }
   }, [account])
 
+  type Choice = { url: string; name: string }
+  const [choices, setChoices] = useState<{ calendars: Choice[]; books?: Choice[] }>()
+  const [selection, setSelection] = useState<CollectionSelection>()
+  const resetChoices = (): void => {
+    setChoices(undefined)
+    setSelection(undefined)
+  }
   const doClose = useCallback((): void => {
     setConnectionStatus('idle')
     setConnectionProtocol(null)
+    resetChoices()
     setForceCalDAV(false)
     setConnectionError('')
     setConnectionHint('')
@@ -227,6 +236,73 @@ export function AddCalendarModal({
     }
   }
 
+  const discoverCollections = async (): Promise<void> => {
+    const form = formRef.current
+    if (!form?.reportValidity()) return
+    const { serverUrl, username, password, proxyUrl } = readForm(form)
+    clearFailure()
+    setIsTesting(true)
+    try {
+      const customHeaders = rowsToHeaders(headerRows, proxyUrl)
+      const secret =
+        password || (account && (await getCredentialById(account.credentialId))?.password)
+      if (!secret) throw new Error(t('ui.calModal.enterPassword'))
+      const url = expandProviderUrl(serverUrl, username) || serverUrl
+      const probe = await probeConnection(
+        url,
+        username,
+        secret,
+        proxyUrl,
+        serverUrl,
+        customHeaders,
+        isEdit ? { protocol: account.protocol ?? 'caldav' } : { forceCalDAV }
+      )
+      if (!probe.ok) throw new Error(probe.error || t('ui.calModal.connectionFailed'))
+      const resolved = probe.resolvedUrl ?? url
+      const credential = {
+        id: 'discovery',
+        serverUrl: resolved,
+        username,
+        password: secret,
+        customHeaders,
+      }
+      const { createCalendarBackend } = await import('@/features/caldav/client/createBackend')
+      const client = await createCalendarBackend(resolved, credential, proxyUrl, probe.protocol, {
+        fresh: true,
+      })
+      const calendars = await client.fetchCalendars()
+      let books: Choice[] | undefined
+      try {
+        const { createContactsBackend } = await import('@/features/carddav/client/createBackend')
+        books = await (
+          await createContactsBackend(resolved, credential, proxyUrl, probe.protocol)
+        ).fetchAddressBooks()
+      } catch {
+        /* Optional service. Preserve any previous book selection. */
+      }
+      const current = readForm(form)
+      if (
+        formRef.current !== form ||
+        current.serverUrl !== serverUrl ||
+        current.username !== username ||
+        current.password !== password ||
+        current.proxyUrl !== proxyUrl
+      )
+        return
+      setChoices({ calendars, books })
+      setSelection(
+        account?.serverUrl === resolved && account.username === username
+          ? (account.collections ?? {})
+          : {}
+      )
+    } catch (error) {
+      setConnectionStatus('error')
+      setConnectionError((error as Error).message)
+    } finally {
+      setIsTesting(false)
+    }
+  }
+
   /** Test button (edit mode) — probes the values currently in the form, saves nothing. */
   const handleTestClick = async (): Promise<void> => {
     if (!formRef.current) return
@@ -329,6 +405,7 @@ export function AddCalendarModal({
     try {
       if (isEdit) {
         await updateAccount(account.id, {
+          collections: selection,
           name: accountName,
           serverUrl,
           username,
@@ -349,6 +426,7 @@ export function AddCalendarModal({
           proxyUrl,
           customHeaders,
           {
+            collections: selection,
             forceCalDAV,
             onProtocolDetected: (protocol) => {
               setConnectionProtocol(protocol)
@@ -420,7 +498,18 @@ export function AddCalendarModal({
             ✕
           </button>
         </div>
-        <form ref={formRef} key={account?.id ?? 'add'} onSubmit={handleSubmit}>
+        <form
+          ref={formRef}
+          key={account?.id ?? 'add'}
+          onSubmit={handleSubmit}
+          onChange={(e) => {
+            if (
+              !(e.target as HTMLElement).closest('[data-component="sync-picker"]') &&
+              e.target.getAttribute('name') !== 'accountName'
+            )
+              resetChoices()
+          }}
+        >
           <div className={styles.formGroup}>
             <label htmlFor="accountName" className={styles.formLabel}>
               {t('ui.calModal.displayName')}{' '}
@@ -555,6 +644,75 @@ export function AddCalendarModal({
             nudge={nudge?.target ?? null}
             nudgeLabel={nudge?.label}
           />
+          <div className={styles.formGroup} data-component="sync-picker">
+            {!choices ? (
+              <button
+                type="button"
+                className={styles.formLabel}
+                disabled={isTesting || isSaving}
+                onClick={discoverCollections}
+              >
+                {t('collections.choose')}
+              </button>
+            ) : (
+              <>
+                <small>{t('collections.hint')}</small>
+                {(['calendars', 'books'] as const).map((kind) => {
+                  const list = choices[kind]
+                  if (!list) return <p key={kind}>{t('collections.unavailable')}</p>
+                  if (!list.length) return null
+                  const selected = selection?.[kind] ?? list.map((item) => item.url)
+                  return (
+                    <fieldset
+                      key={kind}
+                      disabled={isSaving}
+                      style={{
+                        border: '1px solid var(--line)',
+                        borderRadius: 8,
+                        maxHeight: 180,
+                        overflow: 'auto',
+                      }}
+                    >
+                      <legend>{t(`collections.${kind}`)}</legend>
+                      <label style={{ display: 'block' }}>
+                        <input
+                          type="checkbox"
+                          checked={!selection?.[kind]}
+                          onChange={(e) =>
+                            setSelection({
+                              ...selection,
+                              [kind]: e.target.checked ? undefined : [],
+                            })
+                          }
+                        />{' '}
+                        {t('collections.all')}
+                      </label>
+                      {list.map((item) => (
+                        <label
+                          key={item.url}
+                          style={{ display: 'block', paddingBlock: 4, overflowWrap: 'anywhere' }}
+                        >
+                          <input
+                            type="checkbox"
+                            checked={selected.includes(item.url)}
+                            onChange={(e) =>
+                              setSelection({
+                                ...selection,
+                                [kind]: e.target.checked
+                                  ? [...selected, item.url]
+                                  : selected.filter((url) => url !== item.url),
+                              })
+                            }
+                          />{' '}
+                          {item.name}
+                        </label>
+                      ))}
+                    </fieldset>
+                  )
+                })}
+              </>
+            )}
+          </div>
           {isSaving && progressTask && (
             <div className={styles.progress} role="status" aria-live="polite">
               <div

@@ -49,6 +49,9 @@ async function openTask(page: import('@playwright/test').Page, dateFormat: strin
 }
 
 const FORMATS = [
+  ['dd.MM.yyyy', '17.10.2026'],
+  ['dd-MM-yyyy', '17-10-2026'],
+  ['yyyy/MM/dd', '2026/10/17'],
   ['dd/MM/yyyy', '17/10/2026'],
   ['MM/dd/yyyy', '10/17/2026'],
   ['yyyy-MM-dd', '2026-10-17'],

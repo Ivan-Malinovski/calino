@@ -3,6 +3,7 @@
    background, animation); these rules style only the inner rows. */
 
 .quickSettingsItem {
+  gap: 12px;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -10,11 +11,14 @@
 }
 
 .quickSettingsLabel {
+  min-width: 0;
+  overflow-wrap: anywhere;
   font-size: 13.5px;
   color: var(--ink);
 }
 
 .toggleSwitch {
+  flex-shrink: 0;
   width: 36px;
   height: 20px;
   border-radius: 10px;
@@ -33,6 +37,7 @@
 
 /* 3-state theme segmented control (Auto / Light / Dark) */
 .themeModeGroup {
+  flex-shrink: 0;
   display: inline-flex;
   background: var(--line);
   border-radius: 6px;
@@ -72,6 +77,7 @@
 }
 
 .toggleThumb {
+  flex-shrink: 0;
   width: 16px;
   height: 16px;
   border-radius: 50%;

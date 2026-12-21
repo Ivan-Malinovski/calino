@@ -31,6 +31,10 @@
       "noResults": "没有匹配的时区"
     },
     "dateFormat": {
+      "auto": "自动",
+      "dots": "DD.MM.YYYY (31.12.2024)",
+      "dashes": "DD-MM-YYYY (31-12-2024)",
+      "slashes": "YYYY/MM/DD (2024/12/31)",
       "label": "日期格式",
       "desc": "应用中日期的显示方式",
       "ariaLabel": "日期格式",

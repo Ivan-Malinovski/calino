@@ -8,6 +8,7 @@ import {
   formatTime,
   formatEventTime,
   formatDisplayDate,
+  numericDatePattern,
   toEventInstant,
   daysBetween,
   addDays,
@@ -66,7 +67,9 @@ export function EventPreviewPopup({
   const calendars = useCalendarStore((state) => state.calendars)
   const completeTask = useCalendarStore((state) => state.completeTask)
   const completeTaskOccurrence = useCalendarStore((state) => state.completeTaskOccurrence)
-  const completeTaskOccurrenceRolling = useCalendarStore((state) => state.completeTaskOccurrenceRolling)
+  const completeTaskOccurrenceRolling = useCalendarStore(
+    (state) => state.completeTaskOccurrenceRolling
+  )
   const getCalendar = useCalendarStore((state) => state.getCalendar)
   const [isClosing, setIsClosing] = useState(false)
   const prefersReducedMotion = useReducedMotion()
@@ -175,17 +178,18 @@ export function EventPreviewPopup({
 
   const handleTaskCompletion = async (task: CalendarEvent, control: Element): Promise<void> => {
     if (calendars.find((calendar) => calendar.id === task.calendarId)?.readOnly === true) return
-    if (task.id === currentTask.id) setTaskCompleted(!task.completed && task.taskStatus !== 'CANCELLED')
+    if (task.id === currentTask.id)
+      setTaskCompleted(!task.completed && task.taskStatus !== 'CANCELLED')
     try {
       await completeTaskAndSync(task, !task.completed, {
         onCompleted: completionFeedback(control),
         completeTask,
         completeTaskOccurrence,
-          updateCalDAVEvent,
-          saveRecurrenceOverride,
-          completeTaskOccurrenceRolling,
-          saveRollingTaskCompletion,
-          getCalendar,
+        updateCalDAVEvent,
+        saveRecurrenceOverride,
+        completeTaskOccurrenceRolling,
+        saveRollingTaskCompletion,
+        getCalendar,
       })
     } catch {
       // The CalDAV hook queues failed writes and surfaces their status.
@@ -204,12 +208,7 @@ export function EventPreviewPopup({
     isTask && !event.isAllDay && event.timezone
       ? toEventInstant(iso, event.timezone)
       : parseISO(iso)
-  const dateFormatPattern =
-    dateFormat === 'MM/dd/yyyy'
-      ? 'MMM d, yyyy'
-      : dateFormat === 'dd/MM/yyyy'
-        ? 'd MMM yyyy'
-        : 'yyyy-MM-dd'
+  const dateFormatPattern = numericDatePattern(dateFormat)
 
   const [editingField, setEditingField] = useState<string | null>(null)
   const [editTitle, setEditTitle] = useState(event.title)
@@ -1101,7 +1100,11 @@ export function EventPreviewPopup({
 
                 <div className={styles.content} ref={scrollRef}>
                   {isTask && currentTask.taskStatus === 'CANCELLED' && (
-                    <button className={styles.taskCompletion} disabled={isReadOnlyCalendar} onClick={(e) => void handleTaskCompletion(currentTask, e.currentTarget)}>
+                    <button
+                      className={styles.taskCompletion}
+                      disabled={isReadOnlyCalendar}
+                      onClick={(e) => void handleTaskCompletion(currentTask, e.currentTarget)}
+                    >
                       ⊘ {t('ui.task.cancelled')} · {t('ui.task.reopen')}
                     </button>
                   )}

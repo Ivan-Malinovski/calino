@@ -155,6 +155,7 @@ const appConfig = {
       // costs a small extra chunk, not a second copy. See src/headless.ts.
       input: {
         main: path.resolve(__dirname, 'index.html'),
+        mini: path.resolve(__dirname, 'mini.html'),
         headless: path.resolve(__dirname, 'headless.html'),
       },
     },

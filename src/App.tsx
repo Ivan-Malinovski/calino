@@ -1,3 +1,4 @@
+import { DesktopIntegration } from './features/desktop/Desktop'
 import { ChunkRecovery, DeploymentUpdate } from './features/releases/DeploymentUpdate'
 import { TodayAnnouncement } from './features/releases/TodayAnnouncement'
 import type { JSX, MouseEvent as ReactMouseEvent } from 'react'
@@ -379,7 +380,9 @@ function CalendarApp(): JSX.Element {
         .then(() => {
           if (!cancelled) setPaletteMounted(true)
         })
-        .catch(() => { /* Keep preload silent. An explicit open has a recovery boundary. */ })
+        .catch(() => {
+          /* Keep preload silent. An explicit open has a recovery boundary. */
+        })
     }, 0)
     return () => {
       cancelled = true
@@ -1066,6 +1069,7 @@ function App(): JSX.Element {
             {t('common:ui.skipToCalendar')}
           </a>
           <GitHubPagesRedirect />
+          <DesktopIntegration />
           <ThemedToaster />
           <GlobalProgress />
           {overdueTaskBadge && (

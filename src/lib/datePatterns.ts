@@ -57,6 +57,19 @@ const ZH_PATTERNS: Readonly<Record<string, string>> = {
 
 const PATTERN_OVERRIDES: Partial<Record<Language, Readonly<Record<string, string>>>> = {
   zh: ZH_PATTERNS,
+  de: {
+    'd MMM yyyy': 'PPP',
+    'MMM d, yyyy': 'PPP',
+    'MMMM d, yyyy': 'PPP',
+    'EEEE, MMMM d, yyyy': 'PPPP',
+    'EEEE, d MMMM yyyy': 'PPPP',
+    'EEE, d MMM yyyy': 'EEE, d. MMM yyyy',
+    'MMM d': 'd. MMM',
+    'd MMM': 'd. MMM',
+    'MMMM d': 'd. MMMM',
+    'EEE, MMM d': 'EEE, d. MMM',
+    'EEEE, MMMM d': 'EEEE, d. MMMM',
+  },
 }
 
 /**
