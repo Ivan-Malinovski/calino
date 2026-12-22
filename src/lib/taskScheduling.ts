@@ -1,7 +1,8 @@
 import { addDays, differenceInCalendarDays, format, parseISO, startOfDay } from 'date-fns'
 import type { CalendarEvent } from '@/types'
 import i18n from '@/lib/i18n'
-import { formatDisplayDate } from '@/lib/datetime'
+import { formatDisplayDate, toEventInstant } from '@/lib/datetime'
+import { formatMovedInstant } from '@/lib/homeTimezone'
 
 export type TaskMoveTarget = 'today' | 'tomorrow' | 'nextWeek'
 
@@ -105,6 +106,33 @@ export function buildTaskMovePatch(
   }
 
   return patch
+}
+
+/**
+ * The patch for dropping a task in a timed grid at `newStart`.
+ *
+ * A task's DUE is what files it in the calendar and what the VTODO serializer
+ * puts in DUE; leaving it behind while DTSTART moves forward produces a VTODO
+ * with DUE before DTSTART, which Nextcloud/sabre rejects with 415 "DUE must
+ * occur after DTSTART" (and the pending queue then retries forever). Shift the
+ * whole DTSTART→DUE span by the same delta and keep each field's stored shape.
+ * An all-day task dropped into the grid becomes a timed one.
+ */
+export function buildTaskDragPatch(
+  task: Pick<CalendarEvent, 'start' | 'end' | 'dueDate' | 'timezone'>,
+  newStart: Date
+): Partial<CalendarEvent> {
+  const oldStart = toEventInstant(task.start, task.timezone)
+  const oldDue = task.dueDate ? toEventInstant(task.dueDate, task.timezone) : oldStart
+  const delta = newStart.getTime() - oldStart.getTime()
+  const newDue = new Date(oldDue.getTime() + delta)
+  const dueValue = formatMovedInstant(task.dueDate ?? task.start, task.timezone, newDue)
+  return {
+    start: formatMovedInstant(task.start, task.timezone, newStart),
+    end: dueValue,
+    ...(task.dueDate ? { dueDate: dueValue } : {}),
+    isAllDay: false,
+  }
 }
 
 /** Short human confirmation for the toast, e.g. "Moved to Tue, 18 Aug". */

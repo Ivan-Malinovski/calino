@@ -615,7 +615,7 @@ export function CalendarGrid(): JSX.Element {
       originalEvent.calendarId,
       { ...originalEvent, ...updates },
       updates,
-      i18n.t('errors:ui.dragSync.event')
+      isTask ? i18n.t('errors:ui.dragSync.task') : i18n.t('errors:ui.dragSync.event')
     )
   }
 
