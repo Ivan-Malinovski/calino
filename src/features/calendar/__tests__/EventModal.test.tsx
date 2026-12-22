@@ -270,6 +270,44 @@ describe('EventModal', () => {
     expect(calendarSelect).not.toHaveTextContent('Default Calendar')
   })
 
+  it('defaults a new task to a due time of 09:00', () => {
+    const store = useCalendarStore.getState()
+    store.openModal(undefined, undefined, undefined, 'task')
+
+    render(<EventModal />)
+
+    expect(screen.getByLabelText('Due time')).toHaveValue('09:00')
+  })
+
+  it('uses the clicked hour for a task created from a time slot', () => {
+    const store = useCalendarStore.getState()
+    store.openModal('2027-03-27T14:00', undefined, undefined, 'task')
+
+    render(<EventModal />)
+
+    expect(screen.getByLabelText('Due date')).toHaveValue('27/03/2027')
+    expect(screen.getByLabelText('Due time')).toHaveValue('14:00')
+  })
+
+  it('keeps a week-scoped task all-day', () => {
+    const store = useCalendarStore.getState()
+    store.openModal(
+      '2027-04-04',
+      undefined,
+      undefined,
+      'task',
+      undefined,
+      undefined,
+      undefined,
+      '2027-03-29'
+    )
+
+    render(<EventModal />)
+
+    expect(screen.queryByLabelText('Due time')).not.toBeInTheDocument()
+    expect(screen.getByLabelText('Due date')).toBeInTheDocument()
+  })
+
   it('renders description textarea', () => {
     const store = useCalendarStore.getState()
     store.openModal()

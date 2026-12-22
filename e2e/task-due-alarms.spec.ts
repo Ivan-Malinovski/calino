@@ -79,13 +79,13 @@ test.describe('CalDAV task due alarms', () => {
       .map((a) => a.getFirstProperty('trigger')!.toICALString())
   }
 
-  test('creates one UTC alarm, reschedules across DST, and removes its own alarm on completion', async ({
+  test('creates one relative DUE alarm, keeps it across DST, and removes it on completion', async ({
     page,
   }) => {
     await openTasks(page)
     await create(page, 'Due alarm across DST')
     let todo = await save(page)
-    expect(triggers(todo)).toEqual(['TRIGGER;VALUE=DATE-TIME:20270327T153000Z'])
+    expect(triggers(todo)).toEqual(['TRIGGER;RELATED=END:PT0S'])
     expect(todo.getFirstSubcomponent('valarm')!.getFirstPropertyValue('action')).toBe('DISPLAY')
     await page.reload()
     const row = page
@@ -97,8 +97,8 @@ test.describe('CalDAV task due alarms', () => {
     await modal.locator('#due-date').fill('2027-03-28')
     await modal.locator('#due-date').press('Tab')
     todo = await save(page)
-    // The wall time stays 16:30, but Copenhagen has advanced one hour.
-    expect(triggers(todo)).toEqual(['TRIGGER;VALUE=DATE-TIME:20270328T143000Z'])
+    // Relative to DUE, so the wall-time change needs no trigger rewrite.
+    expect(triggers(todo)).toEqual(['TRIGGER;RELATED=END:PT0S'])
     await row.click()
     await modal.locator('[data-component="task-status"]').selectOption('COMPLETED')
     todo = await save(page)
@@ -179,12 +179,23 @@ test.describe('CalDAV task due alarms', () => {
     ).toEqual(['One hour before', 'Relative to due'])
   })
 
-  for (const mode of ['date-only', 'none', 'recurring']) {
-    test(`removes its own alarm when a timed task becomes ${mode}`, async ({ page }) => {
+  test('removes its own alarm when a timed task loses its due date', async ({ page }) => {
+    await openTasks(page)
+    const title = 'Convert timed task to none'
+    await create(page, title)
+    expect(triggers(await save(page))).toEqual(['TRIGGER;RELATED=END:PT0S'])
+    await page.locator('[data-component="task-row"]').filter({ hasText: title }).click()
+    const modal = page.locator('[data-component="modal-card"]')
+    await modal.locator('[data-component="due-mode-none"]').click()
+    expect(triggers(await save(page))).toEqual([])
+  })
+
+  for (const mode of ['date-only', 'recurring']) {
+    test(`keeps its alarm when a timed task becomes ${mode}`, async ({ page }) => {
       await openTasks(page)
       const title = `Convert timed task to ${mode}`
       await create(page, title)
-      expect(triggers(await save(page))).toHaveLength(1)
+      expect(triggers(await save(page))).toEqual(['TRIGGER;RELATED=END:PT0S'])
       await page.locator('[data-component="task-row"]').filter({ hasText: title }).click()
       const modal = page.locator('[data-component="modal-card"]')
       if (mode === 'recurring') {
@@ -192,16 +203,47 @@ test.describe('CalDAV task due alarms', () => {
       } else {
         await modal.locator(`[data-component="due-mode-${mode}"]`).click()
       }
-      expect(triggers(await save(page))).toEqual([])
+      expect(triggers(await save(page))).toEqual(['TRIGGER;RELATED=END:PT0S'])
     })
   }
 
+  test('defaults a new task to a due time and right-click uses the clicked hour', async ({
+    page,
+  }) => {
+    await openTasks(page)
+    await page.locator('[data-component="add-task-button"]').click()
+    const composer = page.getByPlaceholder('What needs doing?')
+    await composer.fill('Default timed task')
+    await composer.press('Enter')
+    const modal = page.locator('[data-component="modal-card"]')
+    await modal
+      .locator('[data-component="event-calendar-select"]')
+      .selectOption({ label: 'Personal' })
+    await expect(modal.locator('[data-component="task-due-time"]')).toHaveValue('09:00')
+    let todo = await save(page)
+    expect(todo.getFirstProperty('due')?.toICALString()).toMatch(/T090000$/)
+    expect(triggers(todo)).toEqual(['TRIGGER;RELATED=END:PT0S'])
+
+    await page.goto('/week')
+    const cell = page.locator('[data-component="week-grid"] [data-date][data-hour="14:00"]').first()
+    await cell.click({ button: 'right' })
+    await page.getByText('Create task', { exact: true }).click()
+    await expect(modal.locator('[data-component="task-due-time"]')).toHaveValue('14:00')
+    await modal.locator('[data-component="event-title-input"]').fill('Right-click timed task')
+    await modal
+      .locator('[data-component="event-calendar-select"]')
+      .selectOption({ label: 'Personal' })
+    todo = await save(page)
+    expect(todo.getFirstProperty('due')?.toICALString()).toMatch(/T140000$/)
+    expect(triggers(todo)).toEqual(['TRIGGER;RELATED=END:PT0S'])
+  })
+
   for (const mode of ['date-only', 'none', 'recurring', 'completed']) {
-    test(`does not invent an absolute alarm for a ${mode} task`, async ({ page }) => {
+    test(`writes the right alarm for a ${mode} task`, async ({ page }) => {
       await openTasks(page)
       const modal = await create(
         page,
-        `No fixed alarm ${mode}`,
+        `Alarm for ${mode}`,
         ['date-only', 'none'].includes(mode) ? mode : 'datetime'
       )
       if (mode === 'recurring')
@@ -209,7 +251,8 @@ test.describe('CalDAV task due alarms', () => {
       if (mode === 'completed')
         await modal.locator('[data-component="task-status"]').selectOption('COMPLETED')
       const todo = await save(page)
-      expect(triggers(todo)).toEqual([])
+      const expected = ['date-only', 'recurring'].includes(mode) ? ['TRIGGER;RELATED=END:PT0S'] : []
+      expect(triggers(todo)).toEqual(expected)
       if (mode === 'date-only') expect(todo.toString()).toContain('DUE;VALUE=DATE:20270327')
       if (mode === 'none') expect(todo.hasProperty('due')).toBe(false)
       if (mode === 'recurring') expect(todo.hasProperty('rrule')).toBe(true)

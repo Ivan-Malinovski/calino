@@ -728,14 +728,16 @@ export function EventModal(): JSX.Element | null {
           homeDayKey(new Date())
         setDueDate(newTaskDueDate)
         seededDueDateRef.current = newTaskDueDate
-        // A time extracted from the photo is a real due time worth keeping;
-        // everything else keeps the all-day default.
-        const prefillTime =
-          pendingEventPrefill && pendingEventPrefill.allDay === false
-            ? selectedDate?.split('T')[1]?.slice(0, 5)
-            : undefined
-        setDueTime(prefillTime || '09:00')
-        setDueAllDay(!prefillTime)
+        // A new task carries a time so its due-time alert has an instant to
+        // fire at. A clicked hour (right-click in day/week) supplies it;
+        // otherwise default to 09:00. An explicit all-day photo prefill and
+        // the week-scoped task form (initialTaskStartDate) stay date-only.
+        const selectedTime = selectedDate?.includes('T')
+          ? selectedDate.split('T')[1]?.slice(0, 5)
+          : undefined
+        const keepAllDay = pendingEventPrefill?.allDay === true || Boolean(initialTaskStartDate)
+        setDueTime(selectedTime || '09:00')
+        setDueAllDay(keepAllDay)
         setTaskStartDate(initialTaskStartDate ?? '')
         setTaskStatus('NEEDS-ACTION')
         setPriority(undefined)

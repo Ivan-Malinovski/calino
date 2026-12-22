@@ -4,6 +4,12 @@ All notable changes to Calino will be documented in this file.
 
 ## [Unreleased]
 
+### Fixed
+
+- **Tasks created in Calino notify on Android.** The due-time `VALARM` used an absolute UTC trigger, which Android CalDAV clients ignore on a task with no start time; date-only and repeating tasks had no alarm at all. Calino now writes a `TRIGGER;RELATED=END:PT0S` alarm that follows the due date for every open task with one, and rewrites its older alarms on the next save.
+
+- **New tasks default to a date and time.** The due time becomes the task's alert time; a task started by right-clicking an hour in the day or week grid uses that hour. Date-only and week-scoped tasks keep their all-day form.
+
 ## [0.45.0] - 2026-12-19
 
 ### Meet Today
