@@ -10,6 +10,7 @@ import {
   addDays,
   daysBetween,
   formatTime,
+  numericDatePattern,
 } from '@/lib/datetime'
 import { setLanguage } from '@/lib/i18n'
 import type { Language } from '@/types'
@@ -86,11 +87,14 @@ describe('locale-aware display formatting', () => {
     expect(await withLanguage('ko', () => formatWeekdayShort(DATE))).toBe('화')
     expect(await withLanguage('ko', () => formatTime(DATE, '12h'))).toBe('오후 2:30')
     expect(await withLanguage('ko', () => formatTime(DATE, '12h', 'hour'))).toBe('오후 2시')
+    expect(await withLanguage('ko', () => numericDatePattern('auto'))).toBe('yyyy-MM-dd')
   })
 
   it('keeps the English word order for the same patterns', async () => {
     expect(await withLanguage('en', () => formatDisplayDate(DATE, 'EEE MMM d'))).toBe('Tue Dec 31')
-    expect(await withLanguage('de', () => formatDisplayDate(DATE, 'd MMM yyyy'))).not.toContain('年')
+    expect(await withLanguage('de', () => formatDisplayDate(DATE, 'd MMM yyyy'))).not.toContain(
+      '年'
+    )
   })
 
   it('puts the Chinese day period before a 12-hour clock', async () => {

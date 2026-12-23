@@ -15,6 +15,10 @@
     "save": "저장"
   },
   "ui": {
+    "waitingForTab": "다른 탭에서 Calino가 열려 있어요",
+    "tabHandoff": "변경 사항을 안전하게 동기화하기 위해 한 번에 하나의 탭에서만 캘린더를 편집할 수 있어요. 다른 탭을 닫으면 이 탭이 자동으로 열려요.",
+    "locateTab": "활성 탭 표시",
+    "tabMarked": "브라우저 탭 표시줄에서 ◆ Calino를 찾아보세요.",
     "errorBoundary": {
       "title": "문제가 발생했어요",
       "unexpected": "예기치 않은 오류가 발생했어요",
@@ -54,7 +58,7 @@
     "onboarding": {
       "title": "내 캘린더로 시작해 보세요",
       "connectLine": "iCloud, Nextcloud, Fastmail 또는 모든 CalDAV 서버를 연결할 수 있어요.",
-      "dataStays": "데이터는 브라우저에 그대로 저장돼요.",
+      "dataStays": "데이터는 이 기기에 로컬로 저장돼요.",
       "how": "어떻게 작동하나요?",
       "howText": "Calino는 자체 백엔드 서버가 없어요. CalDAV 서버와 직접 통신하며 사본을 로컬에 저장해요. 설정의 내보내기/가져오기에서 데이터를 백업하거나 옮길 수 있어요.",
       "connectAccount": "CalDAV 계정 연결",

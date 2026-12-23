@@ -300,6 +300,8 @@ export function numericDatePattern(value: DateFormat): Exclude<DateFormat, 'auto
       return 'dd-MM-yyyy'
     case 'zh':
       return 'yyyy/MM/dd'
+    case 'ko':
+      return 'yyyy-MM-dd'
     case 'en':
       return 'MM/dd/yyyy'
     default:

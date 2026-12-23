@@ -116,6 +116,8 @@
     "opened": "{{title}} 항목을 열었어요.",
     "openedCalendar": "{{name}} 캘린더를 열었어요.",
     "createdTask": "할 일을 만들었어요: {{title}}",
+    "createdTaskInCalendar": "{{calendar}}에 할 일을 만들었어요: {{title}}",
+    "chooseTaskCalendar": "기본 캘린더에는 할 일을 저장할 수 없어요. '할 일 추가'에서 캘린더를 선택해 주세요.",
     "createdEvent": "일정을 만들었어요: {{title}}",
     "open": "열기",
     "placeholder": {

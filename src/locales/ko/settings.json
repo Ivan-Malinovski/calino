@@ -16,20 +16,25 @@
     "searchAriaLabel": "설정 검색",
     "searchResults": "설정 검색 결과",
     "noSearchResults": "일치하는 설정이 없어요",
-    "clearSearch": "검색어 지우기"
+    "clearSearch": "검색어 지우기",
+    "about": "정보"
   },
   "saved": "저장됨",
   "general": {
     "title": "일반",
     "homeTimezone": {
       "label": "기본 시간대",
-      "desc": "일정을 이 시간대로 표시하고 만들어요. 자동을 선택하면 브라우저 시간대를 따라가요.",
+      "desc": "일정을 이 시간대로 표시하고 만들어요. 자동을 선택하면 시스템 시간대를 사용해요.",
       "ariaLabel": "기본 시간대",
-      "automatic": "자동 (브라우저)",
+      "automatic": "자동 (시스템)",
       "search": "시간대 검색",
       "noResults": "일치하는 시간대가 없어요"
     },
     "dateFormat": {
+      "auto": "자동",
+      "dots": "DD.MM.YYYY (31.12.2024)",
+      "dashes": "DD-MM-YYYY (31-12-2024)",
+      "slashes": "YYYY/MM/DD (2024/12/31)",
       "label": "날짜 형식",
       "desc": "앱 전체에서 날짜가 표시되는 방식이에요.",
       "ariaLabel": "날짜 형식",
@@ -145,8 +150,8 @@
       "desc": "할 일 캘린더가 여러 개 켜져 있을 때 마우스를 올리거나 키보드로 포커스하면 할 일의 캘린더를 보여줘요."
     },
     "hideCompletedTasks": {
-      "label": "완료한 할 일 숨기기",
-      "desc": "캘린더 그리드에 완료된 할 일을 표시하지 않아요."
+      "label": "완료하거나 취소한 할 일 숨기기",
+      "desc": "캘린더 그리드에 적용돼요"
     },
     "reminders": "알림",
     "taskDueDateReminders": {
@@ -165,6 +170,21 @@
   "calendar": {
     "title": "캘린더",
     "display": "표시",
+    "schedulingHours": {
+      "label": "일정 추천 시간대",
+      "desc": "빈 시간 계산과 일정 시간 추천에 사용할 요일과 시간대를 선택해요. 이 시간 외에 일정을 만드는 것도 가능해요.",
+      "weekdays": "평일",
+      "weekends": "주말",
+      "invalid": "시작 시간은 종료 시간보다 이전이어야 해요."
+    },
+    "todayEnabled": {
+      "label": "오늘 보기",
+      "desc": "탐색 바에 오늘의 요약 보기를 표시해요."
+    },
+    "todayStartup": {
+      "label": "시작할 때 오늘 보기 열기",
+      "desc": "이 기기에만 적용돼요. 끄면 평소 사용하던 보기(모바일의 일정 보기 포함)로 돌아가요."
+    },
     "defaultView": {
       "label": "기본 보기",
       "desc": "앱을 열었을 때 처음 보여줄 화면이에요.",
@@ -258,7 +278,7 @@
     },
     "defaultCalendar": {
       "label": "기본 캘린더",
-      "desc": "새 일정이 추가될 기본 캘린더예요.",
+      "desc": "해당 캘린더가 지원하는 새 일정, 할 일, 일지 항목에 사용돼요.",
       "ariaLabel": "기본 캘린더"
     },
     "defaultReminder": {
@@ -275,6 +295,10 @@
       "custom": "직접 입력…",
       "customAriaLabel": "직접 입력한 기본 알림 값",
       "customUnitAriaLabel": "직접 입력한 기본 알림 단위"
+    },
+    "overlapSuggestions": {
+      "label": "겹치는 일정의 대체 시간 추천",
+      "desc": "저장을 막지 않으면서 편집기에서 가능한 다른 시간대를 추천해요."
     }
   },
   "conflict": {
@@ -758,13 +782,13 @@
     "lastUpdated": "최종 수정일: 2026년 7월",
     "section1": {
       "heading": "1. 데이터는 기기에만 보관돼요",
-      "body": "Calino는 로컬 우선 캘린더 애플리케이션이에요. 모든 캘린더 일정, 설정, 환경설정은 IndexedDB와 localStorage를 사용해 브라우저 안에 로컬로 저장돼요. 저희는 사용자의 개인 데이터에 접근하지 않아요."
+      "body": "Calino는 로컬 우선 캘린더 애플리케이션이에요. 모든 캘린더 일정, 설정, 환경설정은 IndexedDB와 localStorage를 사용해 이 기기에 로컬로 저장돼요. 저희는 사용자의 개인 데이터에 접근하지 않아요."
     },
     "section2": {
       "heading": "2. CalDAV 동기화 (선택 사항)",
       "intro": "Calino는 사용자가 직접 구성한 CalDAV 서버(Nextcloud, ownCloud 또는 기타 CalDAV 호환 서비스)와 동기화할 수 있어요. CalDAV 계정을 추가하면 다음과 같이 처리돼요:",
-      "item1": "인증 정보(사용자 이름/비밀번호)는 브라우저의 localStorage에만 저장돼요.",
-      "item2": "데이터는 브라우저와 사용자의 CalDAV 서버 사이에서 직접 주고받아요.",
+      "item1": "인증 정보(사용자 이름/비밀번호)는 이 기기의 localStorage에만 저장돼요.",
+      "item2": "데이터는 Calino와 사용자의 CalDAV 서버 사이에서 직접 주고받아요.",
       "item3": "저희는 사용자의 인증 정보를 어떤 외부 서버에서도 보거나 저장하지 않아요."
     },
     "section3": {
@@ -945,5 +969,28 @@
       "deleting": "삭제 중…",
       "dismiss": "닫기"
     }
+  },
+  "about": {
+    "title": "Calino의 새로운 기능",
+    "new": "새 기능",
+    "meet": "오늘 보기를 만나보세요",
+    "intro": "일정, 할 일, 일지를 한곳에서 확인하세요.",
+    "try": "오늘 보기 사용해 보기",
+    "decline": "괜찮아요",
+    "hide": "탐색 바에서 오늘 보기 숨기기",
+    "start": "시작 보기는 그대로 유지돼요.",
+    "enable": "켜고 열기",
+    "configure": "설정",
+    "conflicts": "동기화 충돌 검토",
+    "review": "오프라인 변경 사항이 서버와 충돌하면 사이드바의 '검토'에서 두 버전을 비교하고 원하는 버전을 선택할 수 있어요.",
+    "previous": "이전 릴리스",
+    "desktop": "이제 Windows와 Linux에서도 Calino를 사용할 수 있어요. 설정 검색 기능도 추가됐어요.",
+    "zones": "개별 일정에 시간대를 지정하고 사이드바에서 캘린더 순서를 바꿀 수 있어요.",
+    "update": "Calino {{version}} 버전이 준비됐어요.",
+    "reload": "새로고침",
+    "wait": "편집을 마치고 변경 사항이 동기화된 뒤 새로고침해 주세요.",
+    "offline": "새로고침하려면 다시 연결해 주세요.",
+    "unreachable": "이 설치 버전에 연결할 수 없어요. 잠시 후 다시 시도해 주세요.",
+    "chunk": "이 보기를 불러오지 못했어요. 연결 상태를 확인한 뒤 새로고침해 주세요."
   }
 }
