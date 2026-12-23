@@ -274,7 +274,7 @@
       "openSubtasks_other": "{{count}} open subtasks",
       "today": "Heute",
       "noDate": "Kein Datum",
-      "viewAll": "Allee anzeigen →"
+      "viewAll": "Alle anzeigen"
     },
     "icsImport": {
       "title_event_one": "Importieren {{count}} event",
