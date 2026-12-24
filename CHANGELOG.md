@@ -4,6 +4,8 @@ All notable changes to Calino will be documented in this file.
 
 ## [Unreleased]
 
+## [0.46.0] - 2026-12-24
+
 ### Added
 
 - **Choose what to sync.** Pick individual calendars and address books when adding or editing a server. Unchecking one removes only the local copy.
