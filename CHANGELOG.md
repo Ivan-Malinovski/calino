@@ -6,13 +6,31 @@ All notable changes to Calino will be documented in this file.
 
 ### Added
 
+- **Choose what to sync.** Pick individual calendars and address books when adding or editing a server. Unchecking one removes only the local copy.
+
+- **Desktop shortcuts and a mini calendar.** Calino Desktop can bind one shortcut to show or hide the window and another to a small popup with the month, the next seven days and quick add. No keys are assigned by default.
+
+- More date formats, including `DD.MM.YYYY`.
+
 - Korean (한국어) translation.
 
 ### Changed
 
+- The event preview shows dates in your chosen date format.
+
+- Journal entries are marked with their calendar's color, and the journal remembers whether you chose Month or All.
+
+- Settings text says “device” rather than “browser”, so it also fits the desktop and Android apps.
+
 - New tasks default to a due time of 09:00, or the hour you right-clicked in the day or week view, and that time is when they alert. Tasks added to the week as a whole, and all-day photo imports, stay date-only.
 
 ### Fixed
+
+- The quick settings toggles keep their shape when a translation is long.
+
+- The time picker opens with the current time in view.
+
+- Moving an event between Fastmail calendars no longer fails when Fastmail reports the event's ID as already in use.
 
 - Chinese and Korean recurrence descriptions use singular wording for an interval of one.
 
