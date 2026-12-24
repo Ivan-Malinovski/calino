@@ -2,7 +2,8 @@
 
 Calino's English catalog is the source of truth. The shipped interface
 languages are English (`en`), Danish (`da`), German (`de`), Spanish (`es`),
-French (`fr`), Italian (`it`), Dutch (`nl`), and Simplified Chinese (`zh`);
+French (`fr`), Italian (`it`), Korean (`ko`), Dutch (`nl`), and Simplified
+Chinese (`zh`);
 language names remain written in their own language so they can be found from
 any locale.
 

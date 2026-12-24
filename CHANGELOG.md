@@ -4,6 +4,16 @@ All notable changes to Calino will be documented in this file.
 
 ## [Unreleased]
 
+### Added
+
+- Korean (한국어) translation.
+
+### Fixed
+
+- Chinese and Korean recurrence descriptions use singular wording for an interval of one.
+
+- The German "view all" link has its arrow back, and the ICS import titles are fully translated.
+
 ## [0.45.0] - 2026-12-19
 
 ### Meet Today

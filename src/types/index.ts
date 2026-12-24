@@ -420,7 +420,7 @@ export interface CalendarActions {
 export type CalendarStore = CalendarState & CalendarActions
 
 /** UI language. See `src/lib/languages.ts` for the shipped catalogs. */
-export type Language = 'en' | 'da' | 'de' | 'es' | 'fr' | 'it' | 'nl' | 'zh'
+export type Language = 'en' | 'da' | 'de' | 'es' | 'fr' | 'it' | 'ko' | 'nl' | 'zh'
 export type DateFormat =
   'auto' | 'dd.MM.yyyy' | 'dd-MM-yyyy' | 'yyyy/MM/dd' | 'MM/dd/yyyy' | 'dd/MM/yyyy' | 'yyyy-MM-dd'
 export type TimeFormat = '12h' | '24h'

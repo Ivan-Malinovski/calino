@@ -270,10 +270,14 @@
   line-height: 1;
 }
 
-/* Languages that write the year first ("2026年11月"): the buttons keep their
-   DOM order and per-position font sizes, only their visual order flips. */
+/* Languages that write the year first ("2026年11月", "2026년 11월"): the buttons
+   keep their DOM order and per-position font sizes, only their visual order
+   flips. Chinese omits the space between year and month. */
 .miniMonthYearFirst {
   flex-direction: row-reverse;
+}
+
+:global(html[lang='zh']) .miniMonthYearFirst {
   gap: 0;
 }
 

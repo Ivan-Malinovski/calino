@@ -279,11 +279,15 @@
   flex-shrink: 0;
 }
 
-/* Chinese writes the year before the month ("2026年11月"). The DOM keeps the
-   month first so both parts keep their styles; this flips their order, and the
-   year already carries its own unit, so no gap is wanted. */
+/* Languages that write the year before the month ("2026年11月", "2026년 11월"):
+   the DOM keeps the month first so both parts keep their styles; this flips
+   their visual order. Chinese omits the space between year and month, whereas
+   Korean keeps the normal gap. */
 .titleYearFirst {
   flex-direction: row-reverse;
+}
+
+:global(html[lang='zh']) .titleYearFirst {
   gap: 0;
 }
 

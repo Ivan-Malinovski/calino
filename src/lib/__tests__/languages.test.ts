@@ -24,12 +24,14 @@ describe('normalizeLanguage', () => {
     expect(normalizeLanguage('es')).toBe('es')
     expect(normalizeLanguage('fr')).toBe('fr')
     expect(normalizeLanguage('it')).toBe('it')
+    expect(normalizeLanguage('ko')).toBe('ko')
     expect(normalizeLanguage('nl')).toBe('nl')
   })
 
   it('reduces a regional tag to its primary subtag', () => {
     expect(normalizeLanguage('de-AT')).toBe('de')
     expect(normalizeLanguage('en-GB')).toBe('en')
+    expect(normalizeLanguage('ko-KR')).toBe('ko')
   })
 
   it('is case-insensitive', () => {
@@ -81,6 +83,7 @@ describe('LANGUAGE_OPTIONS', () => {
       { value: 'es', label: 'Español' },
       { value: 'fr', label: 'Français' },
       { value: 'it', label: 'Italiano' },
+      { value: 'ko', label: '한국어' },
       { value: 'nl', label: 'Nederlands' },
       { value: 'zh', label: '简体中文' },
     ])

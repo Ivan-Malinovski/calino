@@ -5,6 +5,7 @@ import {
   es as esLocale,
   fr as frLocale,
   it as itLocale,
+  ko as koLocale,
   nl as nlLocale,
   zhCN as zhLocale,
 } from 'date-fns/locale'
@@ -33,6 +34,7 @@ const DATE_FNS_LOCALES: Record<string, Locale | undefined> = {
   es: esLocale,
   fr: frLocale,
   it: itLocale,
+  ko: koLocale,
   nl: nlLocale,
   zh: zhLocale,
 }
@@ -298,6 +300,8 @@ export function numericDatePattern(value: DateFormat): Exclude<DateFormat, 'auto
       return 'dd-MM-yyyy'
     case 'zh':
       return 'yyyy/MM/dd'
+    case 'ko':
+      return 'yyyy-MM-dd'
     case 'en':
       return 'MM/dd/yyyy'
     default:
