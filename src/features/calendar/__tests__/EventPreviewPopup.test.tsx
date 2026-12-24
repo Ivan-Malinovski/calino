@@ -95,7 +95,7 @@ describe('EventPreviewPopup', () => {
     render(
       <EventPreviewPopup event={mockEvent} position={mockPosition} clickedEventId="test-event-1" />
     )
-    expect(screen.getByText(/15 Mar 2024/)).toBeInTheDocument()
+    expect(screen.getByText(/15\/03\/2024/)).toBeInTheDocument()
   })
 
   it('renders event time', () => {
@@ -271,7 +271,7 @@ describe('EventPreviewPopup', () => {
       <EventPreviewPopup event={mockEvent} position={mockPosition} clickedEventId="test-event-1" />
     )
 
-    const date = screen.getByText(/15 Mar 2024/)
+    const date = screen.getByText(/15\/03\/2024/)
     fireEvent.click(date)
 
     expect(screen.getByDisplayValue('2024-03-15')).toBeInTheDocument()
@@ -524,8 +524,8 @@ describe('EventPreviewPopup', () => {
     const startLocalTime = format(parseISO(mockOvernightEvent.start), 'HH:mm')
     const endLocalDate = format(parseISO(mockOvernightEvent.end), 'yyyy-MM-dd')
     const endLocalTime = format(parseISO(mockOvernightEvent.end), 'HH:mm')
-    const startDisplay = format(parseISO(mockOvernightEvent.start), 'd MMM yyyy')
-    const endDisplay = format(parseISO(mockOvernightEvent.end), 'd MMM yyyy')
+    const startDisplay = format(parseISO(mockOvernightEvent.start), 'dd/MM/yyyy')
+    const endDisplay = format(parseISO(mockOvernightEvent.end), 'dd/MM/yyyy')
 
     it('shifts the end date along with the start date for an overnight event, keeping the range valid', async () => {
       const store = useCalendarStore.getState()
@@ -628,7 +628,7 @@ describe('EventPreviewPopup', () => {
         />
       )
 
-      fireEvent.click(screen.getByText(/15 Mar 2024/))
+      fireEvent.click(screen.getByText(/15\/03\/2024/))
       fireEvent.change(screen.getByDisplayValue('2024-03-15'), {
         target: { value: '2024-03-20' },
       })
@@ -670,7 +670,7 @@ describe('EventPreviewPopup', () => {
 
       // An all-day task renders its date in both the date and the time row,
       // so target the first (the date field).
-      fireEvent.click(screen.getAllByText(/15 Mar 2024/)[0])
+      fireEvent.click(screen.getAllByText(/15\/03\/2024/)[0])
       fireEvent.change(screen.getByDisplayValue('2024-03-15'), {
         target: { value: '2024-03-20' },
       })
@@ -736,11 +736,11 @@ describe('EventPreviewPopup', () => {
           clickedEventId="test-event-tzid-cross"
         />
       )
-      // 'd MMM yyyy' — the popup's pattern for the default 'dd/MM/yyyy' setting
+      // The popup shows the default 'dd/MM/yyyy' setting as it is
       // (west: 9 Feb 2026, east: 10 Feb 2026).
       const expected = format(
         toEventInstant(crossMidnight.start, crossMidnight.timezone),
-        'd MMM yyyy'
+        'dd/MM/yyyy'
       )
       expect(screen.getByText(expected)).toBeInTheDocument()
     })
@@ -848,7 +848,7 @@ describe('EventPreviewPopup', () => {
           clickedEventId="test-task-tzid-date"
         />
       )
-      const expected = format(toEventInstant(tzidTask.dueDate!, tzidTask.timezone), 'd MMM yyyy')
+      const expected = format(toEventInstant(tzidTask.dueDate!, tzidTask.timezone), 'dd/MM/yyyy')
       expect(screen.getByText(expected)).toBeInTheDocument()
     })
 
@@ -904,7 +904,7 @@ describe('EventPreviewPopup', () => {
       // popup writes a device-frame Z instant; the store must re-frame all of
       // dueDate/start/end into the event zone's naive wall clock.
       const instant = toEventInstant(tzidTask.dueDate!, tzidTask.timezone)
-      fireEvent.click(screen.getByText(new RegExp(format(instant, 'd MMM yyyy'))))
+      fireEvent.click(screen.getByText(new RegExp(format(instant, 'dd/MM/yyyy'))))
       fireEvent.change(screen.getByDisplayValue(format(instant, 'yyyy-MM-dd')), {
         target: { value: '2026-02-12' },
       })
@@ -964,7 +964,7 @@ describe('EventPreviewPopup', () => {
           clickedEventId="test-event-allday-tzid-edit"
         />
       )
-      fireEvent.click(screen.getByText(/10 Feb 2026/))
+      fireEvent.click(screen.getByText(/10\/02\/2026/))
       // The floating date is kept as-is — resolving it through toEventInstant
       // would shift it a day west of UTC (to Feb 9 in America/New_York).
       expect(screen.getByDisplayValue('2026-02-10')).toBeInTheDocument()
