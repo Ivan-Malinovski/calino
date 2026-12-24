@@ -117,7 +117,13 @@
     "addAMember": "Lid toevoegen…",
     "extendedDataXml": "Uitgebreide gegevens (XML)",
     "xmlDataPlaceholder": "XML-gegevens (RFC 6350 §6.3.1)…",
-    "newContact": "Nieuw contact"
+    "newContact": "Nieuw contact",
+    "dateMonth": "Maand",
+    "dateDay": "Dag",
+    "dateYear": "Jaar",
+    "dateYearUnknown": "Onbekend",
+    "dateInvalid": "Kies een maand en gebruik een jaartal van vier cijfers of laat het leeg.",
+    "dateNeedsDayOrYear": "Dit adresboek vereist een dag of een jaar bij de maand."
   },
   "import": {
     "title": "Contacten importeren",

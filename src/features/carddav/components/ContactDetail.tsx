@@ -20,7 +20,11 @@ function formatDate(dateStr: string): string {
   try {
     const date = contactDates.parseDateOnly(dateStr)
     if (!date) return dateStr
-    return formatDisplayDate(date, contactDates.isYearless(dateStr) ? 'MMMM d' : 'MMMM d, yyyy')
+    const parts = contactDates.parseContactDate(dateStr)
+    if (parts?.day === undefined) {
+      return formatDisplayDate(date, parts?.year === undefined ? 'MMMM' : 'MMMM yyyy')
+    }
+    return formatDisplayDate(date, parts.year === undefined ? 'MMMM d' : 'MMMM d, yyyy')
   } catch {
     return dateStr
   }
@@ -98,6 +102,8 @@ function getAge(birthday: string): number {
 }
 
 function daysUntilNext(date: string): number {
+  // No countdown to a day nobody gave.
+  if (contactDates.parseContactDate(date)?.day === undefined) return NaN
   return contactDates.daysUntilNext(date)
 }
 

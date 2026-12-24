@@ -1,5 +1,6 @@
 import { createUuid } from '@/lib/uuid'
 import i18n from '@/lib/i18n'
+import { parseContactDate } from '@/features/carddav/lib/contactDates'
 import type { CalendarEvent } from '@/types'
 import { toLocalDateString } from './datetime'
 import { makeDefaultReminders } from './notifications'
@@ -7,7 +8,7 @@ import { makeDefaultReminders } from './notifications'
 interface CreateBirthdayEventOptions {
   contactId: string
   contactName: string
-  birthday: string // YYYY-MM-DD or --MM-DD
+  birthday: string // YYYY-MM-DD, --MM-DD, YYYY-MM or --MM
   calendarId: string
   /** Seeds the same default reminder a new event gets in the modal. */
   defaultReminderMinutes: number | null
@@ -16,7 +17,7 @@ interface CreateBirthdayEventOptions {
 interface CreateAnniversaryEventOptions {
   contactId: string
   contactName: string
-  anniversary: string // YYYY-MM-DD or --MM-DD
+  anniversary: string // YYYY-MM-DD, --MM-DD, YYYY-MM or --MM
   calendarId: string
   /** Seeds the same default reminder a new event gets in the modal. */
   defaultReminderMinutes: number | null
@@ -27,9 +28,10 @@ interface CreateAnniversaryEventOptions {
  * MM/DD-bearing date. A fixed year is used — the yearly RRULE handles recurrence.
  */
 function annualStartDateStr(date: string): string {
-  const parts = date.split('-').slice(-2)
-  const month = parseInt(parts[0] ?? '1', 10)
-  const day = parseInt(parts[1] ?? '1', 10)
+  // A month-only date recurs on the 1st.
+  const parts = parseContactDate(date)
+  const month = parts?.month ?? 1
+  const day = parts?.day ?? 1
   let year = new Date().getFullYear()
   // Anchor February 29 in a leap year so yearly recurrence keeps its month/day.
   while (month === 2 && day === 29 && new Date(year, 1, 29).getMonth() !== 1) year++
