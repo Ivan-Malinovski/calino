@@ -2362,6 +2362,78 @@ END:VCALENDAR`
       expect(out).toContain('DUE;VALUE=DATE:20260804')
     })
 
+    it('never writes a DTSTART after DUE on a plain task', () => {
+      // A drag that moved start but not DUE used to serialize this and hit
+      // sabre/vobject's 415 "DUE must occur after DTSTART".
+      const task: CalendarEvent = {
+        id: 'task-start-after-due',
+        calendarId: 'cal-1',
+        title: 'Stale start',
+        start: '2026-12-22T10:00:00',
+        end: '2026-12-21T10:00:00',
+        isAllDay: false,
+        type: 'task',
+        dueDate: '2026-12-21T10:00:00',
+      }
+
+      const out = taskToICAL(task)
+      expect(out).toContain('DUE:20261221T100000')
+      expect(out).not.toContain('DTSTART')
+    })
+
+    it('anchors a recurring task at DUE when the stored start is later', () => {
+      const task: CalendarEvent = {
+        id: 'task-anchor-after-due',
+        calendarId: 'cal-1',
+        title: 'Recurring stale start',
+        start: '2026-11-06T13:45:01',
+        end: '2026-11-05T13:45:01',
+        isAllDay: false,
+        type: 'task',
+        timezone: 'Europe/Brussels',
+        dueDate: '2026-11-05T13:45:01',
+        rruleString: 'FREQ=DAILY',
+      }
+
+      const out = taskToICAL(task)
+      expect(out).toContain('DTSTART;TZID=Europe/Brussels:20261105T134501')
+      expect(out).toContain('DUE;TZID=Europe/Brussels:20261105T134501')
+    })
+
+    it('omits DTSTART when an all-day task starts and is due on the same day in different shapes', () => {
+      const task: CalendarEvent = {
+        id: 'task-mixed-shape',
+        calendarId: 'cal-1',
+        title: 'Same day',
+        start: '2026-12-21T00:00:00',
+        end: '2026-12-21',
+        isAllDay: true,
+        type: 'task',
+        dueDate: '2026-12-21',
+      }
+
+      const out = taskToICAL(task)
+      expect(out).toContain('DUE;VALUE=DATE:20261221')
+      expect(out).not.toContain('DTSTART')
+    })
+
+    it('keeps a DTSTART that is strictly before DUE', () => {
+      const task: CalendarEvent = {
+        id: 'task-span',
+        calendarId: 'cal-1',
+        title: 'Spanning task',
+        start: '2026-12-21',
+        end: '2026-12-23',
+        isAllDay: true,
+        type: 'task',
+        dueDate: '2026-12-23',
+      }
+
+      const out = taskToICAL(task)
+      expect(out).toContain('DTSTART;VALUE=DATE:20261221')
+      expect(out).toContain('DUE;VALUE=DATE:20261223')
+    })
+
     it('drops an RRULE from an undated task rather than emitting an unanchored rule', () => {
       const task: CalendarEvent = {
         id: 'task-undated',

@@ -318,6 +318,14 @@ const ACCOUNTS: MockAccount[] = [
         components: ['VEVENT', 'VTODO', 'VJOURNAL'],
       },
       {
+        // Owned by `task-drag-due.spec.ts`, which drags a timed task and
+        // asserts the stored VTODO keeps DUE after DTSTART.
+        path: '/dav/calendars/user/task-drag/',
+        displayName: 'Task Drag',
+        color: '#0EA5E9',
+        components: ['VTODO'],
+      },
+      {
         // Owned by `organizer.spec.ts`, which asserts the ORGANIZER of the
         // events it creates.
         path: '/dav/calendars/user/organizer/',

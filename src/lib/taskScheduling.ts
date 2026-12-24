@@ -1,7 +1,21 @@
 import { addDays, differenceInCalendarDays, format, parseISO, startOfDay } from 'date-fns'
 import type { CalendarEvent } from '@/types'
 import i18n from '@/lib/i18n'
-import { formatDisplayDate } from '@/lib/datetime'
+import {
+  allDayKey,
+  daysBetween,
+  formatDisplayDate,
+  shiftAllDayValue,
+  toEventInstant,
+} from '@/lib/datetime'
+import {
+  formatMovedInstant,
+  homeDayKey,
+  homeMinutes,
+  instantFromHomeMinutes,
+  parseHomeWall,
+  storedDayKey,
+} from '@/lib/homeTimezone'
 
 export type TaskMoveTarget = 'today' | 'tomorrow' | 'nextWeek'
 
@@ -105,6 +119,62 @@ export function buildTaskMovePatch(
   }
 
   return patch
+}
+
+/**
+ * The day a task's start lands on when a drag files its DUE under `dueDay`.
+ * A separate start date follows by the same number of days.
+ */
+export function taskStartDayForDueDay(
+  task: Pick<CalendarEvent, 'start' | 'dueDate' | 'timezone' | 'isAllDay'>,
+  dueDay: string
+): string {
+  const dayOf = (value: string): string =>
+    task.isAllDay ? allDayKey(value) : storedDayKey(value, task.timezone)
+  const startDay = dayOf(task.start)
+  const oldDueDay = task.dueDate ? dayOf(task.dueDate) : startDay
+  return shiftAllDayValue(startDay, daysBetween(oldDueDay, dueDay))
+}
+
+/**
+ * The patch for dropping a task's card in a timed grid at `dropAt`.
+ *
+ * A task's DUE is what files it in the calendar and what the VTODO serializer
+ * puts in DUE; leaving it behind while DTSTART moves forward produces a VTODO
+ * with DUE before DTSTART, which Nextcloud/sabre rejects with 415 "DUE must
+ * occur after DTSTART" (and the pending queue then retries forever).
+ *
+ * The card sits in the DUE day's column at the start's time of day, so the
+ * move is measured from there, not from the start date: DTSTART and DUE both
+ * shift by the days and minutes the card travelled. Each keeps its stored
+ * shape. An all-day task dropped into the grid becomes a timed one.
+ */
+export function buildTaskDragPatch(
+  task: Pick<CalendarEvent, 'start' | 'end' | 'dueDate' | 'timezone' | 'isAllDay'>,
+  dropAt: Date
+): Partial<CalendarEvent> {
+  const read = (value: string): Date =>
+    task.isAllDay || !value.includes('T')
+      ? parseHomeWall(`${allDayKey(value)}T00:00:00`)
+      : toEventInstant(value, task.timezone)
+  const oldStart = read(task.start)
+  const oldDue = task.dueDate ? read(task.dueDate) : oldStart
+  const dayShift = daysBetween(homeDayKey(oldDue), homeDayKey(dropAt))
+  const minuteShift = homeMinutes(dropAt) - homeMinutes(oldStart)
+  // Wall-clock arithmetic, so a clock change between the two dates does not
+  // move the card off the slot it was dropped on.
+  const move = (instant: Date): Date => {
+    const day = shiftAllDayValue(homeDayKey(instant), dayShift)
+    const sameTime = instantFromHomeMinutes(day, homeMinutes(instant))
+    return new Date(sameTime.getTime() + minuteShift * 60_000)
+  }
+  const dueValue = formatMovedInstant(task.dueDate ?? task.start, task.timezone, move(oldDue))
+  return {
+    start: formatMovedInstant(task.start, task.timezone, move(oldStart)),
+    end: dueValue,
+    ...(task.dueDate ? { dueDate: dueValue } : {}),
+    isAllDay: false,
+  }
 }
 
 /** Short human confirmation for the toast, e.g. "Moved to Tue, 18 Aug". */

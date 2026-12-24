@@ -20,6 +20,8 @@ All notable changes to Calino will be documented in this file.
 
 - Birthdays saved on an iPhone without a year no longer show as born in 1604.
 
+- Dragging a task in the calendar now moves its due date too, so servers such as Nextcloud no longer reject the change. A task with a separate start date keeps the gap between start and due.
+
 ## [0.45.0] - 2026-12-19
 
 ### Meet Today

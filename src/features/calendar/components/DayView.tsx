@@ -30,6 +30,7 @@ import { useSettingsStore } from '@/store/settingsStore'
 import { useCalDAV } from '@/features/caldav/hooks/useCalDAV'
 import { getEventColor } from '@/lib/eventColor'
 import { safeCalDAVUpdate } from '@/lib/caldavHelpers'
+import { buildTaskDragPatch, taskStartDayForDueDay } from '@/lib/taskScheduling'
 import { EventCard } from './EventCard'
 import { ContextMenu } from '@/components/common/ContextMenu'
 import { useGestures } from '@/hooks/useGestures'
@@ -592,11 +593,19 @@ export function DayView({
       // rather than silently moving the whole series.
       if (originalEvent.recurrence || originalEvent.rruleString) return
 
-      const allDayUpdates = {
-        start: `${dayStr}T00:00:00`,
-        end: `${dayStr}T00:00:00`,
-        isAllDay: true,
-      }
+      const allDayUpdates =
+        originalEvent.type === 'task'
+          ? {
+              start: taskStartDayForDueDay(originalEvent, dayStr),
+              end: dayStr,
+              dueDate: dayStr,
+              isAllDay: true,
+            }
+          : {
+              start: `${dayStr}T00:00:00`,
+              end: `${dayStr}T00:00:00`,
+              isAllDay: true,
+            }
       if (shouldDuplicate) {
         duplicateEventWithSync({
           eventId: originalEvent.id,
@@ -612,7 +621,9 @@ export function DayView({
         originalEvent.calendarId,
         { ...originalEvent, ...allDayUpdates },
         allDayUpdates,
-        i18n.t('errors:ui.dragSync.event')
+        originalEvent.type === 'task'
+          ? i18n.t('errors:ui.dragSync.task')
+          : i18n.t('errors:ui.dragSync.event')
       )
       return
     }
@@ -629,6 +640,38 @@ export function DayView({
     // if some other code path triggers a drop on a recurring event, refuse
     // rather than silently moving the whole series.
     if (originalEvent.recurrence || originalEvent.rruleString) return
+
+    // A task's card sits at its DUE, so moving it must move DUE (and shift
+    // DTSTART by the same delta); writing only start leaves DUE behind and a
+    // VTODO with DUE before DTSTART, which strict servers reject with 415.
+    if (originalEvent.type === 'task') {
+      const originalStart = toEventInstant(originalEvent.start, originalEvent.timezone)
+      const newStart = originalEvent.isAllDay
+        ? parseHomeWall(`${dayStr}T${hourStr}`)
+        : instantFromHomeMinutes(
+            dayStr,
+            snapMinuteOfDay(homeMinutes(originalStart), delta.y, hourHeight)
+          )
+      const taskUpdates = buildTaskDragPatch(originalEvent, newStart)
+      if (shouldDuplicate) {
+        duplicateEventWithSync({
+          eventId: originalEvent.id,
+          addCopySuffix: false,
+          updates: taskUpdates,
+          createCalDAVEvent,
+        })
+        return
+      }
+      storeUpdateEvent(String(active.id), taskUpdates)
+      await safeCalDAVUpdate(
+        caldavUpdateEvent,
+        originalEvent.calendarId,
+        { ...originalEvent, ...taskUpdates },
+        taskUpdates,
+        i18n.t('errors:ui.dragSync.task')
+      )
+      return
+    }
 
     // Dragging an all-day event into the timed grid turns it into a regular
     // timed event: default it to a 1-hour block starting at the drop time.
