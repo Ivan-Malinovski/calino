@@ -54,6 +54,12 @@ describe('localised recurrence descriptions', () => {
     )
   })
 
+  it('uses singular interval wording in single-plural-category languages', async () => {
+    await setLanguage('zh')
+    expect(describeRecurrenceRule(makeRule({ frequency: 'daily' }))).toBe('每天')
+    expect(describeRecurrenceRule(makeRule({ frequency: 'weekly', interval: 2 }))).toBe('每 2 周')
+  })
+
   it('keeps the English output unchanged', async () => {
     expect(
       describeRecurrenceRule(makeRule({ frequency: 'weekly', byWeekday: [1, 3], count: 5 }))
