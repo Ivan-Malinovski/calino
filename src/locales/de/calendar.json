@@ -274,13 +274,13 @@
       "openSubtasks_other": "{{count}} open subtasks",
       "today": "Heute",
       "noDate": "Kein Datum",
-      "viewAll": "Alle anzeigen"
+      "viewAll": "Alle anzeigen →"
     },
     "icsImport": {
-      "title_event_one": "Importieren {{count}} event",
-      "title_event_other": "Importieren {{count}} events",
-      "title_item_one": "Importieren {{count}} item",
-      "title_item_other": "Importieren {{count}} items",
+      "title_event_one": "{{count}} Termin importieren",
+      "title_event_other": "{{count}} Termine importieren",
+      "title_item_one": "{{count}} Eintrag importieren",
+      "title_item_other": "{{count}} Einträge importieren",
       "kindTask": "Aufgabe",
       "kindJournal": "Journal",
       "chooseCalendar": "Wähle den Kalender, dem diese hinzugefügt werden sollen.",
