@@ -206,7 +206,7 @@ test.describe('Week view: sometime-this-week tasks', () => {
     await expect(bar.getByText('Call the plumber')).toHaveCount(0)
     await expect(page.locator('main').getByText('Call the plumber')).toHaveCount(1)
     await expect.poll(async () => (await storedTask(page, 'week-a')).dueDate).toBe('2026-10-02')
-    expect((await storedTask(page, 'week-a')).start).toBe('2026-10-02T00:00:00')
+    expect((await storedTask(page, 'week-a')).start).toBe('2026-10-02')
   })
 
   test('dragging a pill onto a time slot gives it that day and hour', async ({ page }) => {
@@ -244,7 +244,7 @@ test.describe('Week view: sometime-this-week tasks', () => {
 
     await expect(bar.getByText('Water plants')).toHaveCount(1)
     const stored = await storedTask(page, 'one-day')
-    expect(stored.start).toBe('2026-09-28T00:00:00')
+    expect(stored.start).toBe('2026-09-28')
     expect(stored.dueDate).toBe('2026-10-04')
   })
 
@@ -263,6 +263,6 @@ test.describe('Week view: sometime-this-week tasks', () => {
 
     await expect(header.getByText('Water plants')).toHaveCount(1)
     await expect.poll(async () => (await storedTask(page, 'one-day')).dueDate).toBe('2026-10-03')
-    expect((await storedTask(page, 'one-day')).start).toBe('2026-10-03T00:00:00')
+    expect((await storedTask(page, 'one-day')).start).toBe('2026-10-03')
   })
 })
