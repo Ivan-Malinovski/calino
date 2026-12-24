@@ -1615,7 +1615,7 @@ function writeDueTrigger(alarm: ICAL.Component): void {
 }
 
 /**
- * Give an eligible task the VALARM other CalDAV clients need to schedule a
+ * Give an eligible timed task the VALARM other CalDAV clients need to schedule a
  * notification.
  *
  * Calino derives its own task due-date reminders locally from DUE, but other
@@ -1626,12 +1626,15 @@ function writeDueTrigger(alarm: ICAL.Component): void {
  * this used to emit — is ignored by Android clients such as ical4android/DAVx5
  * when the VTODO has no DTSTART, which is exactly how Calino writes a plain
  * task. Relative to END tracks DUE on its own, so it needs no shift when the
- * task is rescheduled, and it also covers date-only and recurring tasks.
+ * task is rescheduled, and it also covers recurring tasks.
+ *
+ * Date-only tasks get no new alarm: an offset from a bare date is midnight to
+ * some clients, and tasks from other apps would gain one just by being saved.
  *
  * Existing alarms are never duplicated. Alarms created here are marked so they
  * can be removed when the task no longer qualifies, and older Calino alarms
- * (absolute triggers) are rewritten to this form on save. Absolute triggers
- * from other clients shift by the DUE delta so they keep their offset.
+ * (absolute triggers still on DUE) are rewritten to this form on save. Other
+ * absolute triggers shift by the DUE delta so they keep their offset.
  */
 function syncTaskDueAlarm(
   vtodo: ICAL.Component,
@@ -1641,10 +1644,9 @@ function syncTaskDueAlarm(
   // Use the DUE just written so the trigger matches its exact timezone and
   // value type, including inputs that already carry a UTC offset.
   const newDue = readDueInstant(vtodo.getFirstProperty('due'))
-  const hasDue = vtodo.hasProperty('due')
 
   const eligible = Boolean(
-    hasDue && !task.completed && task.taskStatus !== 'CANCELLED' && !task.recurrenceId
+    newDue && !task.completed && task.taskStatus !== 'CANCELLED' && !task.recurrenceId
   )
   // Only remove alarms we created. Imported alarms may express an independent
   // reminder and must survive changes to the task's date mode or status.
@@ -1654,18 +1656,12 @@ function syncTaskDueAlarm(
       if (own) vtodo.removeSubcomponent(alarm)
       continue
     }
-    if (!own) continue
+    if (!own || !previousDue) continue
     // Migrate alarms written before this was a relative trigger: Android
-    // ignores an absolute one on a VTODO without DTSTART.
-    const triggerProp = alarm.getFirstProperty('trigger')
-    const trigger = triggerProp?.getFirstValue()
-    const related = triggerProp?.getParameter('related')
-    if (
-      !(trigger instanceof ICAL.Duration) ||
-      trigger.toSeconds() !== 0 ||
-      typeof related !== 'string' ||
-      related.toUpperCase() !== 'END'
-    ) {
+    // ignores an absolute one on a VTODO without DTSTART. Those sat exactly on
+    // DUE, so any other time was set elsewhere and is left alone.
+    const trigger = alarm.getFirstPropertyValue('trigger')
+    if (trigger instanceof ICAL.Time && trigger.toJSDate().getTime() === previousDue.getTime()) {
       writeDueTrigger(alarm)
     }
   }

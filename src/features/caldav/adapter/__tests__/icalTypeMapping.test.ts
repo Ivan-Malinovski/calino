@@ -1185,7 +1185,12 @@ describe('PR 146: VTODO completion serialization', () => {
   })
 
   it('keeps cancellation distinct even when stale completion metadata is present', () => {
-    const back = roundTrip({ completed: true, taskStatus: 'CANCELLED', percentComplete: 100, completedAt: '2026-03-01T10:00:00Z' })
+    const back = roundTrip({
+      completed: true,
+      taskStatus: 'CANCELLED',
+      percentComplete: 100,
+      completedAt: '2026-03-01T10:00:00Z',
+    })
     expect(back.completed).toBe(false)
     expect(back.completedAt).toBeUndefined()
     expect(back.percentComplete).toBeUndefined()
@@ -1387,11 +1392,9 @@ describe('VTODO due-time VALARM', () => {
     expect(vtodo.toString()).toContain('TRIGGER;RELATED=END:PT0S')
   })
 
-  it('adds a DUE-anchored alarm for a date-only task', () => {
+  it('does not add an alarm to a date-only task', () => {
     const vtodo = serialize({ isAllDay: true, dueDate: '2026-11-17' })
-    const alarms = vtodo.getAllSubcomponents('valarm')
-    expect(alarms).toHaveLength(1)
-    expect(alarms[0].getFirstProperty('trigger')?.toICALString()).toBe('TRIGGER;RELATED=END:PT0S')
+    expect(vtodo.getAllSubcomponents('valarm')).toHaveLength(0)
     expect(vtodo.toString()).toContain('DUE;VALUE=DATE:20261117')
   })
 
@@ -1459,6 +1462,26 @@ describe('VTODO due-time VALARM', () => {
     expect(vtodo.getAllSubcomponents('valarm')[0].toString()).toBe(before)
   })
 
+  it.each(['TRIGGER;VALUE=DATE-TIME:20261117T143000Z', 'TRIGGER;RELATED=END:-PT15M'])(
+    'keeps a Calino alarm that was retimed elsewhere: %s',
+    (line) => {
+      const vtodo = existingVtodo([
+        'BEGIN:VALARM',
+        'ACTION:DISPLAY',
+        'DESCRIPTION:Reminder',
+        'X-CALINO-DUE-ALARM:TRUE',
+        line,
+        'END:VALARM',
+      ])
+
+      serialize({}, vtodo)
+
+      const alarms = vtodo.getAllSubcomponents('valarm')
+      expect(alarms).toHaveLength(1)
+      expect(alarms[0].getFirstProperty('trigger')?.toICALString()).toBe(line)
+    }
+  )
+
   it('migrates an older Calino absolute alarm to the relative DUE trigger', () => {
     const vtodo = existingVtodo([
       'BEGIN:VALARM',
@@ -1498,6 +1521,7 @@ describe('Calino due-alarm lifecycle', () => {
     { completed: true },
     { taskStatus: 'CANCELLED' as const },
     { recurrenceId: '2027-03-27T16:30:00' },
+    { isAllDay: true, dueDate: '2027-03-27' },
   ])('removes only its own alarm when no longer eligible: %j', (changes) => {
     const todo = calendarEventToIcalVtodo(task)
     expect(todo.getAllSubcomponents('valarm')).toHaveLength(1)
@@ -1513,16 +1537,12 @@ describe('Calino due-alarm lifecycle', () => {
     expect(imported.toString()).toBe(before)
   })
 
-  it('keeps its alarm when the task becomes date-only or recurring', () => {
-    for (const changes of [
-      { isAllDay: true, dueDate: '2027-03-27' },
-      { rruleString: 'FREQ=DAILY' },
-    ]) {
-      const todo = calendarEventToIcalVtodo({ ...task, ...changes })
-      const alarms = todo.getAllSubcomponents('valarm')
-      expect(alarms).toHaveLength(1)
-      expect(alarms[0].getFirstProperty('trigger')?.toICALString()).toBe('TRIGGER;RELATED=END:PT0S')
-    }
+  it('keeps its alarm when the task becomes recurring', () => {
+    const todo = calendarEventToIcalVtodo(task)
+    calendarEventToIcalVtodo({ ...task, rruleString: 'FREQ=DAILY' }, todo)
+    const alarms = todo.getAllSubcomponents('valarm')
+    expect(alarms).toHaveLength(1)
+    expect(alarms[0].getFirstProperty('trigger')?.toICALString()).toBe('TRIGGER;RELATED=END:PT0S')
   })
 
   it('matches the written DUE when the input already carries an offset', () => {

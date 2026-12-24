@@ -191,7 +191,10 @@ test.describe('CalDAV task due alarms', () => {
   })
 
   for (const mode of ['date-only', 'recurring']) {
-    test(`keeps its alarm when a timed task becomes ${mode}`, async ({ page }) => {
+    const keeps = mode === 'recurring'
+    test(`${keeps ? 'keeps' : 'removes'} its alarm when a timed task becomes ${mode}`, async ({
+      page,
+    }) => {
       await openTasks(page)
       const title = `Convert timed task to ${mode}`
       await create(page, title)
@@ -203,7 +206,7 @@ test.describe('CalDAV task due alarms', () => {
       } else {
         await modal.locator(`[data-component="due-mode-${mode}"]`).click()
       }
-      expect(triggers(await save(page))).toEqual(['TRIGGER;RELATED=END:PT0S'])
+      expect(triggers(await save(page))).toEqual(keeps ? ['TRIGGER;RELATED=END:PT0S'] : [])
     })
   }
 
@@ -251,7 +254,7 @@ test.describe('CalDAV task due alarms', () => {
       if (mode === 'completed')
         await modal.locator('[data-component="task-status"]').selectOption('COMPLETED')
       const todo = await save(page)
-      const expected = ['date-only', 'recurring'].includes(mode) ? ['TRIGGER;RELATED=END:PT0S'] : []
+      const expected = mode === 'recurring' ? ['TRIGGER;RELATED=END:PT0S'] : []
       expect(triggers(todo)).toEqual(expected)
       if (mode === 'date-only') expect(todo.toString()).toContain('DUE;VALUE=DATE:20270327')
       if (mode === 'none') expect(todo.hasProperty('due')).toBe(false)
