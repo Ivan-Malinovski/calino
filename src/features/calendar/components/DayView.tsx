@@ -20,8 +20,8 @@ import {
 import { format, parseISO, addDays, addMinutes } from 'date-fns'
 import { useCalendarStore, getTasksForDay } from '@/store/calendarStore'
 import { useTranslation } from 'react-i18next'
+import i18n, { currentLanguage } from '@/lib/i18n'
 import { HomeZoneLabel } from './HomeZoneLabel'
-import i18n from '@/lib/i18n'
 import { formatDisplayDate } from '@/lib/datetime'
 import { filterTasksByCollapsedAncestors } from '@/lib/taskTree'
 import { compareTaskSortOrder } from '@/lib/taskSortOrder'
@@ -881,7 +881,11 @@ export function DayView({
         style={
           {
             '--hour-height': `${hourHeight}px`,
-            '--time-gutter-width': isDualTz ? '100px' : '60px',
+            '--time-gutter-width': isDualTz
+              ? timeFormat === '12h' && currentLanguage() === 'ko'
+                ? '112px'
+                : '100px'
+              : '60px',
           } as React.CSSProperties
         }
         onContextMenu={(e) => {

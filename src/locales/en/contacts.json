@@ -117,7 +117,13 @@
     "addAMember": "Add a member…",
     "extendedDataXml": "Extended Data (XML)",
     "xmlDataPlaceholder": "XML data (RFC 6350 §6.3.1)...",
-    "newContact": "New Contact"
+    "newContact": "New Contact",
+    "dateMonth": "Month",
+    "dateDay": "Day",
+    "dateYear": "Year",
+    "dateYearUnknown": "Unknown",
+    "dateInvalid": "Choose a month, and use a four-digit year or leave it empty.",
+    "dateNeedsDayOrYear": "This address book needs a day or a year with the month."
   },
   "import": {
     "title": "Import Contacts",

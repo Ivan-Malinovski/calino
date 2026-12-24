@@ -141,6 +141,7 @@
   justify-content: center;
   display: flex;
   align-items: center;
+  white-space: nowrap;
   border-bottom: 1px solid var(--line-2, rgba(var(--ink-raw), 0.05));
   box-sizing: border-box;
 }

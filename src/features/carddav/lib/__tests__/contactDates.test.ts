@@ -96,3 +96,23 @@ describe('yearless contact dates', () => {
     expect(daysUntilNext('--02-29', new Date(2028, 1, 28))).toBe(1)
   })
 })
+
+describe('dates without a day (#358)', () => {
+  it('parses month-only forms', () => {
+    expect(parseDateOnly('--03')).toEqual(new Date(2000, 2, 1))
+    expect(parseDateOnly('1985-03')).toEqual(new Date(1985, 2, 1))
+    expect(isYearless('--03')).toBe(true)
+    expect(isYearless('1985-03')).toBe(false)
+  })
+
+  it('gives an age only when it cannot be off by one', () => {
+    expect(getAge('1985-03', new Date(2026, 1, 28))).toBe(40)
+    expect(getAge('1985-03', new Date(2026, 2, 15))).toBeNaN()
+    expect(getAge('1985-03', new Date(2026, 3, 1))).toBe(41)
+    expect(getAge('--03', new Date(2026, 3, 1))).toBeNaN()
+  })
+
+  it.each(['19-03-15', '1985', '-03', 'soon'])('rejects the incomplete date %s', (value) => {
+    expect(parseDateOnly(value)).toBeNull()
+  })
+})

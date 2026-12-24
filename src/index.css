@@ -54,6 +54,14 @@
   color-scheme: dark;
 }
 
+/* Korean UI rarely uses serif display headings; route --font-serif through
+   --font-sans so every built-in and custom theme renders Korean headings in
+   clean sans-serif while still respecting Adjustable's --adjustable-font. */
+:root[lang='ko'],
+:root[lang='ko'][data-theme] {
+  --font-serif: var(--font-sans);
+}
+
 :root[data-theme='dark'] select,
 :root[data-theme='dark'] option,
 :root[data-theme='dark'] input[type='date'],

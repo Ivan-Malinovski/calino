@@ -276,3 +276,16 @@ describe('JSContact update patches', () => {
     expect(contactPatch(card, next)).toEqual({ 'emails/first': null })
   })
 })
+
+describe('month-only birthdays (#358)', () => {
+  it.each([
+    ['1985-03', { year: 1985, month: 3 }],
+    ['--03', { month: 3 }],
+  ])('round-trips BDAY:%s as a PartialDate', (value, date) => {
+    const card = vCardToJscontact(`BEGIN:VCARD\r\nVERSION:4.0\r\nBDAY:${value}\r\nEND:VCARD`)
+    expect(Object.values(card.anniversaries as object)[0]).toMatchObject({
+      date: { '@type': 'PartialDate', ...date },
+    })
+    expect(jscontactToVCard(card)).toContain(`BDAY:${value}`)
+  })
+})

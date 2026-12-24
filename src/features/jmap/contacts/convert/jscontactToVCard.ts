@@ -19,9 +19,10 @@ function date(value: JsonObject): string {
   if (value['@type'] === 'Timestamp') return string(value.utc).replace(/[-:]/g, '')
   const pad = (part: number) => String(part).padStart(2, '0')
   const year = typeof value.year === 'number' ? String(value.year).padStart(4, '0') : '--'
-  return typeof value.month === 'number' && typeof value.day === 'number'
-    ? `${year}${pad(value.month)}${pad(value.day)}`
-    : ''
+  if (typeof value.month !== 'number') return ''
+  if (typeof value.day === 'number') return `${year}${pad(value.month)}${pad(value.day)}`
+  // Month only: `YYYY-MM` or `--MM`.
+  return year === '--' ? `--${pad(value.month)}` : `${year}-${pad(value.month)}`
 }
 
 /** Select a localization only when requested; default reads retain the base language. */

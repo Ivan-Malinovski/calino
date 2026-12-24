@@ -1,0 +1,74 @@
+{
+  "actions": {
+    "today": "오늘",
+    "previous": "이전",
+    "next": "다음",
+    "close": "닫기",
+    "cancel": "취소",
+    "remove": "제거",
+    "add": "추가",
+    "edit": "편집",
+    "delete": "삭제",
+    "undo": "실행 취소",
+    "view": "보기",
+    "done": "완료",
+    "save": "저장"
+  },
+  "ui": {
+    "waitingForTab": "다른 탭에서 Calino가 열려 있어요",
+    "tabHandoff": "변경 사항을 안전하게 동기화하기 위해 한 번에 하나의 탭에서만 캘린더를 편집할 수 있어요. 다른 탭을 닫으면 이 탭이 자동으로 열려요.",
+    "locateTab": "활성 탭 표시",
+    "tabMarked": "브라우저 탭 표시줄에서 ◆ Calino를 찾아보세요.",
+    "errorBoundary": {
+      "title": "문제가 발생했어요",
+      "unexpected": "예기치 않은 오류가 발생했어요",
+      "retry": "다시 시도"
+    },
+    "cookie": {
+      "notice": "데이터를 저장하기 위해 브라우저 로컬 저장소를 사용해요. 추적 쿠키는 사용하지 않아요.",
+      "privacy": "개인정보 보호",
+      "dismiss": "확인"
+    },
+    "skipToCalendar": "캘린더로 건너뛰기",
+    "agendaPanel": {
+      "resize": "일정 패널 크기 조절",
+      "close": "일정 패널 닫기",
+      "title": "일정"
+    },
+    "update": {
+      "apiError": "GitHub API 오류: {{status}}",
+      "failedWith": "업데이트를 확인하지 못했어요: {{message}}",
+      "failed": "업데이트를 확인하지 못했어요"
+    },
+    "shortcuts": {
+      "title": "키보드 단축키",
+      "navigation": "탐색",
+      "create": "만들기",
+      "general": "일반",
+      "today": "오늘로 이동",
+      "prevView": "이전 보기",
+      "nextView": "다음 보기",
+      "newEvent": "새 일정",
+      "newTask": "새 할 일",
+      "palette": "명령 팔레트 열기",
+      "showHelp": "이 도움말 보기",
+      "closePanel": "모달 / 패널 닫기",
+      "disabledHint": "입력란에 작성 중이거나 모달이 열려 있을 때는 단축키가 작동하지 않아요."
+    },
+    "onboarding": {
+      "title": "내 캘린더로 시작해 보세요",
+      "connectLine": "iCloud, Nextcloud, Fastmail 또는 모든 CalDAV 서버를 연결할 수 있어요.",
+      "dataStays": "데이터는 이 기기에 로컬로 저장돼요.",
+      "how": "어떻게 작동하나요?",
+      "howText": "Calino는 자체 백엔드 서버가 없어요. CalDAV 서버와 직접 통신하며 사본을 로컬에 저장해요. 설정의 내보내기/가져오기에서 데이터를 백업하거나 옮길 수 있어요.",
+      "connectAccount": "CalDAV 계정 연결",
+      "loading": "불러오는 중…",
+      "explore": "샘플 데이터로 Calino 둘러보기",
+      "skip": "나중에 하기",
+      "demoFailed": "데모 데이터를 불러오지 못했어요",
+      "nativeFootnote": "Calino가 일정 시작 전에 알림을 보내드릴 수 있어요. 계속하면 알림 권한을 요청해요.",
+      "alsoOnAndroid": "<apk>Android</apk>에서도 카메라 가져오기와 알림 기능을 사용할 수 있어요."
+    },
+    "privacy": "개인정보 보호"
+  }
+}

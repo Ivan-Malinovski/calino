@@ -4,6 +4,22 @@ All notable changes to Calino will be documented in this file.
 
 ## [Unreleased]
 
+### Added
+
+- Korean (한국어) translation.
+
+### Fixed
+
+- Chinese and Korean recurrence descriptions use singular wording for an interval of one.
+
+- The German "view all" link has its arrow back, and the ICS import titles are fully translated.
+
+- Birthdays and anniversaries can be entered without a year, or with only a month. Calino no longer fills in the current year, which showed an age of 0.
+
+- Month-only dates written by other apps are no longer dropped when you save a contact.
+
+- Birthdays saved on an iPhone without a year no longer show as born in 1604.
+
 ## [0.45.0] - 2026-12-19
 
 ### Meet Today
