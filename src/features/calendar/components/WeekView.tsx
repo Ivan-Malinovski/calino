@@ -1674,8 +1674,10 @@ export function WeekView({ dayCount = 7 }: { dayCount?: number } = {}): JSX.Elem
             {
               label: t('views.week.createTask'),
               onClick: () => {
+                const hourStr =
+                  contextMenu.hour !== undefined ? `T${pad2(contextMenu.hour)}:00` : ''
                 const dateStr = format(contextMenu.day, 'yyyy-MM-dd')
-                openModal(dateStr, undefined, undefined, 'task')
+                openModal(`${dateStr}${hourStr}`, undefined, undefined, 'task')
                 setContextMenu(null)
               },
             },

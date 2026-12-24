@@ -1608,24 +1608,33 @@ function readDueInstant(prop: ICAL.Property | null | undefined): Date | null {
   }
 }
 
+/** Point a Calino-managed alarm at DUE with a relative, END-anchored trigger. */
+function writeDueTrigger(alarm: ICAL.Component): void {
+  alarm.updatePropertyWithValue('trigger', ICAL.Duration.fromString('PT0S'))
+  alarm.getFirstProperty('trigger')?.setParameter('related', 'END')
+}
+
 /**
- * Give an eligible timed task the VALARM other CalDAV clients need to schedule
- * a notification.
+ * Give an eligible timed task the VALARM other CalDAV clients need to schedule a
+ * notification.
  *
- * Calino derives its own task due-date reminders locally from DUE, but Apple
- * Reminders only schedules a notification when the VTODO carries a VALARM. A
- * task created here therefore appeared on iOS without an alert, while one
- * created on the iPhone (which writes its own alarm) did notify.
+ * Calino derives its own task due-date reminders locally from DUE, but other
+ * clients only schedule a notification when the VTODO carries a VALARM.
  *
- * The alarm matches what iOS writes: an absolute UTC trigger, DISPLAY action.
+ * The alarm uses a relative, DUE-anchored trigger (`TRIGGER;RELATED=END:PT0S`)
+ * with a DISPLAY action. An absolute UTC trigger — what iOS writes and what
+ * this used to emit — is ignored by Android clients such as ical4android/DAVx5
+ * when the VTODO has no DTSTART, which is exactly how Calino writes a plain
+ * task. Relative to END tracks DUE on its own, so it needs no shift when the
+ * task is rescheduled, and it also covers recurring tasks.
+ *
+ * Date-only tasks get no new alarm: an offset from a bare date is midnight to
+ * some clients, and tasks from other apps would gain one just by being saved.
+ *
  * Existing alarms are never duplicated. Alarms created here are marked so they
- * can be removed when the task no longer qualifies. Absolute triggers shift by
- * the DUE delta so alarms from other clients keep their offset on reschedule;
- * relative triggers retain their original anchor and stay alone.
- *
- * Date-only tasks and recurring tasks are deliberately left without a new
- * alarm: neither has a single instant a fixed trigger can represent, and
- * Calino still schedules its local due-date reminder for them.
+ * can be removed when the task no longer qualifies, and older Calino alarms
+ * (absolute triggers still on DUE) are rewritten to this form on save. Other
+ * absolute triggers shift by the DUE delta so they keep their offset.
  */
 function syncTaskDueAlarm(
   vtodo: ICAL.Component,
@@ -1637,13 +1646,23 @@ function syncTaskDueAlarm(
   const newDue = readDueInstant(vtodo.getFirstProperty('due'))
 
   const eligible = Boolean(
-    newDue && !task.completed && task.taskStatus !== 'CANCELLED' && !task.recurrence && !task.rruleString && !task.recurrenceId
+    newDue && !task.completed && task.taskStatus !== 'CANCELLED' && !task.recurrenceId
   )
   // Only remove alarms we created. Imported alarms may express an independent
   // reminder and must survive changes to the task's date mode or status.
   for (const alarm of vtodo.getAllSubcomponents('valarm')) {
-    if (!eligible && alarm.getFirstPropertyValue('x-calino-due-alarm') === 'TRUE') {
-      vtodo.removeSubcomponent(alarm)
+    const own = alarm.getFirstPropertyValue('x-calino-due-alarm') === 'TRUE'
+    if (!eligible) {
+      if (own) vtodo.removeSubcomponent(alarm)
+      continue
+    }
+    if (!own || !previousDue) continue
+    // Migrate alarms written before this was a relative trigger: Android
+    // ignores an absolute one on a VTODO without DTSTART. Those sat exactly on
+    // DUE, so any other time was set elsewhere and is left alone.
+    const trigger = alarm.getFirstPropertyValue('trigger')
+    if (trigger instanceof ICAL.Time && trigger.toJSDate().getTime() === previousDue.getTime()) {
+      writeDueTrigger(alarm)
     }
   }
 
@@ -1666,13 +1685,13 @@ function syncTaskDueAlarm(
     return
   }
 
-  if (!eligible || !newDue) return
+  if (!eligible) return
 
   const alarm = new ICAL.Component('valarm')
   alarm.updatePropertyWithValue('action', 'DISPLAY')
   alarm.updatePropertyWithValue('description', 'Reminder')
   alarm.updatePropertyWithValue('x-calino-due-alarm', 'TRUE')
-  alarm.addPropertyWithValue('trigger', ICAL.Time.fromJSDate(newDue, true))
+  writeDueTrigger(alarm)
   vtodo.addSubcomponent(alarm)
 }
 
@@ -1685,7 +1704,7 @@ function syncTaskDueAlarm(
  * removed here, and everything else is left exactly as the server sent it.
  *
  * VALARMs are not modelled on read, so their contents are preserved. The write
- * path adds a due-time alarm to eligible tasks, removes its own alarms when
+ * path adds a DUE-anchored alarm to eligible tasks, removes its own alarms when
  * no longer eligible, and shifts absolute triggers when DUE moves; see
  * {@link syncTaskDueAlarm}.
  */

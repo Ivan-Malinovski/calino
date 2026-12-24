@@ -97,6 +97,9 @@ test.describe('event location picker', () => {
     const modal = page.getByRole('dialog')
     const location = modal.locator('[data-component="event-location-input"]')
     await expect(location).toBeVisible()
+    // A new event focuses its title shortly after opening; wait for that so it
+    // cannot take focus back from the picker.
+    await expect(modal.locator('[data-component="event-title-input"]')).toBeFocused()
     // Measure layout height so the modal's opening scale animation cannot
     // look like the picker resized its input.
     const inputHeightBeforeOpen = await location.evaluate(

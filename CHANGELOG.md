@@ -8,6 +8,10 @@ All notable changes to Calino will be documented in this file.
 
 - Korean (한국어) translation.
 
+### Changed
+
+- New tasks default to a due time of 09:00, or the hour you right-clicked in the day or week view, and that time is when they alert. Tasks added to the week as a whole, and all-day photo imports, stay date-only.
+
 ### Fixed
 
 - Chinese and Korean recurrence descriptions use singular wording for an interval of one.
@@ -21,6 +25,8 @@ All notable changes to Calino will be documented in this file.
 - Birthdays saved on an iPhone without a year no longer show as born in 1604.
 
 - Dragging a task in the calendar now moves its due date too, so servers such as Nextcloud no longer reject the change. A task with a separate start date keeps the gap between start and due.
+
+- **Tasks created in Calino notify on Android.** The due-time alarm used a form that Android CalDAV clients ignore on a task with no start time, and repeating tasks had none. Open tasks with a due time now get one that follows the due date, and older Calino alarms are rewritten on the next save. Date-only tasks still get no alarm, so nothing fires at midnight.
 
 ## [0.45.0] - 2026-12-19
 
