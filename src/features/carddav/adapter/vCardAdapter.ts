@@ -681,6 +681,9 @@ function parseVCardDate(dateStr: string | null): string | null {
   const yearless = /^--(\d{2})-?(\d{2})$/.exec(dateStr)
   if (yearless) return `--${yearless[1]}-${yearless[2]}`
 
+  // Month only, with or without a year. These read and write unchanged.
+  if (/^(--|\d{4}-)\d{2}$/.test(dateStr)) return dateStr
+
   // Handle YYYYMMDD format
   if (/^\d{8}$/.test(dateStr)) {
     const year = dateStr.substring(0, 4)

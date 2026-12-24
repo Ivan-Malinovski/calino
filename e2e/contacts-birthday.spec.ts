@@ -334,3 +334,59 @@ test('yearless contact dates display without an age and survive editing and relo
     )
   ).toMatch(/DTSTART;VALUE=DATE:\d{4}0218/)
 })
+
+// Issue #358: the year and the day are both optional.
+test('a birthday can be entered without a year, or with only a month', async ({
+  page,
+  baseURL,
+}) => {
+  await clearState(page)
+  await seedAllCalendars(page, baseURL!)
+  await seedContacts(
+    page,
+    [{ id: 'ab1', name: 'Work' }],
+    [{ id: 'partial', displayName: 'Partial Person', addressBookId: 'ab1' }]
+  )
+  await page.goto('/contacts')
+  await page.getByRole('button', { name: 'Partial Person' }).click()
+  await page.getByRole('button', { name: 'Edit contact' }).click()
+
+  const dialog = page.getByRole('dialog')
+  const birthday = dialog.locator('[data-component="birthday"]')
+  const save = dialog.getByRole('button', { name: 'Save', exact: true })
+  await expect(birthday.getByRole('textbox', { name: 'Year' })).toHaveValue('')
+
+  // A year with no month is refused, not dropped.
+  await birthday.getByRole('textbox', { name: 'Year' }).fill('1985')
+  await save.click()
+  await expect(dialog.getByRole('alert')).toContainText('Choose a month')
+  await birthday.getByRole('textbox', { name: 'Year' }).fill('')
+
+  await birthday.getByRole('combobox', { name: 'Month' }).selectOption({ label: 'March' })
+  await birthday.getByRole('combobox', { name: 'Day' }).selectOption('15')
+  await save.click()
+  await expect(dialog).toBeHidden()
+  await page.reload()
+  await page.getByRole('button', { name: 'Partial Person' }).click()
+  await expect(page.getByText('March 15', { exact: true })).toBeVisible()
+  await expect(page.getByText(/years old/)).toHaveCount(0)
+
+  await page.getByRole('button', { name: 'Edit contact' }).click()
+  await expect(birthday.getByRole('textbox', { name: 'Year' })).toHaveValue('')
+  await birthday.getByRole('combobox', { name: 'Day' }).selectOption('')
+  await save.click()
+  await expect(dialog).toBeHidden()
+  await page.reload()
+  await page.getByRole('button', { name: 'Partial Person' }).click()
+  await expect(page.getByText('March', { exact: true })).toBeVisible()
+  await expect(page.getByText(/in \d+ days?/)).toHaveCount(0)
+
+  await addBirthdayTo(page, 'Birthdays')
+  await expect
+    .poll(async () =>
+      Object.values((await dump(page, baseURL!, BIRTHDAYS)) ?? {}).find((ics) =>
+        ics.includes(BIRTHDAY_MARKER('partial'))
+      )
+    )
+    .toMatch(/DTSTART;VALUE=DATE:\d{4}0301/)
+})

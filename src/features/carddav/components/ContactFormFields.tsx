@@ -5,7 +5,7 @@ import imageCompression from 'browser-image-compression'
 import type { Contact, ContactEmail, ContactPhone, ContactAddress, ContactUrl } from '../types'
 import { ContactPicker, MemberName } from './ContactPicker'
 import { normalizeContactRef } from '../lib/contactRefs'
-import { DateField } from '@/features/calendar/components/DateField'
+import { ContactDateInput } from './ContactDateInput'
 import styles from './ContactFormModal.module.css'
 
 interface ContactFormFieldsProps {
@@ -623,23 +623,19 @@ export function ContactFormFields({ value, onChange }: ContactFormFieldsProps): 
       <div className={styles.divider} />
 
       {/* ---- Birthday / Anniversary ---- */}
-      <div className={styles.row}>
-        <div className={styles.section}>
-          <label className={styles.label}>{t('detail.field.birthday')}</label>
-          <DateField
-            value={local.birthday || ''}
-            onChange={(value) => update({ birthday: value || null })}
-            className={styles.input}
-          />
-        </div>
-        <div className={styles.section}>
-          <label className={styles.label}>{t('detail.field.anniversary')}</label>
-          <DateField
-            value={local.anniversary || ''}
-            onChange={(value) => update({ anniversary: value || null })}
-            className={styles.input}
-          />
-        </div>
+      <div className={styles.stack}>
+        <ContactDateInput
+          label={t('detail.field.birthday')}
+          name="birthday"
+          value={local.birthday ?? null}
+          onChange={(birthday) => update({ birthday })}
+        />
+        <ContactDateInput
+          label={t('detail.field.anniversary')}
+          name="anniversary"
+          value={local.anniversary ?? null}
+          onChange={(anniversary) => update({ anniversary })}
+        />
       </div>
 
       {/* ---- Note ---- */}

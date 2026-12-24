@@ -2,6 +2,14 @@ import type { JsonObject } from '../../types'
 import { metadata, parseProperties, split, unescape, type JSContactCard } from './values'
 
 function date(value: string): JsonObject {
+  const monthOnly = value.match(/^(?:(\d{4})|-)-(\d{2})$/)
+  if (monthOnly) {
+    return {
+      '@type': 'PartialDate',
+      ...(monthOnly[1] ? { year: Number(monthOnly[1]) } : {}),
+      month: Number(monthOnly[2]),
+    }
+  }
   const match =
     value.match(/^(?:(\d{4})-?)?(\d{2})-?(\d{2})$/) ?? value.match(/^--(\d{2})-?(\d{2})$/)
   if (!match) return { '@type': 'Timestamp', utc: value }

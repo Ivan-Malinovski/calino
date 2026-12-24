@@ -1751,3 +1751,15 @@ describe('vCard 2.1 quoted-printable values', () => {
     expect(contactToVCard(contact)).toContain('Münchner Straße 5;Köln')
   })
 })
+
+describe('month-only birthdays (#358)', () => {
+  it.each(['--03', '1985-03'])('reads and writes BDAY:%s', (value) => {
+    const contact = parseVCard(
+      `BEGIN:VCARD\r\nVERSION:4.0\r\nFN:Ada\r\nBDAY:${value}\r\nEND:VCARD`,
+      ADDRESS_BOOK_ID,
+      ACCOUNT_ID
+    )!
+    expect(contact.birthday).toBe(value)
+    expect(contactToVCard(contact)).toContain(`BDAY:${value}`)
+  })
+})

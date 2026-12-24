@@ -139,3 +139,14 @@ it('keeps February 29 when adding a yearless birthday in a non-leap year', () =>
     vi.useRealTimers()
   }
 })
+
+it.each(['--03', '1985-03'])('puts the month-only birthday %s on the 1st', (birthday) => {
+  const event = createBirthdayEvent({
+    contactId: 'march',
+    contactName: 'March Person',
+    birthday,
+    calendarId: 'cal1',
+    defaultReminderMinutes: null,
+  })
+  expect(event.start).toMatch(/^\d{4}-03-01T00:00:00$/)
+})
