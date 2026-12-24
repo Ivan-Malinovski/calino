@@ -131,6 +131,31 @@ describe('buildTaskDragPatch', () => {
     expect(patch.isAllDay).toBe(false)
   })
 
+  it('measures the drag from the card when DTSTART and DUE are on different days', () => {
+    const patch = buildTaskDragPatch(
+      task({
+        start: '2026-12-21T09:00:00',
+        end: '2026-12-25T17:00:00',
+        dueDate: '2026-12-25T17:00:00',
+      }),
+      // The card sits in Friday's column at its 09:00 start time; dragging it
+      // down one hour must move DUE from 17:00 to 18:00, not Tuesday.
+      new Date(2026, 11, 25, 10, 0)
+    )
+    expect(patch.start).toBe('2026-12-21T10:00:00')
+    expect(patch.dueDate).toBe('2026-12-25T18:00:00')
+  })
+
+  it('anchors a multi-day all-day task at its due day when dropped into the timed grid', () => {
+    const patch = buildTaskDragPatch(
+      task({ start: '2026-12-21', end: '2026-12-25', dueDate: '2026-12-25', isAllDay: true }),
+      new Date(2026, 11, 24, 10, 0)
+    )
+    expect(patch.start).toBe('2026-12-20T10:00:00')
+    expect(patch.dueDate).toBe('2026-12-24T10:00:00')
+    expect(patch.isAllDay).toBe(false)
+  })
+
   it('keeps a UTC due date as a UTC instant', () => {
     const patch = buildTaskDragPatch(
       task({
@@ -153,34 +178,17 @@ describe('buildTaskDragPatch', () => {
     expect(patch.dueDate).toBe('2026-08-13T11:30:00')
     expect(patch.isAllDay).toBe(false)
   })
-
-  // Start and due on different days: the card is in the due day's column at
-  // the start's time of day, so that is what the move is measured from.
-  const spanning = task({
-    start: '2026-08-10T09:00:00',
-    end: '2026-08-14T17:00:00',
-    dueDate: '2026-08-14T17:00:00',
-  })
-
-  it('moves a multi-day task only as far as its card travelled', () => {
-    const patch = buildTaskDragPatch(spanning, new Date(2026, 7, 14, 10, 0))
-    expect(patch.start).toBe('2026-08-10T10:00:00')
-    expect(patch.dueDate).toBe('2026-08-14T18:00:00')
-  })
-
   it('shifts both dates when a multi-day task changes column', () => {
-    const patch = buildTaskDragPatch(spanning, new Date(2026, 7, 13, 9, 0))
+    const patch = buildTaskDragPatch(
+      task({
+        start: '2026-08-10T09:00:00',
+        end: '2026-08-14T17:00:00',
+        dueDate: '2026-08-14T17:00:00',
+      }),
+      new Date(2026, 7, 13, 9, 0)
+    )
     expect(patch.start).toBe('2026-08-09T09:00:00')
     expect(patch.dueDate).toBe('2026-08-13T17:00:00')
-  })
-
-  it('makes a multi-day all-day task due where it is dropped', () => {
-    const patch = buildTaskDragPatch(
-      task({ start: '2026-08-10', end: '2026-08-14', dueDate: '2026-08-14', isAllDay: true }),
-      new Date(2026, 7, 14, 10, 0)
-    )
-    expect(patch.start).toBe('2026-08-10T10:00:00')
-    expect(patch.dueDate).toBe('2026-08-14T10:00:00')
   })
 })
 

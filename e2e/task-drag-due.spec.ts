@@ -41,7 +41,7 @@ async function seed(
   page: Page,
   baseURL: string,
   view: '/week' | '/day' | '/month',
-  dates = 'DUE:20261103T100000'
+  times: { start?: string; due: string } = { due: '20261103T100000' }
 ) {
   await clearState(page)
   await page.clock.setFixedTime(NOW)
@@ -52,7 +52,9 @@ async function seed(
     data:
       'BEGIN:VCALENDAR\r\nVERSION:2.0\r\nBEGIN:VTODO\r\n' +
       'UID:drag-task\r\nDTSTAMP:20261103T090000Z\r\n' +
-      `SUMMARY:${TITLE}\r\n${dates}\r\n` +
+      `SUMMARY:${TITLE}\r\n` +
+      (times.start ? `DTSTART:${times.start}\r\n` : '') +
+      `DUE:${times.due}\r\n` +
       'STATUS:NEEDS-ACTION\r\nEND:VTODO\r\nEND:VCALENDAR\r\n',
   })
   await seedAccount(page, {
@@ -114,31 +116,27 @@ test.describe('dragging a timed task', () => {
       // would have produced a DTSTART (after DUE) alongside the old DUE.
       expect(ics).not.toContain('DTSTART')
     })
-  }
 
-  // Another client can give a task a start date days before it is due. The
-  // card sits in the due day's column at the start time. The week grid only
-  // does that for a start the day before: longer spans become week pills.
-  for (const [view, startDay] of [
-    ['/week', '02'],
-    ['/day', '01'],
-  ] as const) {
-    test(`${view}: a task with an earlier start date moves only as far as it was dragged`, async ({
+    test(`${view}: DUE moves from the card's due day when DTSTART is earlier`, async ({
       page,
       baseURL,
     }) => {
-      await seed(page, baseURL!, view, `DTSTART:202611${startDay}T090000\r\nDUE:20261103T170000`)
+      // The card sits in today's column at its 09:00 start time, not on the
+      // previous day where DTSTART lives. A one-hour drag must move both by
+      // one hour instead of adding the DTSTART→DUE day gap to DUE.
+      await seed(page, baseURL!, view, { start: '20261102T090000', due: '20261103T170000' })
       await dragDownByOneHour(page)
 
       await expect
         .poll(() => stored(page, baseURL!), { timeout: 15_000 })
         .toContain('DUE:20261103T180000')
-      expect(await stored(page, baseURL!)).toContain(`DTSTART:202611${startDay}T100000`)
+      const ics = (await stored(page, baseURL!)).replace(/\r\n[ \t]/g, '')
+      expect(ics).toContain('DTSTART:20261102T100000')
     })
   }
 
   test('/month: a task with an earlier start date keeps the gap', async ({ page, baseURL }) => {
-    await seed(page, baseURL!, '/month', 'DTSTART:20261102T090000\r\nDUE:20261103T170000')
+    await seed(page, baseURL!, '/month', { start: '20261102T090000', due: '20261103T170000' })
     const card = page.locator('[data-component="event-card"]', { hasText: TITLE }).first()
     await expect(card).toBeVisible({ timeout: 15_000 })
     const box = (await card.boundingBox())!
