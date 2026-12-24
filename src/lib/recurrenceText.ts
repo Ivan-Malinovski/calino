@@ -105,7 +105,14 @@ export function describeRuleLocalised(rruleBody: string): string | null {
     weekdays.length === 5 &&
     weekdays.every((day) => day.n === undefined && day.weekday <= 4)
 
-  let text = isWeekdaysOnly ? t('everyWeekday') : t(`every.${unit}`, { count: interval })
+  // Languages with a single CLDR plural category (e.g. zh, ko) never select
+  // `_one` via `{ count: 1 }`, so read the singular key explicitly when
+  // interval is 1. Every catalog keeps all `*_one` keys (enforced by tests).
+  let text = isWeekdaysOnly
+    ? t('everyWeekday')
+    : interval === 1
+      ? t(`every.${unit}_one`, { count: 1 })
+      : t(`every.${unit}`, { count: interval })
 
   if (!isWeekdaysOnly && weekdays.length > 0) {
     const nth = weekdays.filter((day) => day.n)
