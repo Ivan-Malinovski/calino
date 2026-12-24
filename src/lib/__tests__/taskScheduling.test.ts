@@ -126,6 +126,31 @@ describe('buildTaskDragPatch', () => {
     expect(patch.isAllDay).toBe(false)
   })
 
+  it('measures the drag from the card when DTSTART and DUE are on different days', () => {
+    const patch = buildTaskDragPatch(
+      task({
+        start: '2026-12-21T09:00:00',
+        end: '2026-12-25T17:00:00',
+        dueDate: '2026-12-25T17:00:00',
+      }),
+      // The card sits in Friday's column at its 09:00 start time; dragging it
+      // down one hour must move DUE from 17:00 to 18:00, not Tuesday.
+      new Date(2026, 11, 25, 10, 0)
+    )
+    expect(patch.start).toBe('2026-12-21T10:00:00')
+    expect(patch.dueDate).toBe('2026-12-25T18:00:00')
+  })
+
+  it('anchors a multi-day all-day task at its due day when dropped into the timed grid', () => {
+    const patch = buildTaskDragPatch(
+      task({ start: '2026-12-21', end: '2026-12-25', dueDate: '2026-12-25', isAllDay: true }),
+      new Date(2026, 11, 24, 10, 0)
+    )
+    expect(patch.start).toBe('2026-12-20T10:00:00')
+    expect(patch.dueDate).toBe('2026-12-24T10:00:00')
+    expect(patch.isAllDay).toBe(false)
+  })
+
   it('keeps a UTC due date as a UTC instant', () => {
     const patch = buildTaskDragPatch(
       task({

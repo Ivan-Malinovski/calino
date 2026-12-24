@@ -37,7 +37,12 @@ const stored = async (page: Page, baseURL: string): Promise<string> => {
   return Object.values(resources).find((ics) => ics.includes('UID:drag-task')) ?? ''
 }
 
-async function seed(page: Page, baseURL: string, view: '/week' | '/day') {
+async function seed(
+  page: Page,
+  baseURL: string,
+  view: '/week' | '/day',
+  times: { start?: string; due: string } = { due: '20261103T100000' }
+) {
   await clearState(page)
   await page.clock.setFixedTime(NOW)
   await page.request.post(
@@ -47,7 +52,9 @@ async function seed(page: Page, baseURL: string, view: '/week' | '/day') {
     data:
       'BEGIN:VCALENDAR\r\nVERSION:2.0\r\nBEGIN:VTODO\r\n' +
       'UID:drag-task\r\nDTSTAMP:20261103T090000Z\r\n' +
-      `SUMMARY:${TITLE}\r\nDUE:20261103T100000\r\n` +
+      `SUMMARY:${TITLE}\r\n` +
+      (times.start ? `DTSTART:${times.start}\r\n` : '') +
+      `DUE:${times.due}\r\n` +
       'STATUS:NEEDS-ACTION\r\nEND:VTODO\r\nEND:VCALENDAR\r\n',
   })
   await seedAccount(page, {
@@ -108,6 +115,23 @@ test.describe('dragging a timed task', () => {
       // Start and due moved together, so no DTSTART is needed. A stale DUE
       // would have produced a DTSTART (after DUE) alongside the old DUE.
       expect(ics).not.toContain('DTSTART')
+    })
+
+    test(`${view}: DUE moves from the card's due day when DTSTART is earlier`, async ({
+      page,
+      baseURL,
+    }) => {
+      // The card sits in today's column at its 09:00 start time, not on the
+      // previous day where DTSTART lives. A one-hour drag must move both by
+      // one hour instead of adding the DTSTART→DUE day gap to DUE.
+      await seed(page, baseURL!, view, { start: '20261102T090000', due: '20261103T170000' })
+      await dragDownByOneHour(page)
+
+      await expect
+        .poll(() => stored(page, baseURL!), { timeout: 15_000 })
+        .toContain('DUE:20261103T180000')
+      const ics = (await stored(page, baseURL!)).replace(/\r\n[ \t]/g, '')
+      expect(ics).toContain('DTSTART:20261102T100000')
     })
   }
 })

@@ -2,7 +2,12 @@ import { addDays, differenceInCalendarDays, format, parseISO, startOfDay } from 
 import type { CalendarEvent } from '@/types'
 import i18n from '@/lib/i18n'
 import { formatDisplayDate, toEventInstant } from '@/lib/datetime'
-import { formatMovedInstant } from '@/lib/homeTimezone'
+import {
+  formatMovedInstant,
+  homeMinutes,
+  instantFromHomeMinutes,
+  storedDayKey,
+} from '@/lib/homeTimezone'
 
 export type TaskMoveTarget = 'today' | 'tomorrow' | 'nextWeek'
 
@@ -117,18 +122,27 @@ export function buildTaskMovePatch(
  * occur after DTSTART" (and the pending queue then retries forever). Shift the
  * whole DTSTART→DUE span by the same delta and keep each field's stored shape.
  * An all-day task dropped into the grid becomes a timed one.
+ *
+ * Measure the delta from where the card actually sits — its due day's column
+ * at its start time of day — not from DTSTART, so a task whose DUE is on a
+ * different day than DTSTART does not jump by that gap. All-day cards have no
+ * clock time, so their anchor is the start of their due day.
  */
 export function buildTaskDragPatch(
-  task: Pick<CalendarEvent, 'start' | 'end' | 'dueDate' | 'timezone'>,
+  task: Pick<CalendarEvent, 'start' | 'end' | 'dueDate' | 'timezone' | 'isAllDay'>,
   newStart: Date
 ): Partial<CalendarEvent> {
   const oldStart = toEventInstant(task.start, task.timezone)
   const oldDue = task.dueDate ? toEventInstant(task.dueDate, task.timezone) : oldStart
-  const delta = newStart.getTime() - oldStart.getTime()
+  const anchor = instantFromHomeMinutes(
+    storedDayKey(task.dueDate ?? task.start, task.timezone, task.isAllDay),
+    task.isAllDay ? 0 : homeMinutes(oldStart)
+  )
+  const delta = newStart.getTime() - anchor.getTime()
   const newDue = new Date(oldDue.getTime() + delta)
   const dueValue = formatMovedInstant(task.dueDate ?? task.start, task.timezone, newDue)
   return {
-    start: formatMovedInstant(task.start, task.timezone, newStart),
+    start: formatMovedInstant(task.start, task.timezone, new Date(oldStart.getTime() + delta)),
     end: dueValue,
     ...(task.dueDate ? { dueDate: dueValue } : {}),
     isAllDay: false,
