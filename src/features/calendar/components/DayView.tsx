@@ -30,7 +30,7 @@ import { useSettingsStore } from '@/store/settingsStore'
 import { useCalDAV } from '@/features/caldav/hooks/useCalDAV'
 import { getEventColor } from '@/lib/eventColor'
 import { safeCalDAVUpdate } from '@/lib/caldavHelpers'
-import { buildTaskDragPatch } from '@/lib/taskScheduling'
+import { buildTaskDragPatch, taskStartDayForDueDay } from '@/lib/taskScheduling'
 import { EventCard } from './EventCard'
 import { ContextMenu } from '@/components/common/ContextMenu'
 import { useGestures } from '@/hooks/useGestures'
@@ -595,7 +595,12 @@ export function DayView({
 
       const allDayUpdates =
         originalEvent.type === 'task'
-          ? { start: dayStr, end: dayStr, dueDate: dayStr, isAllDay: true }
+          ? {
+              start: taskStartDayForDueDay(originalEvent, dayStr),
+              end: dayStr,
+              dueDate: dayStr,
+              isAllDay: true,
+            }
           : {
               start: `${dayStr}T00:00:00`,
               end: `${dayStr}T00:00:00`,

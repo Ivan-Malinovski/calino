@@ -37,7 +37,12 @@ const stored = async (page: Page, baseURL: string): Promise<string> => {
   return Object.values(resources).find((ics) => ics.includes('UID:drag-task')) ?? ''
 }
 
-async function seed(page: Page, baseURL: string, view: '/week' | '/day') {
+async function seed(
+  page: Page,
+  baseURL: string,
+  view: '/week' | '/day' | '/month',
+  dates = 'DUE:20261103T100000'
+) {
   await clearState(page)
   await page.clock.setFixedTime(NOW)
   await page.request.post(
@@ -47,7 +52,7 @@ async function seed(page: Page, baseURL: string, view: '/week' | '/day') {
     data:
       'BEGIN:VCALENDAR\r\nVERSION:2.0\r\nBEGIN:VTODO\r\n' +
       'UID:drag-task\r\nDTSTAMP:20261103T090000Z\r\n' +
-      `SUMMARY:${TITLE}\r\nDUE:20261103T100000\r\n` +
+      `SUMMARY:${TITLE}\r\n${dates}\r\n` +
       'STATUS:NEEDS-ACTION\r\nEND:VTODO\r\nEND:VCALENDAR\r\n',
   })
   await seedAccount(page, {
@@ -110,4 +115,46 @@ test.describe('dragging a timed task', () => {
       expect(ics).not.toContain('DTSTART')
     })
   }
+
+  // Another client can give a task a start date days before it is due. The
+  // card sits in the due day's column at the start time. The week grid only
+  // does that for a start the day before: longer spans become week pills.
+  for (const [view, startDay] of [
+    ['/week', '02'],
+    ['/day', '01'],
+  ] as const) {
+    test(`${view}: a task with an earlier start date moves only as far as it was dragged`, async ({
+      page,
+      baseURL,
+    }) => {
+      await seed(page, baseURL!, view, `DTSTART:202611${startDay}T090000\r\nDUE:20261103T170000`)
+      await dragDownByOneHour(page)
+
+      await expect
+        .poll(() => stored(page, baseURL!), { timeout: 15_000 })
+        .toContain('DUE:20261103T180000')
+      expect(await stored(page, baseURL!)).toContain(`DTSTART:202611${startDay}T100000`)
+    })
+  }
+
+  test('/month: a task with an earlier start date keeps the gap', async ({ page, baseURL }) => {
+    await seed(page, baseURL!, '/month', 'DTSTART:20261102T090000\r\nDUE:20261103T170000')
+    const card = page.locator('[data-component="event-card"]', { hasText: TITLE }).first()
+    await expect(card).toBeVisible({ timeout: 15_000 })
+    const box = (await card.boundingBox())!
+    const x = box.x + box.width / 2
+    const y = box.y + box.height / 2
+    const target = (await page.locator('[data-date="2026-11-05"]').first().boundingBox())!
+    await page.mouse.move(x, y)
+    await page.mouse.down()
+    await page.mouse.move(x + 15, y, { steps: 5 })
+    await page.mouse.move(target.x + target.width / 2, target.y + target.height / 2, { steps: 20 })
+    await page.waitForTimeout(50)
+    await page.mouse.up()
+
+    await expect
+      .poll(() => stored(page, baseURL!), { timeout: 15_000 })
+      .toContain('DUE:20261105T170000')
+    expect(await stored(page, baseURL!)).toContain('DTSTART:20261104T090000')
+  })
 })

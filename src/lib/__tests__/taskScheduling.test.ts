@@ -1,6 +1,11 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest'
-import { buildTaskDragPatch, buildTaskMovePatch, taskMoveTargets } from '../taskScheduling'
+import {
+  buildTaskDragPatch,
+  buildTaskMovePatch,
+  taskMoveTargets,
+  taskStartDayForDueDay,
+} from '../taskScheduling'
 import type { CalendarEvent } from '@/types'
 
 const NOW = new Date('2026-08-12T10:00:00')
@@ -147,5 +152,46 @@ describe('buildTaskDragPatch', () => {
     expect(patch.start).toBe('2026-08-13T11:30:00')
     expect(patch.dueDate).toBe('2026-08-13T11:30:00')
     expect(patch.isAllDay).toBe(false)
+  })
+
+  // Start and due on different days: the card is in the due day's column at
+  // the start's time of day, so that is what the move is measured from.
+  const spanning = task({
+    start: '2026-08-10T09:00:00',
+    end: '2026-08-14T17:00:00',
+    dueDate: '2026-08-14T17:00:00',
+  })
+
+  it('moves a multi-day task only as far as its card travelled', () => {
+    const patch = buildTaskDragPatch(spanning, new Date(2026, 7, 14, 10, 0))
+    expect(patch.start).toBe('2026-08-10T10:00:00')
+    expect(patch.dueDate).toBe('2026-08-14T18:00:00')
+  })
+
+  it('shifts both dates when a multi-day task changes column', () => {
+    const patch = buildTaskDragPatch(spanning, new Date(2026, 7, 13, 9, 0))
+    expect(patch.start).toBe('2026-08-09T09:00:00')
+    expect(patch.dueDate).toBe('2026-08-13T17:00:00')
+  })
+
+  it('makes a multi-day all-day task due where it is dropped', () => {
+    const patch = buildTaskDragPatch(
+      task({ start: '2026-08-10', end: '2026-08-14', dueDate: '2026-08-14', isAllDay: true }),
+      new Date(2026, 7, 14, 10, 0)
+    )
+    expect(patch.start).toBe('2026-08-10T10:00:00')
+    expect(patch.dueDate).toBe('2026-08-14T10:00:00')
+  })
+})
+
+describe('taskStartDayForDueDay', () => {
+  it('keeps the gap between start and due', () => {
+    const spanning = task({ start: '2026-08-10', dueDate: '2026-08-14', isAllDay: true })
+    expect(taskStartDayForDueDay(spanning, '2026-08-17')).toBe('2026-08-13')
+    expect(taskStartDayForDueDay(spanning, '2026-08-14')).toBe('2026-08-10')
+  })
+
+  it('lands on the drop day when start and due share a day', () => {
+    expect(taskStartDayForDueDay(task(), '2026-08-20')).toBe('2026-08-20')
   })
 })

@@ -51,7 +51,7 @@ import { useCalDAV } from '@/features/caldav/hooks/useCalDAV'
 import { isWeekScopedTask, weekRangeKeys, weekScopedTasksInRange } from '@/lib/weekTasks'
 import { WeekTasksBar, WEEK_TASKS_DROP_ID } from './WeekTasksBar'
 import { safeCalDAVUpdate } from '@/lib/caldavHelpers'
-import { buildTaskDragPatch } from '@/lib/taskScheduling'
+import { buildTaskDragPatch, taskStartDayForDueDay } from '@/lib/taskScheduling'
 import { EventCard } from './EventCard'
 import WeekDayColumn from './WeekDayColumn'
 import { ContextMenu } from '@/components/common/ContextMenu'
@@ -1103,7 +1103,7 @@ export function WeekView({ dayCount = 7 }: { dayCount?: number } = {}): JSX.Elem
       let allDayUpdates: { start: string; end: string; isAllDay?: boolean; dueDate?: string }
       if (originalEvent.type === 'task') {
         allDayUpdates = {
-          start: dayStr,
+          start: taskStartDayForDueDay(originalEvent, dayStr),
           end: dayStr,
           dueDate: dayStr,
           isAllDay: true,

@@ -47,6 +47,7 @@ import {
   shiftAllDayValue,
 } from '@/lib/datetime'
 import {
+  formatMovedInstant,
   homeDayKey,
   homeMinutes,
   isHomeToday,
@@ -54,6 +55,7 @@ import {
   parseHomeWall,
   useHomeTimezone,
 } from '@/lib/homeTimezone'
+import { taskStartDayForDueDay } from '@/lib/taskScheduling'
 import { useTranslation } from 'react-i18next'
 import i18n from '@/lib/i18n'
 import { useCalendarStore } from '@/store/calendarStore'
@@ -558,13 +560,15 @@ export function CalendarGrid(): JSX.Element {
       targetDayStr = addDayKey(dayStr, -offset)
     }
 
+    const isTask = originalEvent.type === 'task'
+    // A task is dropped on its new due day; a separate start day follows it.
+    if (isTask) targetDayStr = taskStartDayForDueDay(originalEvent, dayStr)
+
     const movedMinutes = homeMinutes(originalStart)
     const hours = pad2(Math.floor(movedMinutes / 60))
     const minutes = pad2(movedMinutes % 60)
     const newStart = parseHomeWall(`${targetDayStr}T${hours}:${minutes}:00`)
     const newEnd = new Date(newStart.getTime() + durationMs)
-
-    const isTask = originalEvent.type === 'task'
 
     // For tasks, preserve the time in dueDate if it exists
     let newDueDate = dayStr
@@ -591,10 +595,14 @@ export function CalendarGrid(): JSX.Element {
     const updates = {
       start: originalEvent.isAllDay
         ? shiftAllDayValue(originalEvent.start, dayShift)
-        : newStart.toISOString(),
+        : isTask
+          ? formatMovedInstant(originalEvent.start, originalEvent.timezone, newStart)
+          : newStart.toISOString(),
       end: originalEvent.isAllDay
         ? shiftAllDayValue(originalEvent.end, dayShift)
-        : newEnd.toISOString(),
+        : isTask
+          ? formatMovedInstant(originalEvent.end, originalEvent.timezone, newEnd)
+          : newEnd.toISOString(),
       ...(isTask && { dueDate: newDueDate }),
     }
 
@@ -703,7 +711,11 @@ export function CalendarGrid(): JSX.Element {
           // filed by due date they'd read as due that Sunday. They live in the
           // row's gutter badge instead.
           !isWeekScopedTask(event) &&
-          !(hideCompletedTasksInMonthView && isClosed(event) && !holds.has(event.recurrenceMasterId ?? event.id)) &&
+          !(
+            hideCompletedTasksInMonthView &&
+            isClosed(event) &&
+            !holds.has(event.recurrenceMasterId ?? event.id)
+          ) &&
           (selectedCategoryNames.length === 0 ||
             event.categories?.some((c) => selectedCategoryNames.includes(c)))
       )
@@ -735,7 +747,15 @@ export function CalendarGrid(): JSX.Element {
             task.categories?.some((c) => selectedCategoryNames.includes(c)))
       )
     )
-  }, [numWeeks, days, events, calendars, hideCompletedTasksInMonthView, selectedCategoryNames, holds])
+  }, [
+    numWeeks,
+    days,
+    events,
+    calendars,
+    hideCompletedTasksInMonthView,
+    selectedCategoryNames,
+    holds,
+  ])
 
   // The gutter is the week numbers' column, but it also carries the week-task
   // badges. With numbers off it stays (slimmer) whenever any week task exists,
