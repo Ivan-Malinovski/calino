@@ -8,45 +8,45 @@ All notable changes to Calino will be documented in this file.
 
 ### Added
 
-- **Choose what to sync.** Pick individual calendars and address books when adding or editing a server. Unchecking one removes only the local copy.
+- **Choose what to sync.** Pick individual calendars and address books when adding or editing a server. Unchecking one removes only the local copy. Thanks to [@enoversum](https://github.com/enoversum) for the request ([#344](https://github.com/Ivan-Malinovski/calino/issues/344)).
 
-- **Desktop shortcuts and a mini calendar.** Calino Desktop can bind one shortcut to show or hide the window and another to a small popup with the month, the next seven days and quick add. No keys are assigned by default.
+- **Desktop shortcuts and a mini calendar.** Calino Desktop can bind one shortcut to show or hide the window and another to a small popup with the month, the next seven days and quick add. No keys are assigned by default. Thanks to [@enoversum](https://github.com/enoversum) for the request ([#347](https://github.com/Ivan-Malinovski/calino/issues/347), [#348](https://github.com/Ivan-Malinovski/calino/issues/348)).
 
-- More date formats, including `DD.MM.YYYY`.
+- More date formats, including `DD.MM.YYYY`. Thanks to [@enoversum](https://github.com/enoversum) for the request ([#349](https://github.com/Ivan-Malinovski/calino/issues/349)).
 
-- Korean (한국어) translation.
+- Korean (한국어) translation. Thanks to [@laskaflask](https://github.com/laskaflask) ([#356](https://github.com/Ivan-Malinovski/calino/pull/356)).
 
 ### Changed
 
 - The event preview shows dates in your chosen date format.
 
-- Journal entries are marked with their calendar's color, and the journal remembers whether you chose Month or All.
+- Journal entries are marked with their calendar's color, and the journal remembers whether you chose Month or All. Thanks to [@riblet](https://github.com/riblet) for the request ([#341](https://github.com/Ivan-Malinovski/calino/issues/341), [#342](https://github.com/Ivan-Malinovski/calino/issues/342)).
 
-- Settings text says “device” rather than “browser”, so it also fits the desktop and Android apps.
+- Settings text says “device” rather than “browser”, so it also fits the desktop and Android apps. Thanks to [@enoversum](https://github.com/enoversum) for the report ([#346](https://github.com/Ivan-Malinovski/calino/issues/346)).
 
-- New tasks default to a due time of 09:00, or the hour you right-clicked in the day or week view, and that time is when they alert. Tasks added to the week as a whole, and all-day photo imports, stay date-only.
+- New tasks default to a due time of 09:00, or the hour you right-clicked in the day or week view, and that time is when they alert. Tasks added to the week as a whole, and all-day photo imports, stay date-only. Thanks to [@karan](https://github.com/karan) ([#354](https://github.com/Ivan-Malinovski/calino/pull/354)).
 
 ### Fixed
 
-- The quick settings toggles keep their shape when a translation is long.
+- The quick settings toggles keep their shape when a translation is long. Thanks to [@enoversum](https://github.com/enoversum) for the report ([#345](https://github.com/Ivan-Malinovski/calino/issues/345)).
 
-- The time picker opens with the current time in view.
+- The time picker opens with the current time in view. Thanks to [@karan](https://github.com/karan) ([#350](https://github.com/Ivan-Malinovski/calino/pull/350)).
 
-- Moving an event between Fastmail calendars no longer fails when Fastmail reports the event's ID as already in use.
+- Moving an event between Fastmail calendars no longer fails when Fastmail reports the event's ID as already in use. Thanks to [@karan](https://github.com/karan) ([#351](https://github.com/Ivan-Malinovski/calino/pull/351)).
 
-- Chinese and Korean recurrence descriptions use singular wording for an interval of one.
+- Chinese and Korean recurrence descriptions use singular wording for an interval of one. Thanks to [@laskaflask](https://github.com/laskaflask) ([#355](https://github.com/Ivan-Malinovski/calino/pull/355)).
 
-- The German "view all" link has its arrow back, and the ICS import titles are fully translated.
+- The German "view all" link has its arrow back, and the ICS import titles are fully translated. Thanks to [@JaroxCraft](https://github.com/JaroxCraft) ([#357](https://github.com/Ivan-Malinovski/calino/pull/357)).
 
-- Birthdays and anniversaries can be entered without a year, or with only a month. Calino no longer fills in the current year, which showed an age of 0.
+- Birthdays and anniversaries can be entered without a year, or with only a month. Calino no longer fills in the current year, which showed an age of 0. Thanks to [@Passe-Sleeper](https://github.com/Passe-Sleeper) for the request ([#358](https://github.com/Ivan-Malinovski/calino/issues/358)).
 
 - Month-only dates written by other apps are no longer dropped when you save a contact.
 
 - Birthdays saved on an iPhone without a year no longer show as born in 1604.
 
-- Dragging a task in the calendar now moves its due date too, so servers such as Nextcloud no longer reject the change. A task with a separate start date keeps the gap between start and due.
+- Dragging a task in the calendar now moves its due date too, so servers such as Nextcloud no longer reject the change. A task with a separate start date keeps the gap between start and due. Thanks to [@karan](https://github.com/karan) ([#353](https://github.com/Ivan-Malinovski/calino/pull/353)).
 
-- **Tasks created in Calino notify on Android.** The due-time alarm used a form that Android CalDAV clients ignore on a task with no start time, and repeating tasks had none. Open tasks with a due time now get one that follows the due date, and older Calino alarms are rewritten on the next save. Date-only tasks still get no alarm, so nothing fires at midnight.
+- **Tasks created in Calino notify on Android.** The due-time alarm used a form that Android CalDAV clients ignore on a task with no start time, and repeating tasks had none. Open tasks with a due time now get one that follows the due date, and older Calino alarms are rewritten on the next save. Date-only tasks still get no alarm, so nothing fires at midnight. Thanks to [@karan](https://github.com/karan) ([#354](https://github.com/Ivan-Malinovski/calino/pull/354)).
 
 ## [0.45.0] - 2026-12-19
 
@@ -68,9 +68,9 @@ See your schedule, free time, tasks, journal and a preview of tomorrow in one pl
 
 - **Review offline sync conflicts from the sidebar.** Compare your changes with the server copy and choose which to keep, even for a task or event you deleted offline. If the server copy changes again during review, Calino asks you to review it again before overwriting it (#340).
 
-- Cancel and reopen tasks, individual occurrences or whole series without deleting them (#311). Rolling calendars support whole-series cancellation only.
+- Cancel and reopen tasks, individual occurrences or whole series without deleting them (#311). Rolling calendars support whole-series cancellation only. Thanks to [@anonymousduplex943](https://github.com/anonymousduplex943) for the request.
 
-- Deployments can hide or alias attendee suggestions in runtime configuration without rewriting typed addresses (#250).
+- Deployments can hide or alias attendee suggestions in runtime configuration without rewriting typed addresses (#250). Thanks to [@caewa](https://github.com/caewa) for the request.
 
 - **The day and week grids highlight half-hour slots.** Hovering an empty time slot highlights the 30 minutes under the pointer instead of the whole hour, and clicking or dragging there starts the new event at :00 or :30, as Google Calendar does.
 
@@ -94,9 +94,9 @@ See your schedule, free time, tasks, journal and a preview of tomorrow in one pl
 
 - Add an event on an empty Agenda day or expand a free range to pick a date. Free ranges count both endpoints, and adding from an empty month uses the selected date instead of today.
 
-- Store calendar events and contacts in IndexedDB to keep large accounts and offline edits across reloads (#336).
+- Store calendar events and contacts in IndexedDB to keep large accounts and offline edits across reloads (#336). Thanks to [@LennZone](https://github.com/LennZone) for the report.
 
-- Settings sync works with Baïkal on PostgreSQL (#337). DAV diagnostics now warn if a test event or contact could not be removed.
+- Settings sync works with Baïkal on PostgreSQL (#337). DAV diagnostics now warn if a test event or contact could not be removed. Thanks to [@LennZone](https://github.com/LennZone) for the report.
 
 - Turning off notifications clears pending Android reminders.
 
@@ -521,7 +521,7 @@ attaches the native Android app, which I'd like you to try.
 - **The configured default view is respected**
   ([#183](https://github.com/Ivan-Malinovski/calino/pull/183)). Opening the
   app root or tapping the header's home button now goes to the view you chose
-  as your default.
+  as your default. Thanks to [@gbPagano](https://github.com/gbPagano).
 - Events that end at midnight stay on their start day instead of spilling
   onto the next one.
 - In month view, the title of an event spanning several days is no longer
@@ -637,7 +637,7 @@ The other APK, `calino-v0.34.0.apk`, is the regular Calino app.
   `tsdav` bump to 2.3.3 treats that response shape as "no results", which is
   the remaining half of the fix started in
   [#135](https://github.com/Ivan-Malinovski/calino/pull/135). Thanks to
-  [@josephsellers](https://github.com/josephsellers) in
+  [@sllrs](https://github.com/sllrs) in
   [#170](https://github.com/Ivan-Malinovski/calino/pull/170).
 
 ### Internal
@@ -667,7 +667,7 @@ This is primarily a polish and reliability release. Calino is still evolving, bu
   upgrade — open the subscription in Settings → Sync → Edit if you wanted
   those alarms. The event form and preview no longer show reminder chips
   that will not fire. Android may still ring a previously mirrored alarm
-  until Calino next opens and rewrites the device calendar.
+  until Calino next opens and rewrites the device calendar. Thanks to [@sllrs](https://github.com/sllrs) ([#168](https://github.com/Ivan-Malinovski/calino/pull/168)).
 
 ### Added
 
@@ -675,7 +675,7 @@ This is primarily a polish and reliability release. Calino is still evolving, bu
   Remove: Edit reopens the subscribe modal so you can fix a name, URL,
   colour, refresh interval, proxy, or the mute toggle without deleting and
   re-adding. Changing the URL re-fetches into the same calendar. Preconfigured
-  feeds keep their URL locked.
+  feeds keep their URL locked. Thanks to [@sllrs](https://github.com/sllrs) ([#168](https://github.com/Ivan-Malinovski/calino/pull/168)).
 
 ### Fixed
 
@@ -685,7 +685,7 @@ This is primarily a polish and reliability release. Calino is still evolving, bu
   snapshot still carrying that dead ETag, so it 412'd by construction — and
   that doomed request consumed the one stale-ETag recovery attempt the retry
   gets. The retry now sends the ETag the local store holds for the resource,
-  falling back to the snapshot only when the event is gone from the store.
+  falling back to the snapshot only when the event is gone from the store. Thanks to [@nSimonFR-ai](https://github.com/nSimonFR-ai) ([#169](https://github.com/Ivan-Malinovski/calino/pull/169)).
 
 ## [0.33.4] - 2026-09-14
 
@@ -775,9 +775,9 @@ This is primarily a polish and reliability release. Calino is still evolving, bu
 
 ### Added
 
-- **Catppuccin light** — the existing Catppuccin dark theme (Mocha) now has a Latte companion under the same name, so Light/Dark/System can stay on Catppuccin. The accent picker maps the same seven colours onto each flavour. Thanks to [@josephsellers](https://github.com/josephsellers) in [#141](https://github.com/Ivan-Malinovski/calino/pull/141).
+- **Catppuccin light** — the existing Catppuccin dark theme (Mocha) now has a Latte companion under the same name, so Light/Dark/System can stay on Catppuccin. The accent picker maps the same seven colours onto each flavour. Thanks to [@sllrs](https://github.com/sllrs) in [#141](https://github.com/Ivan-Malinovski/calino/pull/141).
 
-- **Calendar day favicon** — the browser tab icon now shows today's local calendar day and updates automatically at midnight. Native apps continue to use the packaged app icon. Contributed by [@josephsellers](https://github.com/josephsellers) in [#138](https://github.com/Ivan-Malinovski/calino/pull/138), addressing the behaviour discussed in [#136](https://github.com/Ivan-Malinovski/calino/issues/136).
+- **Calendar day favicon** — the browser tab icon now shows today's local calendar day and updates automatically at midnight. Native apps continue to use the packaged app icon. Contributed by [@sllrs](https://github.com/sllrs) in [#138](https://github.com/Ivan-Malinovski/calino/pull/138), addressing the behaviour discussed in [#136](https://github.com/Ivan-Malinovski/calino/issues/136).
 
 ### Fixed
 
@@ -816,7 +816,7 @@ This is primarily a polish and reliability release. Calino is still evolving, bu
   successful event-like records are retained, while deletion reconciliation
   and cursor advancement wait until all requested components succeed. This
   resolves [#134](https://github.com/Ivan-Malinovski/calino/issues/134). Thanks
-  to [@josephsellers](https://github.com/josephsellers) for [#135](https://github.com/Ivan-Malinovski/calino/pull/135).
+  to [@sllrs](https://github.com/sllrs) for [#135](https://github.com/Ivan-Malinovski/calino/pull/135).
 
 ## [0.31.1] - 2026-08-24
 
@@ -1397,6 +1397,29 @@ This is primarily a polish and reliability release. Calino is still evolving, bu
 ### Fixed
 
 - **Mobile split-view day panel now stays in sync with the sidebar** — the bottom day panel in month view's mobile split layout tracked its own local state instead of the shared current date, so picking a day in the sidebar while another day was already open had no effect. Closes [#46](https://github.com/Ivan-Malinovski/calino/issues/46).
+
+## [0.22.3] - 2026-07-13
+
+### Added
+
+- Pick a calendar's color from a palette or a custom picker — the sidebar's calendar color dot now opens a small picker with five preset colors plus a full custom-color swatch, instead of cycling through colors one click at a time. Changing the color of a CalDAV-linked calendar also pushes the update to the server. (#40, thanks [@gbPagano](https://github.com/gbPagano)!)
+
+### Fixed
+
+- Deletions from another CalDAV app now sync to Calino — deleting an event, task, or an entire calendar in another CalDAV client (e.g. DAVx5, Fossify)
+  wasn't propagating: the item just stayed around in Calino indefinitely. Calino now compares the full server listing against what's stored locally and
+  removes anything no longer present, while protecting any of your own pending edits and refusing to delete anything if the server's listing comes back
+  incomplete or fails to parse — so a flaky sync can't wipe out your calendar. Closes #39. (#41, thanks [@gbPagano](https://github.com/gbPagano)!)
+- Recurring events sync reliably with Radicale and similar servers — creating, updating, or deleting an individual instance of a recurring event could
+  fail on some CalDAV servers because of unsafe characters in the generated filename; filenames are now consistently encoded. (#45, thanks [@gbPagano](https://github.com/gbPagano)!)
+- Changing an event's start date keeps its original duration — moving the start date of an overnight event (e.g. 11pm–1am) forward could push the end time
+  before the start time, silently disabling Save. The end date now shifts by the same number of days as the start date, preserving the event's span. Closes
+  #44.
+
+### Contributors
+
+Thanks to [@gbPagano](https://github.com/gbPagano) (Guilherme Pagano) for three more contributions this release — a new color picker, CalDAV deletion sync, and Radicale compatibility
+  fixes.
 
 ## [0.22.2] - 2026-07-12
 
