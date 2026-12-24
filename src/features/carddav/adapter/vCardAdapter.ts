@@ -711,6 +711,39 @@ function parseVCardDate(dateStr: string | null): string | null {
   return null
 }
 
+/**
+ * Apple writes a date with no known year as a placeholder year (1604) marked
+ * with `X-APPLE-OMIT-YEAR`. Returns that year, if the property carries it.
+ */
+function appleOmittedYear(vcard: string, property: 'BDAY' | 'ANNIVERSARY'): string | null {
+  const pattern = `^(?:[\\w-]+\\.)?${property};[^:\r\n]*X-APPLE-OMIT-YEAR=(\\d{4})`
+  return new RegExp(pattern, 'im').exec(vcard)?.[1] ?? null
+}
+
+function parseContactDateProperty(
+  vcard: string,
+  lines: string[],
+  property: 'BDAY' | 'ANNIVERSARY'
+): string | null {
+  const date = parseVCardDate(extractProperty(lines, property))
+  const omitted = appleOmittedYear(vcard, property)
+  return omitted && date?.startsWith(`${omitted}-`) ? `--${date.slice(5)}` : date
+}
+
+/** One BDAY/ANNIVERSARY line, keeping Apple's form if the card arrived in it. */
+function contactDateLine(
+  property: 'BDAY' | 'ANNIVERSARY',
+  date: string,
+  rawVCard: string | undefined
+): string | null {
+  const omitted = rawVCard ? appleOmittedYear(rawVCard, property) : null
+  if (omitted && /^--\d{2}-\d{2}$/.test(date)) {
+    return `${property};X-APPLE-OMIT-YEAR=${omitted}:${omitted}-${date.slice(2)}`
+  }
+  const value = formatVCardDate(date)
+  return value && `${property}:${value}`
+}
+
 function formatVCardDate(dateStr: string): string | null {
   if (!dateStr) return null
 
@@ -848,8 +881,8 @@ export function parseVCard(
   const ims = extractIMs(lines)
 
   // Parse dates
-  const birthday = parseVCardDate(extractProperty(lines, 'BDAY'))
-  const anniversary = parseVCardDate(extractProperty(lines, 'ANNIVERSARY'))
+  const birthday = parseContactDateProperty(vCardString, lines, 'BDAY')
+  const anniversary = parseContactDateProperty(vCardString, lines, 'ANNIVERSARY')
 
   // Parse gender
   const gender = extractProperty(lines, 'GENDER') || ''
@@ -1073,18 +1106,14 @@ export function contactToVCard(contact: Contact, targetVersion: '3.0' | '4.0' = 
 
   // Birthday
   if (contact.birthday) {
-    const bday = formatVCardDate(contact.birthday)
-    if (bday) {
-      lines.push(`BDAY:${bday}`)
-    }
+    const line = contactDateLine('BDAY', contact.birthday, contact.rawVCard)
+    if (line) lines.push(line)
   }
 
   // Anniversary
   if (contact.anniversary) {
-    const ann = formatVCardDate(contact.anniversary)
-    if (ann) {
-      lines.push(`ANNIVERSARY:${ann}`)
-    }
+    const line = contactDateLine('ANNIVERSARY', contact.anniversary, contact.rawVCard)
+    if (line) lines.push(line)
   }
 
   // Gender

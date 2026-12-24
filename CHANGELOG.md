@@ -18,6 +18,8 @@ All notable changes to Calino will be documented in this file.
 
 - Month-only dates written by other apps are no longer dropped when you save a contact.
 
+- Birthdays saved on an iPhone without a year no longer show as born in 1604.
+
 ## [0.45.0] - 2026-12-19
 
 ### Meet Today

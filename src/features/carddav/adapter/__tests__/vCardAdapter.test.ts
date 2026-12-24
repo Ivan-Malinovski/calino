@@ -1763,3 +1763,25 @@ describe('month-only birthdays (#358)', () => {
     expect(contactToVCard(contact)).toContain(`BDAY:${value}`)
   })
 })
+
+describe("Apple's year-less birthdays (#358)", () => {
+  const line = 'BDAY;X-APPLE-OMIT-YEAR=1604:1604-03-15'
+  const parse = () =>
+    parseVCard(
+      `BEGIN:VCARD\r\nVERSION:3.0\r\nFN:Ada\r\n${line}\r\nEND:VCARD`,
+      ADDRESS_BOOK_ID,
+      ACCOUNT_ID
+    )!
+
+  it('reads the placeholder year as no year and writes the same form back', () => {
+    const contact = parse()
+    expect(contact.birthday).toBe('--03-15')
+    expect(contactToVCard(contact, '3.0')).toContain(line)
+  })
+
+  it('writes an ordinary date once a year is added', () => {
+    const saved = contactToVCard({ ...parse(), birthday: '1985-03-15' }, '3.0')
+    expect(saved).toContain('BDAY:19850315')
+    expect(saved).not.toContain('X-APPLE-OMIT-YEAR')
+  })
+})
