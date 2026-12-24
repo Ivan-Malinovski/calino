@@ -117,7 +117,13 @@
     "addAMember": "添加成员…",
     "extendedDataXml": "扩展数据（XML）",
     "xmlDataPlaceholder": "XML 数据（RFC 6350 §6.3.1）…",
-    "newContact": "新建联系人"
+    "newContact": "新建联系人",
+    "dateMonth": "月",
+    "dateDay": "日",
+    "dateYear": "年",
+    "dateYearUnknown": "未知",
+    "dateInvalid": "请选择月份，年份请填写四位数字或留空。",
+    "dateNeedsDayOrYear": "此通讯录要求月份同时带有日期或年份。"
   },
   "import": {
     "title": "导入联系人",

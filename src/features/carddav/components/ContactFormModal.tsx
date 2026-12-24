@@ -6,6 +6,8 @@ import type { Contact } from '../types'
 import { Modal } from '@/components/common/Modal'
 import { ContactFormFields } from './ContactFormFields'
 import { deriveDisplayName } from '../adapter/vCardAdapter'
+import { parseContactDate } from '../lib/contactDates'
+import { getAccountById } from '@/features/caldav/sync/accountStorage'
 import eventModalStyles from '@/features/calendar/components/EventModal.module.css'
 import styles from './ContactFormModal.module.css'
 
@@ -63,6 +65,7 @@ export function ContactFormModal({
   const [formState, setFormState] = useState<Partial<Contact>>(EMPTY_CONTACT)
   const [title, setTitle] = useState('')
   const [isSaving, setIsSaving] = useState(false)
+  const [dateError, setDateError] = useState<string | null>(null)
   const isSavingRef = useRef(false)
 
   // Initialize form state when modal opens or contact changes
@@ -71,6 +74,7 @@ export function ContactFormModal({
       // Clear the double-submit latch from the previous save
       isSavingRef.current = false
       setIsSaving(false)
+      setDateError(null)
 
       if (contact) {
         setFormState({ ...contact })
@@ -143,6 +147,22 @@ export function ContactFormModal({
       setTitle(t('form.newContact'))
       return false
     }
+
+    const isJmap = getAccountById(contact?.accountId ?? accountId)?.protocol === 'jmap'
+    for (const date of [formState.birthday, formState.anniversary]) {
+      if (!date) continue
+      const parts = parseContactDate(date)
+      if (!parts) {
+        setDateError(t('form.dateInvalid'))
+        return false
+      }
+      // JSContact cannot hold a month on its own (RFC 9553 PartialDate).
+      if (isJmap && parts.day === undefined && parts.year === undefined) {
+        setDateError(t('form.dateNeedsDayOrYear'))
+        return false
+      }
+    }
+    setDateError(null)
 
     const now = new Date().toISOString()
 
@@ -252,6 +272,12 @@ export function ContactFormModal({
       <div className={styles.body}>
         <ContactFormFields value={formState} onChange={setFormState} />
       </div>
+
+      {dateError && (
+        <p className={styles.formError} role="alert">
+          {dateError}
+        </p>
+      )}
 
       {/* Footer */}
       <div className={styles.footer}>

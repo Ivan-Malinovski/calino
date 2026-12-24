@@ -4,11 +4,29 @@ All notable changes to Calino will be documented in this file.
 
 ## [Unreleased]
 
+### Added
+
+- Korean (한국어) translation.
+
+### Changed
+
+- New tasks default to a due time of 09:00, or the hour you right-clicked in the day or week view, and that time is when they alert. Tasks added to the week as a whole, and all-day photo imports, stay date-only.
+
 ### Fixed
 
-- **Tasks created in Calino notify on Android.** The due-time `VALARM` used an absolute UTC trigger, which Android CalDAV clients ignore on a task with no start time; date-only and repeating tasks had no alarm at all. Calino now writes a `TRIGGER;RELATED=END:PT0S` alarm that follows the due date for every open task with one, and rewrites its older alarms on the next save.
+- Chinese and Korean recurrence descriptions use singular wording for an interval of one.
 
-- **New tasks default to a date and time.** The due time becomes the task's alert time; a task started by right-clicking an hour in the day or week grid uses that hour. Date-only and week-scoped tasks keep their all-day form.
+- The German "view all" link has its arrow back, and the ICS import titles are fully translated.
+
+- Birthdays and anniversaries can be entered without a year, or with only a month. Calino no longer fills in the current year, which showed an age of 0.
+
+- Month-only dates written by other apps are no longer dropped when you save a contact.
+
+- Birthdays saved on an iPhone without a year no longer show as born in 1604.
+
+- Dragging a task in the calendar now moves its due date too, so servers such as Nextcloud no longer reject the change. A task with a separate start date keeps the gap between start and due.
+
+- **Tasks created in Calino notify on Android.** The due-time alarm used a form that Android CalDAV clients ignore on a task with no start time, and repeating tasks had none. Open tasks with a due time now get one that follows the due date, and older Calino alarms are rewritten on the next save. Date-only tasks still get no alarm, so nothing fires at midnight.
 
 ## [0.45.0] - 2026-12-19
 

@@ -40,12 +40,14 @@ import {
   toEventInstant,
 } from '@/lib/datetime'
 import {
+  formatMovedInstant,
   homeDayKey,
   homeMinutes,
   movedDueValue,
   parseHomeWall,
   useHomeTimezone,
 } from '@/lib/homeTimezone'
+import { taskStartDayForDueDay } from '@/lib/taskScheduling'
 import { useTranslation } from 'react-i18next'
 import i18n from '@/lib/i18n'
 import { safeCalDAVUpdate } from '@/lib/caldavHelpers'
@@ -258,10 +260,10 @@ const NEST_BLOCK_LABEL: Record<NestBlock, string> = {
 function isRepeating(event: CalendarEvent): boolean {
   return Boolean(
     event.recurrence ||
-      event.rruleString ||
-      event.recurrenceId ||
-      event.occurrenceMasterId ||
-      extractOriginalEventId(event.id)
+    event.rruleString ||
+    event.recurrenceId ||
+    event.occurrenceMasterId ||
+    extractOriginalEventId(event.id)
   )
 }
 
@@ -448,7 +450,8 @@ export function AgendaView({ embedded = false }: { embedded?: boolean } = {}): J
   const agendaCollision = useMemo(
     () =>
       liveRowCollision(
-        (id) => (String(id).startsWith('agenda-task:') ? String(id).slice('agenda-task:'.length) : null),
+        (id) =>
+          String(id).startsWith('agenda-task:') ? String(id).slice('agenda-task:'.length) : null,
         dragPointer,
         rectIntersection
       ),
@@ -484,7 +487,10 @@ export function AgendaView({ embedded = false }: { embedded?: boolean } = {}): J
   const monthKey = currentDate.slice(0, 7)
   const monthChangeMotion = useDateChangeMotion(monthKey)
 
-  const isCurrentMonthView = useMemo(() => homeDayKey(new Date()).slice(0, 7) === monthKey, [monthKey])
+  const isCurrentMonthView = useMemo(
+    () => homeDayKey(new Date()).slice(0, 7) === monthKey,
+    [monthKey]
+  )
 
   const handleEventClick = (e: React.MouseEvent, event: CalendarEvent): void => {
     if (e.button === 2) return
@@ -649,10 +655,12 @@ export function AgendaView({ embedded = false }: { embedded?: boolean } = {}): J
         : originalEvent.start,
       originalEvent.timezone
     )
-    const sourceDate = originalEvent.isAllDay
-      ? allDayKey(originalEvent.start)
-      : homeDayKey(sourceInstant)
     const isTask = originalEvent.type === 'task'
+    const sourceDate = originalEvent.isAllDay
+      ? allDayKey((isTask && originalEvent.dueDate) || originalEvent.start)
+      : homeDayKey(sourceInstant)
+    // A task is dropped on its new due day; a separate start day follows it.
+    const startDay = isTask ? taskStartDayForDueDay(originalEvent, dayStr) : dayStr
     const shouldPromoteTask = isTask && Boolean(originalEvent.parentTaskId)
     if (sourceDate === dayStr && !shouldPromoteTask) return
 
@@ -661,9 +669,9 @@ export function AgendaView({ embedded = false }: { embedded?: boolean } = {}): J
     const durationMs = originalEnd.getTime() - originalStart.getTime()
     const movedMinutes = homeMinutes(originalStart)
     const newStart = originalEvent.isAllDay
-      ? parseISO(`${dayStr}T00:00:00`)
+      ? parseISO(`${startDay}T00:00:00`)
       : parseHomeWall(
-          `${dayStr}T${pad2(Math.floor(movedMinutes / 60))}:${pad2(movedMinutes % 60)}:00`
+          `${startDay}T${pad2(Math.floor(movedMinutes / 60))}:${pad2(movedMinutes % 60)}:00`
         )
     const newEnd = new Date(newStart.getTime() + durationMs)
     let newDueDate = dayStr
@@ -687,10 +695,14 @@ export function AgendaView({ embedded = false }: { embedded?: boolean } = {}): J
     const updates: Partial<CalendarEvent> = {
       start: originalEvent.isAllDay
         ? shiftAllDayValue(originalEvent.start, dayShift)
-        : newStart.toISOString(),
+        : isTask
+          ? formatMovedInstant(originalEvent.start, originalEvent.timezone, newStart)
+          : newStart.toISOString(),
       end: originalEvent.isAllDay
         ? shiftAllDayValue(originalEvent.end, dayShift)
-        : newEnd.toISOString(),
+        : isTask
+          ? formatMovedInstant(originalEvent.end, originalEvent.timezone, newEnd)
+          : newEnd.toISOString(),
       ...(isTask ? { dueDate: newDueDate, parentTaskId: undefined } : {}),
     }
 
@@ -1116,7 +1128,9 @@ export function AgendaView({ embedded = false }: { embedded?: boolean } = {}): J
                                       <AgendaDraggableItem
                                         event={event}
                                         className={`${styles.agendaTask} ${
-                                          event.completed || event.taskStatus === 'CANCELLED' ? styles.agendaTaskCompleted : ''
+                                          event.completed || event.taskStatus === 'CANCELLED'
+                                            ? styles.agendaTaskCompleted
+                                            : ''
                                         }`}
                                         dataComponent="agenda-task"
                                         accentColor={getEventBarColor(event)}
@@ -1170,15 +1184,20 @@ export function AgendaView({ embedded = false }: { embedded?: boolean } = {}): J
                                             </span>
                                             <button
                                               type="button"
-                                              className={styles.agendaTaskIcon} data-status={event.taskStatus}
+                                              className={styles.agendaTaskIcon}
+                                              data-status={event.taskStatus}
                                               role="checkbox"
                                               aria-checked={!!event.completed}
-                                              aria-label={event.taskStatus === 'CANCELLED' ? t('ui.task.reopen') : t(
-                                                event.completed
-                                                  ? 'modals.eventPreview.markIncomplete'
-                                                  : 'modals.eventPreview.markComplete',
-                                                { title: event.title }
-                                              )}
+                                              aria-label={
+                                                event.taskStatus === 'CANCELLED'
+                                                  ? t('ui.task.reopen')
+                                                  : t(
+                                                      event.completed
+                                                        ? 'modals.eventPreview.markIncomplete'
+                                                        : 'modals.eventPreview.markComplete',
+                                                      { title: event.title }
+                                                    )
+                                              }
                                               onPointerDown={(e) => e.stopPropagation()}
                                               onClick={(e) => {
                                                 // The whole card opens the task; the
@@ -1196,7 +1215,13 @@ export function AgendaView({ embedded = false }: { embedded?: boolean } = {}): J
                                                 strokeLinejoin="round"
                                                 aria-hidden="true"
                                               >
-                                                <path d={event.taskStatus === 'CANCELLED' ? 'M2 12L12 2' : 'M3 7.5l2.5 2.5L11 4'} />
+                                                <path
+                                                  d={
+                                                    event.taskStatus === 'CANCELLED'
+                                                      ? 'M2 12L12 2'
+                                                      : 'M3 7.5l2.5 2.5L11 4'
+                                                  }
+                                                />
                                               </svg>
                                             </button>
                                             <button
@@ -1353,7 +1378,8 @@ export function AgendaView({ embedded = false }: { embedded?: boolean } = {}): J
                   const isPast = (() => {
                     if (fadePastDaysInAgenda === 'never') return false
                     const isDayPast =
-                      format(group.days[group.days.length - 1], 'yyyy-MM-dd') < homeDayKey(new Date())
+                      format(group.days[group.days.length - 1], 'yyyy-MM-dd') <
+                      homeDayKey(new Date())
                     if (!isDayPast) return false
                     if (fadePastDaysInAgenda === 'all') return true
                     return isCurrentMonthView

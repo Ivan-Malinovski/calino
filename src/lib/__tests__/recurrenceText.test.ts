@@ -41,6 +41,25 @@ describe('localised recurrence descriptions', () => {
     )
   })
 
+  it('translates recurrence descriptions into Korean', async () => {
+    await setLanguage('ko')
+    expect(describeRecurrenceRule(makeRule({ frequency: 'weekly', interval: 2 }))).toBe('2주마다')
+    expect(
+      describeRecurrenceRule(
+        makeRule({ frequency: 'monthly', interval: 2, byWeekday: [1], byDayOrdinals: [1] })
+      )
+    ).toBe('2개월마다 첫째 월요일')
+    expect(describeRecurrenceRule(makeRule({ frequency: 'daily', interval: 2, count: 3 }))).toBe(
+      '2일마다, 총 3회'
+    )
+  })
+
+  it('uses singular interval wording in single-plural-category languages', async () => {
+    await setLanguage('zh')
+    expect(describeRecurrenceRule(makeRule({ frequency: 'daily' }))).toBe('每天')
+    expect(describeRecurrenceRule(makeRule({ frequency: 'weekly', interval: 2 }))).toBe('每 2 周')
+  })
+
   it('keeps the English output unchanged', async () => {
     expect(
       describeRecurrenceRule(makeRule({ frequency: 'weekly', byWeekday: [1, 3], count: 5 }))

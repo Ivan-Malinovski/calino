@@ -51,6 +51,7 @@ import { useCalDAV } from '@/features/caldav/hooks/useCalDAV'
 import { isWeekScopedTask, weekRangeKeys, weekScopedTasksInRange } from '@/lib/weekTasks'
 import { WeekTasksBar, WEEK_TASKS_DROP_ID } from './WeekTasksBar'
 import { safeCalDAVUpdate } from '@/lib/caldavHelpers'
+import { buildTaskDragPatch, taskStartDayForDueDay } from '@/lib/taskScheduling'
 import { EventCard } from './EventCard'
 import WeekDayColumn from './WeekDayColumn'
 import { ContextMenu } from '@/components/common/ContextMenu'
@@ -86,7 +87,7 @@ import { filterTasksByCollapsedAncestors } from '@/lib/taskTree'
 import { useTaskCollapse } from '../hooks/useTaskCollapse'
 import { useTranslation } from 'react-i18next'
 import { HomeZoneLabel } from './HomeZoneLabel'
-import i18n from '@/lib/i18n'
+import i18n, { currentLanguage } from '@/lib/i18n'
 import { setWeekWindowStart, useWeekWindowStart } from '../weekWindow'
 
 const BASE_HOUR_HEIGHT = 60
@@ -1035,8 +1036,8 @@ export function WeekView({ dayCount = 7 }: { dayCount?: number } = {}): JSX.Elem
         return
       }
       const weekUpdates = {
-        start: `${weekKeys.startKey}T00:00:00`,
-        end: `${weekKeys.dueKey}T23:59:59`,
+        start: weekKeys.startKey,
+        end: weekKeys.dueKey,
         dueDate: weekKeys.dueKey,
         isAllDay: true,
       }
@@ -1074,7 +1075,7 @@ export function WeekView({ dayCount = 7 }: { dayCount?: number } = {}): JSX.Elem
       const timeStr = `${String(Math.floor(minute / 60)).padStart(2, '0')}:${String(minute % 60).padStart(2, '0')}`
       const stamp = isHeader ? `${dayStr}T00:00:00` : `${dayStr}T${timeStr}:00`
       const taskUpdates = isHeader
-        ? { start: stamp, end: `${dayStr}T23:59:59`, dueDate: dayStr, isAllDay: true }
+        ? { start: dayStr, end: dayStr, dueDate: dayStr, isAllDay: true }
         : { start: stamp, end: stamp, dueDate: stamp, isAllDay: false }
       storeUpdateEvent(activeId, taskUpdates)
       await safeCalDAVUpdate(
@@ -1102,8 +1103,8 @@ export function WeekView({ dayCount = 7 }: { dayCount?: number } = {}): JSX.Elem
       let allDayUpdates: { start: string; end: string; isAllDay?: boolean; dueDate?: string }
       if (originalEvent.type === 'task') {
         allDayUpdates = {
-          start: `${dayStr}T00:00:00`,
-          end: `${dayStr}T23:59:59`,
+          start: taskStartDayForDueDay(originalEvent, dayStr),
+          end: dayStr,
           dueDate: dayStr,
           isAllDay: true,
         }
@@ -1137,7 +1138,9 @@ export function WeekView({ dayCount = 7 }: { dayCount?: number } = {}): JSX.Elem
         originalEvent.calendarId,
         { ...originalEvent, ...allDayUpdates },
         allDayUpdates,
-        i18n.t('errors:ui.dragSync.event')
+        originalEvent.type === 'task'
+          ? i18n.t('errors:ui.dragSync.task')
+          : i18n.t('errors:ui.dragSync.event')
       )
       return
     }
@@ -1154,6 +1157,38 @@ export function WeekView({ dayCount = 7 }: { dayCount?: number } = {}): JSX.Elem
     // if some other code path triggers a drop on a recurring event, refuse
     // rather than silently moving the whole series.
     if (originalEvent.recurrence || originalEvent.rruleString) return
+
+    // A task's card sits at its DUE, so moving it must move DUE (and shift
+    // DTSTART by the same delta); writing only start leaves DUE behind and a
+    // VTODO with DUE before DTSTART, which strict servers reject with 415.
+    if (originalEvent.type === 'task') {
+      const originalStart = toEventInstant(originalEvent.start, originalEvent.timezone)
+      const newStart = originalEvent.isAllDay
+        ? parseHomeWall(`${dayStr}T${hourStr}`)
+        : instantFromHomeMinutes(
+            dayStr,
+            snapMinuteOfDay(homeMinutes(originalStart), delta.y, hourHeight)
+          )
+      const taskUpdates = buildTaskDragPatch(originalEvent, newStart)
+      if (shouldDuplicate) {
+        duplicateEventWithSync({
+          eventId: originalEvent.id,
+          addCopySuffix: false,
+          updates: taskUpdates,
+          createCalDAVEvent,
+        })
+        return
+      }
+      storeUpdateEvent(activeId, taskUpdates)
+      await safeCalDAVUpdate(
+        caldavUpdateEvent,
+        originalEvent.calendarId,
+        { ...originalEvent, ...taskUpdates },
+        taskUpdates,
+        i18n.t('errors:ui.dragSync.task')
+      )
+      return
+    }
 
     // Dragging an all-day event into the timed grid turns it into a regular
     // timed event: default it to a 1-hour block. Otherwise preserve duration.
@@ -1593,8 +1628,16 @@ export function WeekView({ dayCount = 7 }: { dayCount?: number } = {}): JSX.Elem
             '--day-scale': dayScale,
             // The dual gutter needs room for two labels. On phones the day
             // columns are already only 28vw, so it gets a tighter budget than
-            // on desktop rather than eating a quarter of the screen.
-            '--time-gutter-width': isDualTz ? (isMobile ? '72px' : '90px') : '45px',
+            // on desktop rather than eating a quarter of the screen. Korean
+            // 12-hour labels ("오후 12시") also need a slightly wider gutter.
+            '--time-gutter-width': (() => {
+              const wideKorean12h = timeFormat === '12h' && currentLanguage() === 'ko'
+              if (isDualTz) {
+                if (isMobile) return wideKorean12h ? '84px' : '72px'
+                return wideKorean12h ? '104px' : '90px'
+              }
+              return wideKorean12h ? '56px' : '45px'
+            })(),
           } as React.CSSProperties
         }
         {...bind}

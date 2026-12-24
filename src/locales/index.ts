@@ -139,6 +139,26 @@ const loaders: Record<Exclude<Language, 'en'>, () => Promise<LocaleResources>> =
       commands: commands.default,
     }
   },
+  ko: async () => {
+    const [common, calendar, settings, contacts, caldav, errors, commands] = await Promise.all([
+      import('./ko/common.json'),
+      import('./ko/calendar.json'),
+      import('./ko/settings.json'),
+      import('./ko/contacts.json'),
+      import('./ko/caldav.json'),
+      import('./ko/errors.json'),
+      import('./ko/commands.json'),
+    ])
+    return {
+      common: common.default,
+      calendar: calendar.default,
+      settings: settings.default,
+      contacts: contacts.default,
+      caldav: caldav.default,
+      errors: errors.default,
+      commands: commands.default,
+    }
+  },
   nl: async () => {
     const [common, calendar, settings, contacts, caldav, errors, commands] = await Promise.all([
       import('./nl/common.json'),

@@ -106,6 +106,22 @@ export function storedDayKey(iso: string, timezone?: string, isAllDay?: boolean)
   return homeDayKey(toEventInstant(iso, timezone))
 }
 
+/**
+ * Format `instant` as the stored value for a field whose previous value was
+ * `original`, keeping its shape: TZID wall clock, UTC `Z`, or floating home
+ * wall clock. A drag must not relabel a floating task as UTC (or vice versa).
+ */
+export function formatMovedInstant(
+  original: string,
+  timezone: string | undefined,
+  instant: Date
+): string {
+  const iso = instant.toISOString()
+  if (timezone) return toZoneWallClock(iso, timezone)
+  if (isInstantString(original)) return iso
+  return formatHome(instant, "yyyy-MM-dd'T'HH:mm:ss")
+}
+
 /** Due string after a drag. Keeps TZID wall-clock, `Z`, or floating shape so the next sync does not relabel it. */
 export function movedDueValue(
   originalDue: string,
@@ -113,11 +129,8 @@ export function movedDueValue(
   dayStr: string,
   homeTime: string
 ): string {
-  const wall = `${dayStr}T${homeTime}`
-  const instant = parseHomeWall(wall).toISOString()
-  if (timezone) return toZoneWallClock(instant, timezone)
-  if (isInstantString(originalDue)) return instant
-  return wall
+  const instant = parseHomeWall(`${dayStr}T${homeTime}`)
+  return formatMovedInstant(originalDue, timezone, instant)
 }
 
 /** Midnight at the start of a `yyyy-MM-dd` day in the home zone. */

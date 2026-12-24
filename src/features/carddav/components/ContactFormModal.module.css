@@ -521,3 +521,17 @@ textarea.textarea {
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+/* Birthday / anniversary: month, day, optional year. */
+.dateParts {
+  display: grid;
+  grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr) minmax(0, 1.2fr);
+  gap: 6px;
+}
+
+.formError {
+  margin: 0;
+  padding: 8px 20px 0;
+  font-size: 12px;
+  color: var(--color-error);
+}

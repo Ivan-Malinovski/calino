@@ -54,6 +54,13 @@ const resourceLoaders: Record<Language, () => Promise<HeadlessResources>> = {
     ])
     return { common: common.default, errors: errors.default }
   },
+  ko: async () => {
+    const [common, errors] = await Promise.all([
+      import('@/locales/ko/common.json'),
+      import('@/locales/ko/errors.json'),
+    ])
+    return { common: common.default, errors: errors.default }
+  },
   nl: async () => {
     const [common, errors] = await Promise.all([
       import('@/locales/nl/common.json'),

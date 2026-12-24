@@ -117,7 +117,13 @@
     "addAMember": "Ajouter un membre…",
     "extendedDataXml": "Données étendues (XML)",
     "xmlDataPlaceholder": "Données XML (RFC 6350 §6.3.1)…",
-    "newContact": "Nouveau contact"
+    "newContact": "Nouveau contact",
+    "dateMonth": "Mois",
+    "dateDay": "Jour",
+    "dateYear": "Année",
+    "dateYearUnknown": "Inconnue",
+    "dateInvalid": "Choisissez un mois et saisissez une année à quatre chiffres ou laissez-la vide.",
+    "dateNeedsDayOrYear": "Ce carnet d’adresses exige un jour ou une année avec le mois."
   },
   "import": {
     "title": "Importer des contacts",

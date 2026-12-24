@@ -1290,6 +1290,18 @@ function writeDateProp(
 }
 
 /**
+ * Comparable key for a VTODO's DUE/DTSTART at the precision `writeDateProp`
+ * emits: the calendar day for an all-day task, the instant otherwise.
+ */
+function taskDateKey(task: CalendarEvent, iso: string): number {
+  if (task.isAllDay) {
+    const [y, m, d] = iso.slice(0, 10).split('-').map(Number)
+    return Date.UTC(y, m - 1, d)
+  }
+  return toEventInstant(iso, task.timezone).getTime()
+}
+
+/**
  * The RECURRENCE-ID exactly as a builder would emit it, or '' for a master.
  *
  * The patch layer keys components on this string so an incoming override can be
@@ -1742,11 +1754,37 @@ export function calendarEventToIcalVtodo(
   // DTSTART == DUE would say the task starts at the instant it is due, which
   // is both meaningless and something a strict validator can object to, and it
   // would have made every existing task emit a new property on its next save.
-  const writeDtstart = Boolean(
-    dtstartIso && (hasRecurrence || task.recurrenceId || dtstartIso !== task.dueDate)
-  )
+  //
+  // String comparison is not enough: a drag can leave mixed shapes
+  // (`2026-12-21T00:00:00` vs `2026-12-21`) or, before the drag handlers were
+  // fixed, a start after the due date. A VTODO with DUE before DTSTART is
+  // rejected by sabre/vobject with 415 "DUE must occur after DTSTART" — a
+  // permanent failure for the pending-change queue. DUE is the task's
+  // authoritative date: an anchor is needed for a recurrence/override (fall
+  // back to DUE when the stored start is later), otherwise DTSTART is only
+  // written when it is strictly before DUE.
+  const dueKey = task.dueDate ? taskDateKey(task, task.dueDate) : NaN
+  const startKey = dtstartIso ? taskDateKey(task, dtstartIso) : NaN
+  // Mixed DATE/DATE-TIME input from another client has no meaningful order to
+  // compare; leave that legacy repair path alone rather than guessing.
+  const sameForm =
+    task.isAllDay || (Boolean(task.dueDate?.includes('T')) && Boolean(dtstartIso?.includes('T')))
+  const comparable = sameForm && Number.isFinite(dueKey) && Number.isFinite(startKey)
+  const needsAnchor = hasRecurrence || Boolean(task.recurrenceId)
+  let dtstartValue = dtstartIso
+  let writeDtstart = false
+  if (dtstartIso && task.dueDate) {
+    if (needsAnchor) {
+      dtstartValue = comparable && startKey > dueKey ? task.dueDate : dtstartIso
+      writeDtstart = true
+    } else if (comparable) {
+      writeDtstart = startKey < dueKey
+    } else {
+      writeDtstart = dtstartIso !== task.dueDate
+    }
+  }
   if (dtstartIso && writeDtstart) {
-    writeDateProp(vtodo, 'dtstart', dtstartIso, task.isAllDay, task.timezone)
+    writeDateProp(vtodo, 'dtstart', dtstartValue!, task.isAllDay, task.timezone)
   } else {
     // A task that lost its anchor must lose the property too, or the server
     // keeps answering with a start the user has deleted.
