@@ -11,8 +11,8 @@ import type {
   TaskPriority,
 } from '@/types'
 import { addDays } from 'date-fns'
-import { formatInTimeZone } from 'date-fns-tz'
-import { toEventInstant } from '@/lib/datetime'
+import { formatInTimeZone, getTimezoneOffset } from 'date-fns-tz'
+import { toEventInstant, toZoneWallClock } from '@/lib/datetime'
 import { buildRRuleString, normaliseAllDayUntil } from '@/lib/recurrence'
 import { homeDayKey } from '@/lib/homeTimezone'
 import { normalizeTzid } from '@/lib/timezoneRegistry'
@@ -686,6 +686,31 @@ function icalTimeToISO(icalTime: ICAL.Time, prop?: ICAL.Property): IcalTimeToISO
   return { iso: jsDate.toISOString() }
 }
 
+function isNamedZone(tzid: string): boolean {
+  return !Number.isNaN(getTimezoneOffset(normalizeTzid(tzid)))
+}
+
+/**
+ * Restate a DTEND that names another zone than DTSTART as a wall clock in the
+ * zone of DTSTART. A flight lands in a different zone than it leaves from, but
+ * an event here has one `timezone` and both of its times are read in it.
+ *
+ * Named zones are converted the way the rest of the app reads them. A TZID that
+ * only the file defines, like the `GMT-0400` Apple Calendar writes, is converted
+ * with its VTIMEZONE; without one the wall clock stays as it was read.
+ */
+function endInStartZone(
+  dtend: ICAL.Time,
+  end: Required<IcalTimeToISOResult>,
+  dtstart: ICAL.Time,
+  startTzid: string
+): string {
+  if (isNamedZone(end.tzid) && isNamedZone(startTzid)) {
+    return toZoneWallClock(toEventInstant(end.iso, end.tzid).toISOString(), startTzid)
+  }
+  return dtend.convertToZone(dtstart.zone).toString().replace(/Z$/, '')
+}
+
 /**
  * Read one UTC audit stamp (CREATED / LAST-MODIFIED) off a component.
  * Returns undefined when the property is absent or unparseable — callers
@@ -765,11 +790,14 @@ export function icalEventToCalendarEvent(
       )
     } else {
       const dtendProp = vevent.getFirstProperty('dtend')
-      const endResult = icalTimeToISO(dtend, dtendProp ?? undefined)
-      end = endResult.iso
-      // DTEND's TZID should match DTSTART's; only set if DTSTART
-      // didn't have one (defensive).
-      if (endResult.tzid && !timezone) timezone = endResult.tzid
+      const { iso, tzid } = icalTimeToISO(dtend, dtendProp ?? undefined)
+      end = iso
+      if (tzid && !timezone) {
+        // DTSTART has no TZID of its own, so the event takes DTEND's.
+        timezone = tzid
+      } else if (tzid && timezone && tzid !== timezone) {
+        end = endInStartZone(dtend, { iso, tzid }, dtstart, timezone)
+      }
     }
   }
 
