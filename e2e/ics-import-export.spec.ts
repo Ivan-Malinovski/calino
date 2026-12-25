@@ -232,6 +232,43 @@ test.describe('ICS drag-and-drop import', () => {
   })
 })
 
+const FLIGHT_ICS = `BEGIN:VCALENDAR
+VERSION:2.0
+PRODID:-//Calino Test//EN
+BEGIN:VEVENT
+UID:flight-home@calino.test
+DTSTART;TZID=Asia/Tokyo:20260708T170000
+DTEND;TZID=America/Los_Angeles:20260708T100000
+SUMMARY:Flight HND to LAX
+END:VEVENT
+END:VCALENDAR`
+
+test.describe('ICS import of an event that ends in another zone', () => {
+  test.use({ timezoneId: 'UTC' })
+
+  test('shows a flight that lands at an earlier local time than it left', async ({ page }) => {
+    await clearState(page)
+    await page.clock.setFixedTime(new Date('2026-07-08T08:00:00Z'))
+    await page.goto('/week')
+    await page.locator('[data-date]').first().waitFor()
+    await dropIcsFile(page, FLIGHT_ICS, 'flight.ics')
+
+    const modal = page.locator('[data-component="ics-import-modal"]')
+    await expect(modal.getByText('Flight HND to LAX')).toBeVisible()
+    await modal.locator('[data-testid="ics-import-confirm"]').click()
+
+    // 17:00 in Tokyo is 08:00 UTC and 10:00 in Los Angeles is 17:00 UTC.
+    const flight = page
+      .locator('[data-component="event-card"]', { hasText: 'Flight HND to LAX' })
+      .first()
+    await expect(flight).toBeVisible()
+    await flight.click()
+    await expect(page.locator('[data-component="event-preview"]')).toContainText(
+      /8:00 ?AM\s*[-–]\s*5:00 ?PM|08:00\s*[-–]\s*17:00/
+    )
+  })
+})
+
 test.describe('ICS drop zone does not break internal drags', () => {
   test.beforeEach(async ({ page }) => {
     await clearState(page)

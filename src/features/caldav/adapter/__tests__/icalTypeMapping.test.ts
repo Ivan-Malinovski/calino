@@ -1276,6 +1276,94 @@ describe('Issue 227: X-APPLE-TRAVEL-DURATION;VALUE=DURATION', () => {
 })
 
 // ---------------------------------------------------------------------------
+// DTEND in another zone than DTSTART: a flight, written that way by airlines,
+// Google Calendar, Apple Calendar and KDE Itinerary.
+// ---------------------------------------------------------------------------
+describe('DTEND with its own TZID', () => {
+  const flight = (dtstart: string, dtend: string, timezones: string[] = []): ICAL.Component =>
+    createVevent(
+      [
+        'BEGIN:VCALENDAR',
+        'VERSION:2.0',
+        ...timezones,
+        'BEGIN:VEVENT',
+        'UID:flight-1',
+        'DTSTAMP:20260101T000000Z',
+        `DTSTART;TZID=${dtstart}`,
+        `DTEND;TZID=${dtend}`,
+        'SUMMARY:Flight',
+        'END:VEVENT',
+        'END:VCALENDAR',
+      ].join('\r\n')
+    )
+
+  const fixedOffset = (tzid: string, offset: string): string[] => [
+    'BEGIN:VTIMEZONE',
+    `TZID:${tzid}`,
+    'BEGIN:STANDARD',
+    'DTSTART:20010101T000000',
+    `TZOFFSETFROM:${offset}`,
+    `TZOFFSETTO:${offset}`,
+    'END:STANDARD',
+    'END:VTIMEZONE',
+  ]
+
+  it('reads the end as a wall clock in the zone of the start', () => {
+    const event = icalEventToCalendarEvent(
+      flight('Europe/Berlin:20260504T221500', 'America/New_York:20260505T012500'),
+      'cal-1'
+    )
+    expect(event.timezone).toBe('Europe/Berlin')
+    expect(event.start).toBe('2026-05-04T22:15:00')
+    // 01:25 in New York is 07:25 in Berlin: a flight of 9 h 10 min, not 3 h 10 min.
+    expect(event.end).toBe('2026-05-05T07:25:00')
+  })
+
+  it('keeps the end after the start when the local arrival time is earlier', () => {
+    const event = icalEventToCalendarEvent(
+      flight('Asia/Tokyo:20260708T170000', 'America/Los_Angeles:20260708T100000'),
+      'cal-1'
+    )
+    expect(event.end).toBe('2026-07-09T02:00:00')
+  })
+
+  it('understands Windows zone names', () => {
+    const event = icalEventToCalendarEvent(
+      flight('Pacific Standard Time:20260304T201500', 'Eastern Standard Time:20260305T043000'),
+      'cal-1'
+    )
+    expect(event.end).toBe('2026-03-05T01:30:00')
+  })
+
+  it('uses the VTIMEZONE of the file for zones only the file defines', () => {
+    const event = icalEventToCalendarEvent(
+      flight('GMT+0200:20241005T100000', 'GMT-0400:20241005T115500', [
+        ...fixedOffset('GMT+0200', '+0200'),
+        ...fixedOffset('GMT-0400', '-0400'),
+      ]),
+      'cal-1'
+    )
+    expect(event.end).toBe('2024-10-05T17:55:00')
+  })
+
+  it('leaves the wall clock alone when a zone is unknown', () => {
+    const event = icalEventToCalendarEvent(
+      flight('Europe/Berlin:20260504T221500', 'Nowhere/Unknown:20260504T234500'),
+      'cal-1'
+    )
+    expect(event.end).toBe('2026-05-04T23:45:00')
+  })
+
+  it('writes the same arrival back after an edit', () => {
+    const vevent = flight('Europe/Berlin:20260504T221500', 'America/New_York:20260505T012500')
+    const event = icalEventToCalendarEvent(vevent, 'cal-1')
+    const out = calendarEventToIcalComponent({ ...event, title: 'LH400' }, vevent).toString()
+    expect(out).toContain('DTSTART;TZID=Europe/Berlin:20260504T221500')
+    expect(out).toContain('DTEND;TZID=Europe/Berlin:20260505T072500')
+  })
+})
+
+// ---------------------------------------------------------------------------
 // Issue 256: a recurring VTODO with only DUE;TZID (Tasks.org via DAVx5) has no
 // DTSTART, so DUE is the only carrier of the zone. The DTSTART written as the
 // recurrence anchor must keep it, or the server reads it as UTC and rejects
