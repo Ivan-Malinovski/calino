@@ -381,6 +381,22 @@ const ACCOUNTS: MockAccount[] = [
         components: ['VEVENT', 'VTODO', 'VJOURNAL'],
       },
       {
+        // Owned by `event-resize-sync.spec.ts`, which asserts the DTEND stored
+        // after resizing an event.
+        path: '/dav/calendars/user/event-resize/',
+        displayName: 'Event Resize',
+        color: '#2563EB',
+        components: ['VEVENT'],
+      },
+      {
+        // Owned by `local-edit-sync.spec.ts`, which asserts the CATEGORIES
+        // stored after category actions, a save and a JSON import.
+        path: '/dav/calendars/user/local-edit/',
+        displayName: 'Local Edit',
+        color: '#2563EB',
+        components: ['VEVENT'],
+      },
+      {
         path: '/dav/calendars/user/calino-settings/',
         displayName: 'Calino Settings',
         components: ['VEVENT'],

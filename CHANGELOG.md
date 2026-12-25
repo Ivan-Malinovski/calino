@@ -4,6 +4,16 @@ All notable changes to Calino will be documented in this file.
 
 ## [Unreleased]
 
+### Fixed
+
+- Resizing an event in the week or day view saves the new end time to the server. Before, the change stayed on the device. Events resized in an earlier version need to be resized again to reach the server. Thanks to [@BrinDeNuage](https://github.com/BrinDeNuage) for the report ([#360](https://github.com/Ivan-Malinovski/calino/issues/360)).
+
+- Renaming or deleting a category, and applying auto-categorize rules to existing events, now updates the events on the server.
+
+- Categories added by an auto-categorize rule are included when an event is saved to the server.
+
+- Events from a JSON import into a synced calendar are now uploaded.
+
 ## [0.46.0] - 2026-12-24
 
 ### Added

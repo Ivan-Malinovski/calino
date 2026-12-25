@@ -89,6 +89,7 @@ import {
   selectUpdateCalendar,
   selectCalendars,
   selectApplyEventChanges,
+  withAutoCategories,
 } from '@/store/calendarStore'
 
 const selectCalDavDebugMode = (state: { caldavDebugMode: boolean }) => state.caldavDebugMode
@@ -2605,7 +2606,8 @@ export function useCalDAVInstance(): UseCalDAVReturn {
   }, [syncAll])
 
   const createEvent = useCallback(
-    async (calendarId: string, event: CalendarEvent): Promise<void> => {
+    async (calendarId: string, input: CalendarEvent): Promise<void> => {
+      const event = withAutoCategories(input)
       if (caldavDebugMode) {
         console.log('[CalDAV] createEvent called:', {
           calendarId,
@@ -2739,7 +2741,7 @@ export function useCalDAVInstance(): UseCalDAVReturn {
 
       // Same convention as createEvent: a freshly created resource starts at
       // SEQUENCE 0 regardless of what the source file claimed.
-      const group = events.map((event) => ({ ...event, sequence: 0 }))
+      const group = events.map((event) => ({ ...withAutoCategories(event), sequence: 0 }))
       const master = group.find((event) => !event.recurrenceId) ?? group[0]
 
       try {
@@ -3044,7 +3046,8 @@ export function useCalDAVInstance(): UseCalDAVReturn {
   )
 
   const updateEventFn = useCallback(
-    async (calendarId: string, event: CalendarEvent): Promise<void> => {
+    async (calendarId: string, input: CalendarEvent): Promise<void> => {
+      const event = withAutoCategories(input)
       if (caldavDebugMode) {
         console.log('[CalDAV] updateEvent called:', {
           calendarId,

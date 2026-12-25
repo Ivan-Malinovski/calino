@@ -154,6 +154,34 @@ export function DataSettings({ searchControl }: { searchControl?: JSX.Element })
     }
   }
 
+  // A JSON import only fills the local store; send what was new to the server,
+  // one write per calendar object.
+  const pushImportedEvents = async (known: Set<string>): Promise<void> => {
+    const { events: allEvents, calendars: allCalendars } = useCalendarStore.getState()
+    const objects = new Map<string, typeof allEvents>()
+    for (const e of allEvents) {
+      if (known.has(e.id)) continue
+      const calendar = allCalendars.find((c) => c.id === e.calendarId)
+      if (!calendar?.accountId || calendar.readOnly) continue
+      const key = `${e.calendarId}|${e.uid ?? e.recurrenceMasterId ?? e.id}`
+      objects.set(key, [...(objects.get(key) ?? []), e])
+    }
+
+    let failed = false
+    for (const group of objects.values()) {
+      try {
+        await caldav.createEventGroup(
+          group[0].calendarId,
+          group.map((e) => ({ ...e, resourceHref: undefined, etag: undefined }))
+        )
+      } catch {
+        // The CalDAV hook queues the failed write.
+        failed = true
+      }
+    }
+    if (failed) showToast(t('errors:sync.genericSyncRetry'))
+  }
+
   const handleImport = (): void => {
     fileInputRef.current?.click()
   }
@@ -170,9 +198,11 @@ export function DataSettings({ searchControl }: { searchControl?: JSX.Element })
       if (fileName.endsWith('.json')) {
         const data = JSON.parse(text)
         if (data.events && Array.isArray(data.events)) {
+          const known = new Set(useCalendarStore.getState().events.map((e) => e.id))
           for (const event of data.events) {
             useCalendarStore.getState().addEvent(event)
           }
+          void pushImportedEvents(known)
           setImportStatus({
             type: 'success',
             message: t('data.importedEvents', { count: data.events.length }),

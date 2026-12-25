@@ -1841,6 +1841,21 @@ export const useCalendarStore = create<CalendarStore>()(
   )
 )
 
+/**
+ * Adds the categories the auto-categorize rules gave the store's copy of an
+ * event, so server writes carry what Calino shows. An event the store does not
+ * hold yet gets every match.
+ */
+export function withAutoCategories(event: CalendarEvent): CalendarEvent {
+  const { autoCategoryRules = [], categories = [], events = [] } = useCalendarStore.getState()
+  const stored = events.find((item) => item.id === event.id)
+  const added = applyAutoCategories(event.title, autoCategoryRules, categories).filter(
+    (name) => !event.categories?.includes(name) && (!stored || stored.categories?.includes(name))
+  )
+  if (added.length === 0) return event
+  return { ...event, categories: [...(event.categories ?? []), ...added] }
+}
+
 function applyAutoCategories(
   title: string,
   rules: AutoCategoryRule[],

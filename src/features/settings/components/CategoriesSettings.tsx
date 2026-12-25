@@ -6,6 +6,8 @@ import { useCalendarStore } from '@/store/calendarStore'
 import { useSettingsStore } from '@/store/settingsStore'
 import { EVENT_COLORS } from '@/store/settingsStore'
 import { createUuid } from '@/lib/uuid'
+import { syncCategoryChanges } from '@/lib/syncCategoryChanges'
+import { useCalDAV } from '@/features/caldav/hooks/useCalDAV'
 import type { AutoCategoryRule } from '@/types/categories'
 import styles from './Settings.module.css'
 
@@ -79,6 +81,7 @@ export function CategoriesSettings({
   const addCategory = useCalendarStore((s) => s.addCategory)
   const updateCategory = useCalendarStore((s) => s.updateCategory)
   const deleteCategory = useCalendarStore((s) => s.deleteCategory)
+  const { updateEvent: updateCalDAVEvent } = useCalDAV()
   const events = useCalendarStore((s) => s.events)
   const autoCategoryRules = useCalendarStore((s) => s.autoCategoryRules)
   const addAutoCategoryRule = useCalendarStore((s) => s.addAutoCategoryRule)
@@ -122,14 +125,15 @@ export function CategoriesSettings({
 
   const handleUpdateCategory = (id: string): void => {
     if (!editCategoryName.trim()) return
-    updateCategory(id, { name: editCategoryName.trim(), color: editCategoryColor })
+    const updates = { name: editCategoryName.trim(), color: editCategoryColor }
+    void syncCategoryChanges(() => updateCategory(id, updates), updateCalDAVEvent)
     setEditingCategoryId(null)
     setEditCategoryName('')
     setEditCategoryColor('')
   }
 
   const handleDeleteCategory = (id: string): void => {
-    deleteCategory(id)
+    void syncCategoryChanges(() => deleteCategory(id), updateCalDAVEvent)
   }
 
   // Auto-categorize rule CRUD
@@ -179,7 +183,7 @@ export function CategoriesSettings({
   }
 
   // Apply rules to existing events
-  const handleApplyToExisting = (): void => {
+  const applyRulesToEvents = (): void => {
     const { getState } = useCalendarStore
     const state = getState()
     let changesMade = 0
@@ -190,7 +194,8 @@ export function CategoriesSettings({
 
       const lowerKeywords = rule.keywords.map((k) => k.toLowerCase())
 
-      for (const event of state.events) {
+      // Re-read per rule, so a second matching rule keeps the first's category.
+      for (const event of getState().events) {
         const lowerTitle = event.title.toLowerCase()
         const matches = lowerKeywords.some((kw) => lowerTitle.includes(kw))
         if (!matches) continue
@@ -209,6 +214,10 @@ export function CategoriesSettings({
     if (changesMade > 0) {
       console.log(`[AutoCategory] Applied rules to ${changesMade} events`)
     }
+  }
+
+  const handleApplyToExisting = (): void => {
+    void syncCategoryChanges(applyRulesToEvents, updateCalDAVEvent)
   }
 
   // Preview: events that would match but don't have the category yet
@@ -372,10 +381,14 @@ export function CategoriesSettings({
                         type="color"
                         value={editCategoryColor}
                         onChange={(e) => {
-                          updateCategory(category.id, {
+                          const updates = {
                             name: editCategoryName.trim() || category.name,
                             color: e.target.value,
-                          })
+                          }
+                          void syncCategoryChanges(
+                            () => updateCategory(category.id, updates),
+                            updateCalDAVEvent
+                          )
                           setEditingCategoryId(null)
                           setEditCategoryName('')
                           setEditCategoryColor('')

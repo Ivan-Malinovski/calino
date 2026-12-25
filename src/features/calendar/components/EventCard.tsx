@@ -9,7 +9,7 @@ import { createPortal } from 'react-dom'
 import { format, parseISO, isSameDay } from 'date-fns'
 import { useTranslation } from 'react-i18next'
 import { formatEventTime, toEventInstant } from '@/lib/datetime'
-import { formatHome, homeTimezone, useHomeTimezone } from '@/lib/homeTimezone'
+import { formatHome, formatMovedInstant, homeTimezone, useHomeTimezone } from '@/lib/homeTimezone'
 import { useDraggable } from '@dnd-kit/core'
 import { useCalendarStore } from '@/store/calendarStore'
 import { useSettingsStore } from '@/store/settingsStore'
@@ -432,6 +432,8 @@ export const EventCard = React.memo(function EventCard({
       document.removeEventListener('pointercancel', handleResizeEndRef.current)
     }
 
+    const startEndTime = resizeStartEnd.current.getTime()
+
     const handleResizeMove = (moveEvent: PointerEvent): void => {
       if (resizeStartY.current === null || resizeStartEnd.current === null) return
 
@@ -447,7 +449,9 @@ export const EventCard = React.memo(function EventCard({
       const newEnd = new Date(resizeStartEnd.current.getTime() + deltaMinutes * 60 * 1000)
 
       if (newEnd > toEventInstant(event.start, event.timezone)) {
-        updateEvent(event.id, { end: newEnd.toISOString() })
+        // Keep the stored shape (floating, UTC or TZID) so DTEND is written
+        // in the same form as DTSTART.
+        updateEvent(event.id, { end: formatMovedInstant(event.end, event.timezone, newEnd) })
       }
     }
 
@@ -460,6 +464,12 @@ export const EventCard = React.memo(function EventCard({
       document.removeEventListener('pointercancel', handleResizeEnd)
       handleResizeMoveRef.current = null
       handleResizeEndRef.current = null
+
+      // The pointer moves only touched the store; send the result once.
+      const saved = useCalendarStore.getState().events.find((item) => item.id === event.id)
+      if (saved && toEventInstant(saved.end, saved.timezone).getTime() !== startEndTime) {
+        void safeCalDAVUpdate(updateCalDAVEvent, saved.calendarId, saved, {})
+      }
     }
 
     handleResizeMoveRef.current = handleResizeMove
@@ -476,17 +486,9 @@ export const EventCard = React.memo(function EventCard({
     document.addEventListener('pointercancel', handleResizeEnd)
   }
 
-  // Cleanup resize listeners on unmount
+  // A card that unmounts mid-resize finishes it, so the new end is still saved.
   useEffect(() => {
-    return () => {
-      if (handleResizeMoveRef.current) {
-        document.removeEventListener('pointermove', handleResizeMoveRef.current)
-      }
-      if (handleResizeEndRef.current) {
-        document.removeEventListener('pointerup', handleResizeEndRef.current)
-        document.removeEventListener('pointercancel', handleResizeEndRef.current)
-      }
-    }
+    return () => handleResizeEndRef.current?.()
   }, [])
 
   const style = transform
@@ -811,7 +813,8 @@ export const EventCard = React.memo(function EventCard({
                 </div>
               )}
             </div>
-            {enableResize && !disableDirectEdit && (
+            {/* Only the last day's card ends where the event does. */}
+            {enableResize && !disableDirectEdit && (!event.isFragment || event.isLastFragment) && (
               <div
                 className={styles.resizeHandle}
                 onPointerDown={(e) => {
