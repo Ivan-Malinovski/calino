@@ -367,12 +367,14 @@ test.describe('queued edits survive failed writes', () => {
         { id: CAL_SQ, name: 'Sync Queue', color: '#4285F4', isDefault: true },
       ])
 
+      // Day view: other specs put events dated today on the shared mock server,
+      // and a full month cell hides the card behind "+N more".
       const start = new Date()
-      start.setUTCHours(11, 0, 0, 0)
+      start.setHours(12, 0, 0, 0)
       const ics = `BEGIN:VCALENDAR\r\nVERSION:2.0\r\nBEGIN:VEVENT\r\nUID:stale-etag\r\nDTSTART:${icalStamp(start)}\r\nDTEND:${icalStamp(new Date(start.getTime() + 3_600_000))}\r\nSUMMARY:Stale etag event\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n`
       await page.request.put(`${baseURL}/mock-caldav${SQ_PATH}stale-etag.ics`, { data: ics })
 
-      await page.goto('/month')
+      await page.goto('/day')
       await triggerSync(page)
       await expect(
         page.locator('[data-component="event-card"]').filter({ hasText: 'Stale etag event' })
