@@ -22,6 +22,15 @@
     "mini": "Mini calendar",
     "unset": "Not assigned",
     "conflict": "Shortcut unavailable",
+    "miniPosition": "Minikalenderens placering",
+    "miniPositionHint": "Hjørnet af skærmen, den åbner i.",
+    "miniPositionFailed": "Placeringen kunne ikke gemmes.",
+    "corners": {
+      "bottom-right": "Nederst til højre",
+      "bottom-left": "Nederst til venstre",
+      "top-right": "Øverst til højre",
+      "top-left": "Øverst til venstre"
+    },
     "open": "Open full calendar"
   },
   "today": {

@@ -22,6 +22,15 @@
     "mini": "Minikalender",
     "unset": "Nicht zugewiesen",
     "conflict": "Tastenkürzel nicht verfügbar",
+    "miniPosition": "Position des Minikalenders",
+    "miniPositionHint": "Die Bildschirmecke, in der er sich öffnet.",
+    "miniPositionFailed": "Die Position konnte nicht gespeichert werden.",
+    "corners": {
+      "bottom-right": "Unten rechts",
+      "bottom-left": "Unten links",
+      "top-right": "Oben rechts",
+      "top-left": "Oben links"
+    },
     "open": "Vollständigen Kalender öffnen"
   },
   "today": {

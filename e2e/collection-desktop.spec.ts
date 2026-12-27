@@ -88,6 +88,9 @@ async function desktopBridge(page: import('@playwright/test').Page, cold = false
           invoke: async (cmd: string, args: { message?: unknown }) => {
             if (cmd === 'mini_active') return cold
             if (cmd === 'shortcut_backend') return 'native'
+            if (cmd === 'mini_corner') return localStorage.getItem('test-corner') ?? 'bottom-right'
+            if (cmd === 'set_mini_corner')
+              localStorage.setItem('test-corner', (args as { corner: string }).corner)
             if (cmd === 'mini_message')
               channel.postMessage({ type: 'calino-message', detail: args.message })
             if (cmd === 'exit_mini') {
@@ -142,6 +145,17 @@ test('desktop shortcut recording and compact calendar quick entry', async ({ pag
   await expect(dialog).toBeHidden()
   await page.evaluate(() => window.dispatchEvent(new CustomEvent('calino-mini', { detail: true })))
   await expect(input).toHaveValue('Keep this draft')
+})
+
+test('the mini calendar corner can be chosen and is remembered', async ({ page }) => {
+  await desktopBridge(page)
+  await page.goto('/settings')
+  const corner = page.getByRole('combobox', { name: 'Mini calendar position' })
+  await expect(corner).toHaveValue('bottom-right')
+  await corner.selectOption({ label: 'Top left' })
+  await expect(corner).toHaveValue('top-left')
+  await page.reload()
+  await expect(corner).toHaveValue('top-left')
 })
 
 test('German quick settings switches retain their full width', async ({ page }) => {
@@ -336,6 +350,19 @@ test.describe('mini calendar, ahead of UTC', () => {
     await dialog.getByRole('button', { name: '2026-12-27' }).click()
     await expect(row('Brunch')).toHaveText('Brunch')
     await expect(row('My event name')).toHaveCount(0)
+  })
+
+  test('adding something for another day jumps there and names the day', async ({ page }) => {
+    const dialog = await openMini(page)
+    const input = dialog.getByRole('textbox')
+    await input.fill('4.1. Dentist')
+    await input.press('Enter')
+    await expect(dialog.getByRole('button', { name: '2027-01-04' })).toHaveAttribute(
+      'aria-pressed',
+      'true'
+    )
+    await expect(dialog.locator('p').filter({ hasText: 'Dentist' })).toHaveText('Dentist')
+    await expect(dialog.getByRole('status')).toHaveText(/Dentist · January 4(th)?, 2027/)
   })
 
   test('a long agenda scrolls on its own, below the month', async ({ page }) => {

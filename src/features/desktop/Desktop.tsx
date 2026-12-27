@@ -4,6 +4,7 @@ import settings from '@/features/settings/components/Settings.module.css'
 import styles from './Desktop.module.css'
 import { lazy, Suspense, useEffect, useState, type JSX } from 'react'
 import { useTranslation } from 'react-i18next'
+import { showToast } from '@/lib/toast'
 
 const invoke = (
   window as Window & {
@@ -19,6 +20,8 @@ const saved = (action: Action): string => localStorage.getItem('calino-shortcut-
 type Backend = 'native' | 'x11' | 'portal' | 'portal1' | 'manual'
 type Status = 'off' | 'pending' | 'on' | 'failed'
 const portalKey = 'calino-portal-enabled'
+const corners = ['bottom-right', 'bottom-left', 'top-right', 'top-left'] as const
+type Corner = (typeof corners)[number]
 const useDesktop = create<{ backend?: Backend; status: Status; failures: Action[] }>(() => ({
   status: 'off',
   failures: [],
@@ -61,6 +64,13 @@ export function DesktopShortcuts(): JSX.Element | null {
   const [error, setError] = useState<Action>()
   const [busy, setBusy] = useState(false)
   const { backend, status, failures } = useDesktop()
+  // Stays unset where the desktop places windows itself, and in older builds.
+  const [corner, setCorner] = useState<Corner>()
+  useEffect(() => {
+    void invoke?.('mini_corner', {})
+      .then((value) => setCorner(corners.find((name) => name === value)))
+      .catch(() => {})
+  }, [])
   if (!invoke || !backend) return null
   const labels = actions.map((action) => t(`collections.${action}`))
   const direct = backend === 'native' || backend === 'x11'
@@ -77,6 +87,14 @@ export function DesktopShortcuts(): JSX.Element | null {
     } finally {
       setBusy(false)
       setRecord(undefined)
+    }
+  }
+  async function move(next: Corner): Promise<void> {
+    try {
+      await invoke?.('set_mini_corner', { corner: next })
+      setCorner(next)
+    } catch {
+      showToast(t('collections.miniPositionFailed'))
     }
   }
   return (
@@ -181,6 +199,28 @@ export function DesktopShortcuts(): JSX.Element | null {
             </div>
           </div>
         ))}
+      {corner && (
+        <div className={settings.row} data-component="setting-row">
+          <div className={settings.rowInfo}>
+            <div className={settings.rowLabel}>{t('collections.miniPosition')}</div>
+            <div className={settings.rowDesc}>{t('collections.miniPositionHint')}</div>
+          </div>
+          <div className={settings.rowControl}>
+            <select
+              className={settings.select}
+              value={corner}
+              aria-label={t('collections.miniPosition')}
+              onChange={(e) => void move(e.target.value as Corner)}
+            >
+              {corners.map((name) => (
+                <option key={name} value={name}>
+                  {t(`collections.corners.${name}`)}
+                </option>
+              ))}
+            </select>
+          </div>
+        </div>
+      )}
       {backend !== 'native' && (
         <div className={settings.row}>
           <div className={settings.rowInfo}>

@@ -22,6 +22,15 @@
     "mini": "Mini calendar",
     "unset": "Not assigned",
     "conflict": "Shortcut unavailable",
+    "miniPosition": "Positie van de minikalender",
+    "miniPositionHint": "De schermhoek waarin hij opent.",
+    "miniPositionFailed": "De positie kon niet worden opgeslagen.",
+    "corners": {
+      "bottom-right": "Rechtsonder",
+      "bottom-left": "Linksonder",
+      "top-right": "Rechtsboven",
+      "top-left": "Linksboven"
+    },
     "open": "Open full calendar"
   },
   "today": {

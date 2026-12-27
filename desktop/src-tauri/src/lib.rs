@@ -43,6 +43,8 @@ pub fn run() {
             shortcuts::portal_shortcuts,
             popup::mini_active,
             popup::mini_message,
+            popup::mini_corner,
+            popup::set_mini_corner,
             shortcuts::set_shortcut,
             shortcuts::exit_mini
         ])

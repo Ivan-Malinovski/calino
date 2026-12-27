@@ -98,10 +98,11 @@ System Settings → Keyboard → Shortcuts, or use your compositor's command bin
 (e.g. `bind = SUPER, C, exec, Calino --mini` in Hyprland). Use one binding method
 per key combination. Focus and window placement remain compositor-controlled.
 
-On Wayland, bottom-right placement uses the optional `libgtk-layer-shell.so.0`
-library and compositor support for layer-shell. Without either, the mini calendar
-uses a borderless window and the compositor may choose its position. The AppImage
-includes the library; DEB and RPM packages request it from the package manager. This is
+The mini calendar opens in the bottom right corner. Pick another corner under
+**Settings → General → Desktop shortcuts**. On Wayland, placing it uses the optional
+`libgtk-layer-shell.so.0` library and compositor support for layer-shell. Without
+either, the mini calendar uses a borderless window, the compositor chooses its
+position and the setting is not shown. The AppImage includes the library; DEB and RPM packages request it from the package manager. This is
 independent of GlobalShortcuts portal support.
 
 ### Where your data lives

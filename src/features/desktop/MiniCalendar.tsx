@@ -53,8 +53,15 @@ export default function MiniCalendar(): null {
         createEvent,
         openModal
       ).onSelect()
-      setMessage(result?.message ?? '')
-      if (result?.success) send({ saved: draft })
+      if (!result?.success) {
+        setMessage(result?.message ?? '')
+        return
+      }
+      // Show the day it landed on, which a typed date can put far from here.
+      const day = qa.isAllDay ? key(qa.startDate) : homeDayKey(qa.startDate)
+      setDate(parseISO(day))
+      setMessage(`${result.message} · ${formatDisplayDate(parseISO(day), 'PPP')}`)
+      send({ saved: draft })
     } finally {
       setBusy(false)
     }

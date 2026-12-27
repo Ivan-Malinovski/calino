@@ -22,6 +22,15 @@
     "mini": "Mini calendar",
     "unset": "Not assigned",
     "conflict": "Shortcut unavailable",
+    "miniPosition": "迷你日历位置",
+    "miniPositionHint": "迷你日历打开时所在的屏幕角落。",
+    "miniPositionFailed": "无法保存位置。",
+    "corners": {
+      "bottom-right": "右下角",
+      "bottom-left": "左下角",
+      "top-right": "右上角",
+      "top-left": "左上角"
+    },
     "open": "Open full calendar"
   },
   "today": {

@@ -4,6 +4,14 @@ All notable changes to Calino will be documented in this file.
 
 ## [Unreleased]
 
+### Added
+
+- Choose which screen corner the desktop mini calendar opens in, under Settings → General. Not offered on Wayland without layer-shell, where the desktop places the window. Thanks to [@enoversum](https://github.com/enoversum) for the request ([#362](https://github.com/Ivan-Malinovski/calino/issues/362)).
+
+### Changed
+
+- After adding something from the mini calendar, it jumps to the day it landed on and says which day that is. Thanks to [@enoversum](https://github.com/enoversum) for the request ([#364](https://github.com/Ivan-Malinovski/calino/issues/364)).
+
 ### Fixed
 
 - Resizing an event in the week or day view saves the new end time to the server. Before, the change stayed on the device. Events resized in an earlier version need to be resized again to reach the server. Thanks to [@BrinDeNuage](https://github.com/BrinDeNuage) for the report ([#360](https://github.com/Ivan-Malinovski/calino/issues/360)).

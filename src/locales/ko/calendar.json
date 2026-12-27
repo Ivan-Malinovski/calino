@@ -22,6 +22,15 @@
     "mini": "미니 캘린더",
     "unset": "지정되지 않음",
     "conflict": "사용할 수 없는 단축키예요",
+    "miniPosition": "미니 캘린더 위치",
+    "miniPositionHint": "미니 캘린더가 열리는 화면 모서리예요.",
+    "miniPositionFailed": "위치를 저장하지 못했어요.",
+    "corners": {
+      "bottom-right": "오른쪽 아래",
+      "bottom-left": "왼쪽 아래",
+      "top-right": "오른쪽 위",
+      "top-left": "왼쪽 위"
+    },
     "open": "전체 캘린더 열기"
   },
   "today": {

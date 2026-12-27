@@ -22,6 +22,15 @@
     "mini": "Mini calendar",
     "unset": "Not assigned",
     "conflict": "Shortcut unavailable",
+    "miniPosition": "Posizione del mini calendario",
+    "miniPositionHint": "L’angolo dello schermo in cui si apre.",
+    "miniPositionFailed": "Impossibile salvare la posizione.",
+    "corners": {
+      "bottom-right": "In basso a destra",
+      "bottom-left": "In basso a sinistra",
+      "top-right": "In alto a destra",
+      "top-left": "In alto a sinistra"
+    },
     "open": "Open full calendar"
   },
   "today": {

@@ -1,12 +1,31 @@
 //! The popup owns only a view and a draft. The main webview owns all stores.
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::path::PathBuf;
+use std::sync::atomic::{AtomicBool, AtomicU8, Ordering};
 use tauri::{
     AppHandle, Manager, PhysicalPosition, WebviewUrl, WebviewWindow, WebviewWindowBuilder,
 };
 
+/// Indexed by two bits: 1 is the left edge, 2 is the top edge.
+const CORNERS: [&str; 4] = ["bottom-right", "bottom-left", "top-right", "top-left"];
+const LEFT: u8 = 1;
+const TOP: u8 = 2;
+
 struct Popup {
     visible: AtomicBool,
     anchored: bool,
+    corner: AtomicU8,
+}
+
+fn parse_corner(name: &str) -> Option<u8> {
+    CORNERS
+        .iter()
+        .position(|corner| *corner == name.trim())
+        .map(|i| i as u8)
+}
+
+// Kept on this side so it applies to a popup opened before the main view loads.
+fn corner_file(app: &AppHandle) -> Option<PathBuf> {
+    Some(app.path().app_config_dir().ok()?.join("mini-corner"))
 }
 
 pub fn create(app: &AppHandle) -> tauri::Result<()> {
@@ -27,19 +46,43 @@ pub fn create(app: &AppHandle) -> tauri::Result<()> {
                     || (tauri::is_dev() && url.host_str() == Some("localhost")))
         })
         .build()?;
+    let corner = corner_file(app)
+        .and_then(|path| std::fs::read_to_string(path).ok())
+        .and_then(|name| parse_corner(&name))
+        .unwrap_or(0);
     #[cfg(target_os = "linux")]
-    let anchored = anchor(&w);
+    let anchored = anchor(&w, corner);
     #[cfg(not(target_os = "linux"))]
     let anchored = false;
     app.manage(Popup {
         visible: AtomicBool::new(false),
         anchored,
+        corner: AtomicU8::new(corner),
     });
     Ok(())
 }
 
 #[cfg(target_os = "linux")]
-fn anchor(w: &WebviewWindow) -> bool {
+type LayerSetter = unsafe extern "C" fn(*mut std::ffi::c_void, i32, i32);
+
+/// Anchors the layer surface to the two screen edges of `corner`.
+#[cfg(target_os = "linux")]
+unsafe fn place(window: *mut std::ffi::c_void, corner: u8, edge: LayerSetter, margin: LayerSetter) {
+    // GtkLayerShellEdge is left, right, top, bottom.
+    let horizontal = if corner & LEFT != 0 { 0 } else { 1 };
+    let vertical = if corner & TOP != 0 { 2 } else { 3 };
+    for side in 0..4 {
+        let on = side == horizontal || side == vertical;
+        // SAFETY: the caller passes a live layer-shell window and its setters.
+        unsafe {
+            edge(window, side, i32::from(on));
+            margin(window, side, if on { 6 } else { 0 });
+        }
+    }
+}
+
+#[cfg(target_os = "linux")]
+fn anchor(w: &WebviewWindow, corner: u8) -> bool {
     use gtk::prelude::*;
     use libloading::Library;
     use std::ffi::c_void;
@@ -103,10 +146,8 @@ fn anchor(w: &WebviewWindow) -> bool {
             set(ptr, m.as_ptr().cast());
         }
         layer(ptr, 3); // overlay
-        for side in [1, 3] {
-            edge(ptr, side, 1);
-            margin(ptr, side, 6);
-        } // right, bottom
+        let (edge, margin): (LayerSetter, LayerSetter) = (*edge, *margin);
+        place(ptr, corner, edge, margin);
         keyboard(ptr, 2); // on demand; never grab the whole desktop
         std::mem::forget(lib);
         if let Some(parent) = content
@@ -126,7 +167,7 @@ fn anchor(w: &WebviewWindow) -> bool {
             hide(&app);
             gtk::glib::Propagation::Stop
         });
-        LAYER.with(|slot| slot.replace(Some(window)));
+        LAYER.with(|slot| slot.replace(Some((window, edge, margin))));
     }
     true
 }
@@ -134,6 +175,43 @@ fn anchor(w: &WebviewWindow) -> bool {
 #[tauri::command]
 pub fn mini_active(app: AppHandle) -> bool {
     app.state::<Popup>().visible.load(Ordering::Acquire)
+}
+
+/// The chosen corner, or nothing where the desktop decides window placement.
+#[tauri::command]
+pub fn mini_corner(app: AppHandle) -> Option<&'static str> {
+    let state = app.state::<Popup>();
+    (state.anchored || crate::shortcuts::direct())
+        .then(|| CORNERS[usize::from(state.corner.load(Ordering::Acquire))])
+}
+
+#[tauri::command]
+pub fn set_mini_corner(app: AppHandle, corner: String) -> Result<(), String> {
+    let value = parse_corner(&corner).ok_or("unknown corner")?;
+    if let Some(path) = corner_file(&app) {
+        if let Some(dir) = path.parent() {
+            std::fs::create_dir_all(dir).map_err(|e| e.to_string())?;
+        }
+        std::fs::write(path, &corner).map_err(|e| e.to_string())?;
+    }
+    let state = app.state::<Popup>();
+    state.corner.store(value, Ordering::Release);
+    #[cfg(target_os = "linux")]
+    if state.anchored {
+        app.run_on_main_thread(move || {
+            use gtk::glib::translate::ToGlibPtr;
+            LAYER.with(|slot| {
+                if let Some((window, edge, margin)) = slot.borrow().as_ref() {
+                    let ptr: *mut gtk::ffi::GtkWindow = window.to_glib_none().0;
+                    // SAFETY: the same window and functions `anchor` resolved,
+                    // used on the GTK thread; the library stays loaded.
+                    unsafe { place(ptr.cast(), value, *edge, *margin) };
+                }
+            });
+        })
+        .map_err(|e| e.to_string())?;
+    }
+    Ok(())
 }
 
 // Only the two bundled views exchange messages; no second store hydration.
@@ -200,12 +278,22 @@ pub fn show(app: &AppHandle, toggle: bool) {
             .or_else(|| w.primary_monitor().ok().flatten());
         if let Some(m) = monitor {
             let area = m.work_area();
-            let offset = |total: u32, logical: f64| {
-                total.saturating_sub((logical * m.scale_factor()).round() as u32) as i32
+            let scaled = |logical: f64| (logical * m.scale_factor()).round() as u32;
+            let corner = state.corner.load(Ordering::Acquire);
+            // A 6px margin from the two chosen edges of the 400x620 window.
+            let x = if corner & LEFT != 0 {
+                scaled(6.)
+            } else {
+                area.size.width.saturating_sub(scaled(406.))
+            };
+            let y = if corner & TOP != 0 {
+                scaled(6.)
+            } else {
+                area.size.height.saturating_sub(scaled(626.))
             };
             let _ = w.set_position(PhysicalPosition::new(
-                area.position.x + offset(area.size.width, 406.),
-                area.position.y + offset(area.size.height, 626.),
+                area.position.x + x as i32,
+                area.position.y + y as i32,
             ));
         }
     }
@@ -222,12 +310,13 @@ pub fn show(app: &AppHandle, toggle: bool) {
 }
 
 #[cfg(target_os = "linux")]
-thread_local! { static LAYER: std::cell::RefCell<Option<gtk::Window>> = const {std::cell::RefCell::new(None)}; }
+thread_local! { static LAYER: std::cell::RefCell<Option<(gtk::Window, LayerSetter, LayerSetter)>> = const {std::cell::RefCell::new(None)}; }
 #[cfg(target_os = "linux")]
 fn layer_visible(app: &AppHandle, show: bool) {
     use gtk::prelude::*;
     let _ = app.run_on_main_thread(move || {
-        if let Some(window) = LAYER.with(|slot| slot.borrow().clone()) {
+        let window = LAYER.with(|slot| slot.borrow().as_ref().map(|layer| layer.0.clone()));
+        if let Some(window) = window {
             if show {
                 window.show_all();
                 window.queue_draw();
