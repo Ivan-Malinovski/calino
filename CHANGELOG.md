@@ -4,6 +4,8 @@ All notable changes to Calino will be documented in this file.
 
 ## [Unreleased]
 
+## [0.46.1] - 2026-12-27
+
 ### Added
 
 - Edit and delete entries in the desktop mini calendar. Click one in the list, or Edit right after adding it, to change the title, date, time, location or description. For a repeating entry you choose whether the change covers this one, this and the following, or all of them. Thanks to [@enoversum](https://github.com/enoversum) for the request ([#363](https://github.com/Ivan-Malinovski/calino/issues/363), [#364](https://github.com/Ivan-Malinovski/calino/issues/364)).
