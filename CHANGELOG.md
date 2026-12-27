@@ -4,6 +4,12 @@ All notable changes to Calino will be documented in this file.
 
 ## [Unreleased]
 
+### Fixed
+
+- Repeating events from GNOME Calendar, Evolution or Outlook that showed only their first event now show all of them. If one still shows only once, use Resync From Server in Settings. Thanks to [@Claniel](https://github.com/Claniel) for the fix ([#368](https://github.com/Ivan-Malinovski/calino/pull/368)).
+
+- Changing the time of all events in such a series saves again. In 0.46.1 it failed.
+
 ## [0.46.1] - 2026-12-27
 
 ### Added

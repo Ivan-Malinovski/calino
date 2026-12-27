@@ -167,18 +167,14 @@ export function deviceTimezone(): string {
   }
 }
 
-function resolvedZone(zone: string): string {
-  return normalizeTzid(zone)
-}
-
 /** `yyyy-MM-dd` of an instant in `zone`. */
 export function zonedDayKey(instant: Date, zone: string): string {
-  return formatInTimeZone(instant, resolvedZone(zone), 'yyyy-MM-dd')
+  return formatInTimeZone(instant, eventZone(zone), 'yyyy-MM-dd')
 }
 
 /** Minutes since midnight of an instant in `zone`. */
 export function zonedMinutes(instant: Date, zone: string): number {
-  const name = resolvedZone(zone)
+  const name = eventZone(zone)
   const hours = Number(formatInTimeZone(instant, name, 'H'))
   const minutes = Number(formatInTimeZone(instant, name, 'm'))
   return hours * 60 + minutes
@@ -186,7 +182,7 @@ export function zonedMinutes(instant: Date, zone: string): number {
 
 /** Format an instant in `zone`. Numeric patterns do not depend on locale. */
 export function formatInZone(instant: Date, zone: string, pattern: string): string {
-  return formatInTimeZone(instant, resolvedZone(zone), localizeDisplayPattern(pattern), {
+  return formatInTimeZone(instant, eventZone(zone), localizeDisplayPattern(pattern), {
     locale: getDateFnsLocale(),
   })
 }
@@ -198,7 +194,7 @@ export function formatInZone(instant: Date, zone: string, pattern: string): stri
 export function parseWallClock(naive: string, zone: string): Date {
   const normalized = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(naive) ? `${naive}:00` : naive
   try {
-    const zoned = fromZonedTime(normalized, resolvedZone(zone))
+    const zoned = fromZonedTime(normalized, eventZone(zone))
     if (!Number.isNaN(zoned.getTime())) return zoned
   } catch {
     // Unknown zone — fall through.

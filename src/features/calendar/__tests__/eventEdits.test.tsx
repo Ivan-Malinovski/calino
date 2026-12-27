@@ -70,6 +70,28 @@ describe('saving event edits', () => {
     expect(stored('summer')?.end).toContain('2026-07-06T')
   })
 
+  it('"All events" saves a series in a zone only its file defines', async () => {
+    const master = add({
+      id: 'custom',
+      title: 'Standup',
+      start: '2026-07-06T10:00:00',
+      end: '2026-07-06T11:00:00',
+      timezone: 'Customized Time Zone',
+      calendarId: 'default',
+      isAllDay: false,
+      recurrence: { frequency: 'weekly', interval: 1 },
+    })
+    // Such a wall clock is read in the device zone.
+    const slot = new Date('2026-07-13T10:00:00').toISOString()
+    open(master, `custom-${slot}`)
+
+    edit('10:00 - 11:00', '10:00', '15:00')
+    save('All events')
+
+    await waitFor(() => expect(stored('custom')?.start).toBe('2026-07-06T15:00:00'))
+    expect(stored('custom')?.end).toBe('2026-07-06T16:00:00')
+  })
+
   it('moves a one-day all-day event to another day', async () => {
     const event = add({
       id: 'holiday',
