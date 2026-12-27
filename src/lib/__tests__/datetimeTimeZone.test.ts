@@ -52,8 +52,10 @@ describe('toZoneWallClock (Phase 2 C3)', () => {
   it('passes a naive string through unchanged', () => {
     expect(toZoneWallClock('2024-03-10T02:30:00', 'America/New_York')).toBe('2024-03-10T02:30:00')
   })
-  it('does not throw on an unresolvable zone; strips the zone marker', () => {
-    expect(() => toZoneWallClock('2024-03-10T07:30:00.000Z', 'Not/AZone')).not.toThrow()
+  it('writes the device wall clock for an unresolvable zone, as toEventInstant reads it', () => {
+    const wall = toZoneWallClock('2024-02-10T07:30:00.000Z', 'Not/AZone')
+    expect(wall).toBe(format(new Date('2024-02-10T07:30:00.000Z'), "yyyy-MM-dd'T'HH:mm:ss"))
+    expect(toEventInstant(wall, 'Not/AZone').toISOString()).toBe('2024-02-10T07:30:00.000Z')
   })
 })
 

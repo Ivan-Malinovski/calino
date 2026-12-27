@@ -3,9 +3,9 @@ import { formatInTimeZone } from 'date-fns-tz'
 import { RRule, RRuleSet } from 'rrule'
 import ICAL from 'ical.js'
 import { buildRRuleString, normaliseAllDayUntil } from './recurrence'
-import { isInstantString, toEventInstant } from './datetime'
+import { eventZone, isInstantString, toEventInstant } from './datetime'
 import { homeTimezone } from './homeTimezone'
-import { normalizeTzid, resolveZone } from './timezoneRegistry'
+import { resolveZone } from './timezoneRegistry'
 import type { CalendarEvent } from '@/types'
 
 /**
@@ -82,7 +82,7 @@ export function shapeOccurrence(
 
   const occEnd = new Date(occ.getTime() + (eventEnd.getTime() - eventStart.getTime()))
   const occDateStr = timezone
-    ? formatInTimeZone(occ, normalizeTzid(timezone), 'yyyy-MM-dd')
+    ? formatInTimeZone(occ, eventZone(timezone), 'yyyy-MM-dd')
     : localDateString(occ)
   return {
     occStartStr: occ.toISOString(),
@@ -241,9 +241,9 @@ function instantWallClockParts(iso: string, timezone: string): WallClockParts | 
   const d = new Date(iso)
   if (Number.isNaN(d.getTime())) return null
   try {
-    // date-fns-tz v3 returns 'Invalid Date' for an unknown zone rather than
-    // throwing; parseWallClock rejects it, and the caller falls back to rrule.
-    return parseWallClock(formatInTimeZone(d, normalizeTzid(timezone), "yyyy-MM-dd'T'HH:mm:ss"))
+    // An unparseable result is rejected by parseWallClock, and the caller falls
+    // back to rrule.
+    return parseWallClock(formatInTimeZone(d, eventZone(timezone), "yyyy-MM-dd'T'HH:mm:ss"))
   } catch {
     return null
   }
@@ -311,8 +311,9 @@ function zonedExpansion(master: CalendarEvent): ZonedExpansion | null {
   if (master.isAllDay) return null
   const rruleString = resolveRRuleString(master)
   if (!rruleString) return null
-  // TZID series use their own zone. No-TZID series use the home zone.
-  const frame = master.timezone ?? homeTimezone()
+  // TZID series use the zone their start is read in. No-TZID series use the
+  // home zone.
+  const frame = master.timezone ? eventZone(master.timezone) : homeTimezone()
   const zone = resolveZone(frame)
   if (!zone) {
     if (!master.timezone) warnUnknownDeviceZone(frame)

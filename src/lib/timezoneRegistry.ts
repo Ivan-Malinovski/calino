@@ -78,8 +78,9 @@ function registerZoneText(resolved: string, text: string): boolean {
   }
 }
 
-/** Windows zone IDs to IANA. Covers the IDs a Windows/Outlook-produced
- * ICS is likely to carry; the tzurl data also knows legacy Olson names. */
+/** Windows zone IDs to IANA, the complete list of the Unicode CLDR
+ * (windowsZones.xml, territory 001); the tzurl data also knows legacy Olson
+ * names. */
 const WINDOWS_TZID_ALIASES: Record<string, string> = {
   'Dateline Standard Time': 'Etc/GMT+12',
   'UTC-11': 'Etc/GMT+11',
@@ -90,18 +91,26 @@ const WINDOWS_TZID_ALIASES: Record<string, string> = {
   'UTC-09': 'Etc/GMT+9',
   'Pacific Standard Time': 'America/Los_Angeles',
   'Pacific Standard Time (Mexico)': 'America/Tijuana',
+  'British Columbia Standard Time': 'America/Vancouver',
   'UTC-08': 'Etc/GMT+8',
   'US Mountain Standard Time': 'America/Phoenix',
   'Mountain Standard Time': 'America/Denver',
-  'Mountain Standard Time (Mexico)': 'America/Chihuahua',
+  'Mountain Standard Time (Mexico)': 'America/Mazatlan',
+  'Yukon Standard Time': 'America/Whitehorse',
+  'Alberta Standard Time': 'America/Edmonton',
   'Central America Standard Time': 'America/Guatemala',
   'Central Standard Time': 'America/Chicago',
   'Central Standard Time (Mexico)': 'America/Mexico_City',
   'Canada Central Standard Time': 'America/Regina',
+  'Manitoba Standard Time': 'America/Winnipeg',
+  'Easter Island Standard Time': 'Pacific/Easter',
   'SA Pacific Standard Time': 'America/Bogota',
   'Eastern Standard Time': 'America/New_York',
   'Eastern Standard Time (Mexico)': 'America/Cancun',
   'US Eastern Standard Time': 'America/Indianapolis',
+  'Haiti Standard Time': 'America/Port-au-Prince',
+  'Cuba Standard Time': 'America/Havana',
+  'Turks And Caicos Standard Time': 'America/Grand_Turk',
   'Venezuela Standard Time': 'America/Caracas',
   'Paraguay Standard Time': 'America/Asuncion',
   'Atlantic Standard Time': 'America/Halifax',
@@ -116,18 +125,23 @@ const WINDOWS_TZID_ALIASES: Record<string, string> = {
   'Greenland Standard Time': 'America/Godthab',
   'Montevideo Standard Time': 'America/Montevideo',
   'Bahia Standard Time': 'America/Bahia',
+  'Magallanes Standard Time': 'America/Punta_Arenas',
+  'Saint Pierre Standard Time': 'America/Miquelon',
   'UTC-02': 'Etc/GMT+2',
   'Azores Standard Time': 'Atlantic/Azores',
   'Cape Verde Standard Time': 'Atlantic/Cape_Verde',
   UTC: 'UTC',
   'GMT Standard Time': 'Europe/London',
   'Greenwich Standard Time': 'Atlantic/Reykjavik',
+  'Sao Tome Standard Time': 'Africa/Sao_Tome',
+  'Morocco Standard Time': 'Africa/Casablanca',
   'W. Europe Standard Time': 'Europe/Berlin',
   'Central Europe Standard Time': 'Europe/Budapest',
   'Romance Standard Time': 'Europe/Paris',
   'Central European Standard Time': 'Europe/Warsaw',
   'W. Central Africa Standard Time': 'Africa/Lagos',
   'Namibia Standard Time': 'Africa/Windhoek',
+  'South Sudan Standard Time': 'Africa/Juba',
   'Jordan Standard Time': 'Asia/Amman',
   'GTB Standard Time': 'Europe/Bucharest',
   'Middle East Standard Time': 'Asia/Beirut',
@@ -144,12 +158,16 @@ const WINDOWS_TZID_ALIASES: Record<string, string> = {
   'Arabic Standard Time': 'Asia/Baghdad',
   'Arab Standard Time': 'Asia/Riyadh',
   'Belarus Standard Time': 'Europe/Minsk',
+  'Turkey Standard Time': 'Europe/Istanbul',
   'Russian Standard Time': 'Europe/Moscow',
   'E. Africa Standard Time': 'Africa/Nairobi',
   'Iran Standard Time': 'Asia/Tehran',
   'Arabian Standard Time': 'Asia/Dubai',
   'Azerbaijan Standard Time': 'Asia/Baku',
   'Russia Time Zone 3': 'Europe/Samara',
+  'Astrakhan Standard Time': 'Europe/Astrakhan',
+  'Saratov Standard Time': 'Europe/Saratov',
+  'Volgograd Standard Time': 'Europe/Volgograd',
   'Mauritius Standard Time': 'Indian/Mauritius',
   'Georgian Standard Time': 'Asia/Tbilisi',
   'Caucasus Standard Time': 'Asia/Yerevan',
@@ -157,15 +175,18 @@ const WINDOWS_TZID_ALIASES: Record<string, string> = {
   'West Asia Standard Time': 'Asia/Tashkent',
   'Ekaterinburg Standard Time': 'Asia/Yekaterinburg',
   'Pakistan Standard Time': 'Asia/Karachi',
+  'Qyzylorda Standard Time': 'Asia/Qyzylorda',
   'India Standard Time': 'Asia/Calcutta',
+  'Sri Lanka Standard Time': 'Asia/Colombo',
   'Nepal Standard Time': 'Asia/Katmandu',
-  'Central Asia Standard Time': 'Asia/Almaty',
+  'Central Asia Standard Time': 'Asia/Bishkek',
   'Bangladesh Standard Time': 'Asia/Dhaka',
   'Omsk Standard Time': 'Asia/Omsk',
   'Myanmar Standard Time': 'Asia/Rangoon',
   'SE Asia Standard Time': 'Asia/Bangkok',
   'Altai Standard Time': 'Asia/Barnaul',
   'W. Mongolia Standard Time': 'Asia/Hovd',
+  'Tomsk Standard Time': 'Asia/Tomsk',
   'North Asia Standard Time': 'Asia/Krasnoyarsk',
   'N. Central Asia Standard Time': 'Asia/Novosibirsk',
   'China Standard Time': 'Asia/Shanghai',
@@ -205,6 +226,15 @@ const WINDOWS_TZID_ALIASES: Record<string, string> = {
   'Line Islands Standard Time': 'Pacific/Kiritimati',
 }
 
+/**
+ * An IANA name behind a vendor prefix. libical, and so GNOME Calendar and
+ * Evolution, writes `/freeassociation.sourceforge.net/Europe/Berlin`; old
+ * Mozilla calendars wrote `/mozilla.org/20070129_1/Europe/Berlin`. The leading
+ * slash marks a globally unique TZID (RFC 5545 §3.2.19).
+ */
+const VENDOR_PREFIXED_TZID =
+  /^\/.+?\/((?:Africa|America|Antarctica|Arctic|Asia|Atlantic|Australia|Etc|Europe|Indian|Pacific)\/.+)$/
+
 let primed = false
 
 /**
@@ -234,8 +264,9 @@ function primeService(): void {
 }
 
 /**
- * Map a TZID to its IANA equivalent. Windows IDs (Outlook/Exchange), bare
- * UTC/GMT/Z, and already-IANA IDs pass through unchanged when known.
+ * Map a TZID to its IANA equivalent: Windows IDs (Outlook/Exchange), IANA IDs
+ * behind a vendor prefix (GNOME Calendar, Evolution) and bare UTC/GMT/Z.
+ * Everything else, IANA IDs included, passes through unchanged.
  */
 export function normalizeTzid(tzid: string): string {
   const trimmed = tzid.trim()
@@ -249,7 +280,7 @@ export function normalizeTzid(tzid: string): string {
   for (const [win, iana] of Object.entries(WINDOWS_TZID_ALIASES)) {
     if (win.toLowerCase() === lower) return iana
   }
-  return trimmed
+  return trimmed.match(VENDOR_PREFIXED_TZID)?.[1] ?? trimmed
 }
 
 /**

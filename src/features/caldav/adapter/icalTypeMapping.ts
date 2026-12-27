@@ -12,7 +12,7 @@ import type {
 } from '@/types'
 import { addDays } from 'date-fns'
 import { formatInTimeZone, getTimezoneOffset } from 'date-fns-tz'
-import { toEventInstant, toZoneWallClock } from '@/lib/datetime'
+import { eventZone, toEventInstant, toZoneWallClock } from '@/lib/datetime'
 import { buildRRuleString, normaliseAllDayUntil } from '@/lib/recurrence'
 import { homeDayKey } from '@/lib/homeTimezone'
 import { normalizeTzid } from '@/lib/timezoneRegistry'
@@ -562,12 +562,11 @@ function createIcalDateTime(isoString: string, tzid?: string): ICAL.Time {
     // naive string are stripped so .000 cannot fall through to the UTC branch.
     if (/Z$/i.test(isoString) || /[+-]\d{2}:?\d{2}$/.test(isoString)) {
       try {
-        const converted = formatInTimeZone(new Date(isoString), normalizeTzid(tzid), "yyyy-MM-dd'T'HH:mm:ss")
-        // date-fns-tz v3 returns 'Invalid Date' for an unknown zone rather
-        // than throwing - keep the wall clock only when it is a real time.
+        const converted = formatInTimeZone(new Date(isoString), eventZone(tzid), "yyyy-MM-dd'T'HH:mm:ss")
+        // Keep the wall clock only when it is a real time.
         if (!converted.includes('Invalid')) wall = converted
       } catch {
-        // Unknown zone - fall back to stripping the zone marker.
+        // Invalid date - fall back to stripping the zone marker.
       }
       if (wall === isoString) {
         wall = isoString.replace(/Z$/i, '').replace(/[+-]\d{2}:?\d{2}$/, '')
@@ -1240,7 +1239,8 @@ function readRRule(comp: ICAL.Component): {
 } {
   const rruleProp = comp.getFirstProperty('rrule')
   if (!rruleProp) return { rruleString: undefined, recurrence: undefined }
-  const rruleString = rruleProp.toICALString().substring(6)
+  // Evolution puts a parameter before the rule: `RRULE;X-EVOLUTION-ENDDATE=…:FREQ=…`.
+  const rruleString = rruleProp.toICALString().replace(/^RRULE[^:]*:/, '')
   return { rruleString, recurrence: parseRRule(rruleString) }
 }
 

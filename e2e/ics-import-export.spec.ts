@@ -269,6 +269,44 @@ test.describe('ICS import of an event that ends in another zone', () => {
   })
 })
 
+// The way Evolution and GNOME Calendar write a series: the zone name has a
+// vendor prefix, and the rule has a parameter.
+const GNOME_SERIES_ICS = `BEGIN:VCALENDAR
+VERSION:2.0
+PRODID:-//Calino//Test//EN
+BEGIN:VEVENT
+UID:gnome-series@calino.test
+SUMMARY:Weekly choir
+DTSTART;TZID=/freeassociation.sourceforge.net/Europe/Berlin:20260708T190000
+DTEND;TZID=/freeassociation.sourceforge.net/Europe/Berlin:20260708T200000
+RRULE;X-EVOLUTION-ENDDATE=20260729T170000Z:FREQ=WEEKLY;COUNT=4;BYDAY=WE
+END:VEVENT
+END:VCALENDAR`
+
+test.describe('ICS import of a series from GNOME Calendar', () => {
+  test.use({ timezoneId: 'UTC' })
+
+  test('shows the series in every week', async ({ page }) => {
+    await clearState(page)
+    await page.clock.setFixedTime(new Date('2026-07-08T08:00:00Z'))
+    await page.goto('/month')
+    await page.locator('[data-date]').first().waitFor()
+    await dropIcsFile(page, GNOME_SERIES_ICS, 'choir.ics')
+
+    const modal = page.locator('[data-component="ics-import-modal"]')
+    await expect(modal.getByText('Weekly choir')).toBeVisible()
+    await modal.locator('[data-testid="ics-import-confirm"]').click()
+
+    const choir = page.locator('[data-component="event-card"]', { hasText: 'Weekly choir' })
+    await expect(choir).toHaveCount(4)
+    await choir.last().click()
+    // 19:00 in Berlin is 17:00 UTC.
+    await expect(page.locator('[data-component="event-preview"]')).toContainText(
+      /5:00 ?PM\s*[-–]\s*6:00 ?PM|17:00\s*[-–]\s*18:00/
+    )
+  })
+})
+
 test.describe('ICS drop zone does not break internal drags', () => {
   test.beforeEach(async ({ page }) => {
     await clearState(page)
