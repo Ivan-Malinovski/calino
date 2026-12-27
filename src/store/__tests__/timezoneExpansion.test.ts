@@ -1,7 +1,9 @@
 import { describe, it, expect, beforeEach, afterEach } from 'vitest'
 import { useCalendarStore } from '../calendarStore'
 import { useSettingsStore } from '@/store/settingsStore'
+import { toEventInstant } from '@/lib/datetime'
 import { nextOpenOccurrence } from '@/lib/occurrenceExpansion'
+import { parseICALEvent } from '@/features/caldav/adapter/iCalendarAdapter'
 import { makeRecurringTask, makeTask } from '@/lib/__tests__/fixtures'
 import type { CalendarEvent } from '@/types'
 
@@ -201,5 +203,86 @@ describe('floating series expansion in the home zone', () => {
     // 09:00 NZDT on the 25th is 20:00Z the previous day. A browser-midnight
     // window would miss it, and a browser-local parse would not be this instant.
     expect(day?.start).toBe('2026-10-24T20:00:00.000Z')
+  })
+})
+
+/**
+ * Other clients do not always write an IANA name. A TZID Intl does not know
+ * used to throw while an occurrence was placed, and the store then showed the
+ * first one only (the same symptom as issue #180).
+ */
+describe('series in a zone another client named', () => {
+  beforeEach(() => {
+    const store = useCalendarStore.getState()
+    store.events.forEach((e) => store.deleteEvent(e.id))
+  })
+
+  function startsOf(tzid: string, rrule: string, extra: string[] = []): string[] {
+    const vevent = (lines: string[]): string[] => [
+      'BEGIN:VEVENT',
+      'UID:stand-up',
+      'SUMMARY:Stand-up',
+      ...lines,
+      'END:VEVENT',
+    ]
+    const ics = [
+      'BEGIN:VCALENDAR',
+      'VERSION:2.0',
+      'PRODID:-//Test//EN',
+      ...vevent([
+        `DTSTART;TZID=${tzid}:20260316T090000`,
+        `DTEND;TZID=${tzid}:20260316T093000`,
+        rrule,
+        ...extra,
+      ]),
+      ...(extra.length > 0
+        ? vevent([
+            `RECURRENCE-ID;TZID=${tzid}:20260330T090000`,
+            `DTSTART;TZID=${tzid}:20260330T140000`,
+            `DTEND;TZID=${tzid}:20260330T143000`,
+          ])
+        : []),
+      'END:VCALENDAR',
+    ].join('\r\n')
+    parseICALEvent(ics, 'default').forEach((e) => useCalendarStore.getState().addEvent(e))
+    return useCalendarStore
+      .getState()
+      .getEventsForDateRange('2026-03-01', '2026-05-31')
+      .map((e) => toEventInstant(e.start, e.timezone).toISOString())
+      .sort()
+  }
+
+  it('repeats a series from Outlook in Turkey', () => {
+    expect(startsOf('Turkey Standard Time', 'RRULE:FREQ=WEEKLY;COUNT=3')).toEqual([
+      '2026-03-16T06:00:00.000Z',
+      '2026-03-23T06:00:00.000Z',
+      '2026-03-30T06:00:00.000Z',
+    ])
+  })
+
+  it('repeats a series from GNOME Calendar, which adds a parameter to RRULE', () => {
+    expect(
+      startsOf(
+        '/freeassociation.sourceforge.net/Europe/Berlin',
+        'RRULE;X-EVOLUTION-ENDDATE=20260330T070000Z:FREQ=WEEKLY;COUNT=3'
+      )
+    ).toEqual([
+      '2026-03-16T08:00:00.000Z',
+      '2026-03-23T08:00:00.000Z',
+      '2026-03-30T07:00:00.000Z', // CEST from 29 March
+    ])
+  })
+
+  it('repeats a series in a zone only its file defines, at the device time of its start', () => {
+    const device = (wall: string): string => new Date(wall).toISOString()
+    expect(
+      startsOf('Customized Time Zone', 'RRULE:FREQ=WEEKLY;COUNT=4', [
+        'EXDATE;TZID=Customized Time Zone:20260323T090000',
+      ])
+    ).toEqual([
+      device('2026-03-16T09:00:00'),
+      device('2026-03-30T14:00:00'), // moved from 09:00
+      device('2026-04-06T09:00:00'),
+    ])
   })
 })

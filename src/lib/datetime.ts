@@ -11,7 +11,7 @@ import {
 } from 'date-fns/locale'
 import type { Locale } from 'date-fns'
 import type { DateFormat } from '@/types'
-import { fromZonedTime, formatInTimeZone } from 'date-fns-tz'
+import { fromZonedTime, formatInTimeZone, getTimezoneOffset } from 'date-fns-tz'
 import { normalizeTzid } from '@/lib/timezoneRegistry'
 import { homeTimezone, homeTimezoneOverride } from '@/lib/homeTimezone'
 import { currentLanguage } from '@/lib/i18n'
@@ -167,18 +167,14 @@ export function deviceTimezone(): string {
   }
 }
 
-function resolvedZone(zone: string): string {
-  return normalizeTzid(zone)
-}
-
 /** `yyyy-MM-dd` of an instant in `zone`. */
 export function zonedDayKey(instant: Date, zone: string): string {
-  return formatInTimeZone(instant, resolvedZone(zone), 'yyyy-MM-dd')
+  return formatInTimeZone(instant, eventZone(zone), 'yyyy-MM-dd')
 }
 
 /** Minutes since midnight of an instant in `zone`. */
 export function zonedMinutes(instant: Date, zone: string): number {
-  const name = resolvedZone(zone)
+  const name = eventZone(zone)
   const hours = Number(formatInTimeZone(instant, name, 'H'))
   const minutes = Number(formatInTimeZone(instant, name, 'm'))
   return hours * 60 + minutes
@@ -186,7 +182,7 @@ export function zonedMinutes(instant: Date, zone: string): number {
 
 /** Format an instant in `zone`. Numeric patterns do not depend on locale. */
 export function formatInZone(instant: Date, zone: string, pattern: string): string {
-  return formatInTimeZone(instant, resolvedZone(zone), localizeDisplayPattern(pattern), {
+  return formatInTimeZone(instant, eventZone(zone), localizeDisplayPattern(pattern), {
     locale: getDateFnsLocale(),
   })
 }
@@ -198,7 +194,7 @@ export function formatInZone(instant: Date, zone: string, pattern: string): stri
 export function parseWallClock(naive: string, zone: string): Date {
   const normalized = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(naive) ? `${naive}:00` : naive
   try {
-    const zoned = fromZonedTime(normalized, resolvedZone(zone))
+    const zoned = fromZonedTime(normalized, eventZone(zone))
     if (!Number.isNaN(zoned.getTime())) return zoned
   } catch {
     // Unknown zone — fall through.
@@ -223,6 +219,17 @@ export function zonedMidnight(dayKey: string, zone: string): Date {
     if (zonedDayKey(probe, zone) === dayKey) return probe
   }
   return instant
+}
+
+/**
+ * The zone `toEventInstant` reads a TZID wall clock in: the named one, or the
+ * device zone when only the source file defines the TZID (Exchange writes
+ * `Customized Time Zone`). Formatting in a zone Intl does not know throws, so
+ * anything that turns an instant back into the event's wall clock needs this.
+ */
+export function eventZone(timezone: string): string {
+  const zone = normalizeTzid(timezone)
+  return Number.isNaN(getTimezoneOffset(zone)) ? deviceTimezone() : zone
 }
 
 export function toEventInstant(iso: string, timezone?: string): Date {
@@ -267,16 +274,16 @@ export function clockPattern(timeFormat: TimeFormat, variant: 'full' | 'hour' = 
  * Phase 2 (C3) — convert a Z/offset instant to a zone's naive wall clock,
  * keeping the "TZID events store naive wall clocks" storage invariant when a
  * drag/save writes a genuine instant onto a TZID-carrying event. Naive input
- * passes through unchanged; unresolvable zones fall back to stripping the
- * zone marker.
+ * passes through unchanged; a zone Intl does not know gets the device's wall
+ * clock, which `toEventInstant` reads back as the same instant.
  */
 export function toZoneWallClock(iso: string, timezone: string): string {
   if (!/Z$/i.test(iso) && !/[+-]\d{2}:?\d{2}$/.test(iso)) return iso
   try {
-    const wall = formatInTimeZone(new Date(iso), normalizeTzid(timezone), "yyyy-MM-dd'T'HH:mm:ss")
+    const wall = formatInTimeZone(new Date(iso), eventZone(timezone), "yyyy-MM-dd'T'HH:mm:ss")
     if (!wall.includes('Invalid')) return wall
   } catch {
-    // Unknown zone - fall through to stripping the zone marker.
+    // Invalid date - fall through to stripping the zone marker.
   }
   return iso
     .replace(/Z$/i, '')

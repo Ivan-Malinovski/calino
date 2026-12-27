@@ -24,6 +24,21 @@ describe('timezoneRegistry', () => {
       expect(normalizeTzid('GMT')).toBe('UTC')
       expect(normalizeTzid('Z')).toBe('UTC')
     })
+    it('knows the Windows IDs of Turkey, Morocco and Sri Lanka', () => {
+      expect(normalizeTzid('Turkey Standard Time')).toBe('Europe/Istanbul')
+      expect(normalizeTzid('Morocco Standard Time')).toBe('Africa/Casablanca')
+      expect(normalizeTzid('Sri Lanka Standard Time')).toBe('Asia/Colombo')
+    })
+    it('drops the vendor prefix of a globally unique TZID', () => {
+      const names = {
+        '/freeassociation.sourceforge.net/Europe/Berlin': 'Europe/Berlin',
+        '/freeassociation.sourceforge.net/Tzfile/America/Argentina/Buenos_Aires':
+          'America/Argentina/Buenos_Aires',
+        '/mozilla.org/20070129_1/Asia/Tokyo': 'Asia/Tokyo',
+      }
+      for (const [tzid, iana] of Object.entries(names)) expect(normalizeTzid(tzid)).toBe(iana)
+      expect(normalizeTzid('/example.com/Office')).toBe('/example.com/Office')
+    })
     it('leaves IANA IDs untouched', () => {
       expect(normalizeTzid('Europe/Copenhagen')).toBe('Europe/Copenhagen')
       expect(normalizeTzid('America/New_York')).toBe('America/New_York')
