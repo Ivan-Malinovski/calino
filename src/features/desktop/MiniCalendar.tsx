@@ -76,7 +76,7 @@ export default function MiniCalendar(): null {
         input: t('modals.quickAdd.placeholderSimple'),
       },
       theme: Object.fromEntries(
-        ['--ink', '--panel', '--accent', '--line']
+        ['--ink', '--panel', '--accent', '--line', '--color-scrollbar', '--color-scrollbar-hover']
           .map((k) => [k, css.getPropertyValue(k)])
           .filter(([, v]) => v.trim())
       ),

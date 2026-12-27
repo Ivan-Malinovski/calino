@@ -294,3 +294,81 @@ test('web settings omit native shortcuts', async ({ page }) => {
   await expect(page.locator('[data-component="general-settings"]')).toBeVisible()
   await expect(page.locator('[data-component="desktop-shortcuts"]')).toHaveCount(0)
 })
+
+test.describe('mini calendar, ahead of UTC', () => {
+  test.use({ timezoneId: 'Europe/Copenhagen' })
+  // Noon on 25 December 2026 in Copenhagen.
+  const christmas = new Date(Date.UTC(2026, 11, 25, 11))
+
+  async function openMini(page: import('@playwright/test').Page) {
+    await page.clock.setFixedTime(christmas)
+    const popup = await desktopBridge(page)
+    await popup.clock.setFixedTime(christmas)
+    await page.goto('/')
+    await page.locator('.app').waitFor()
+    await page.evaluate(() =>
+      window.dispatchEvent(new CustomEvent('calino-mini', { detail: true }))
+    )
+    const dialog = popup.getByRole('dialog', { name: 'Mini calendar' })
+    await expect(dialog).toBeVisible()
+    return dialog
+  }
+
+  test('quick add reads dotted dates and keeps all-day events on their day', async ({ page }) => {
+    const dialog = await openMini(page)
+    const input = dialog.getByRole('textbox')
+    const add = async (text: string) => {
+      await input.fill(text)
+      await input.press('Enter')
+      await expect(input).toHaveValue('')
+    }
+    const row = (title: string) => dialog.locator('p').filter({ hasText: title })
+
+    // No date typed: the event belongs to the selected day.
+    await add('Water plants')
+    await expect(row('Water plants')).toHaveText('Water plants')
+
+    await add('26.12. My event name')
+    await add('27. december Brunch')
+    await dialog.getByRole('button', { name: '2026-12-26' }).click()
+    await expect(row('My event name')).toHaveText('My event name')
+    await expect(row('Water plants')).toHaveCount(0)
+    await dialog.getByRole('button', { name: '2026-12-27' }).click()
+    await expect(row('Brunch')).toHaveText('Brunch')
+    await expect(row('My event name')).toHaveCount(0)
+  })
+
+  test('a long agenda scrolls on its own, below the month', async ({ page }) => {
+    await page.addInitScript(() => {
+      const calendar = {
+        id: 'cal',
+        name: 'Test',
+        color: '#3366ad',
+        isVisible: true,
+        isDefault: true,
+      }
+      const events = Array.from({ length: 14 }, (_, i) => ({
+        id: `busy-${i}`,
+        title: `Busy ${i}`,
+        calendarId: 'cal',
+        start: '2026-12-25',
+        end: '2026-12-25',
+        isAllDay: true,
+        type: 'event',
+      }))
+      localStorage.setItem(
+        'calino-storage',
+        JSON.stringify({ state: { calendars: [calendar], events }, version: 1 })
+      )
+    })
+    const dialog = await openMini(page)
+    const agenda = dialog.locator('[data-component="mini-agenda"]')
+    await expect(agenda.locator('p')).toHaveCount(14)
+    const overflow = (el: Element) => el.scrollHeight - el.clientHeight
+    expect(await agenda.evaluate(overflow)).toBeGreaterThan(0)
+    expect(await dialog.evaluate(overflow)).toBe(0)
+    await agenda.locator('p').last().scrollIntoViewIfNeeded()
+    await expect(dialog.getByRole('button', { name: '2026-12-25' })).toBeInViewport({ ratio: 1 })
+    await expect(dialog.getByRole('textbox')).toBeInViewport({ ratio: 1 })
+  })
+})

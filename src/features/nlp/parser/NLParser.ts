@@ -54,8 +54,28 @@ const MONTH_NAMES = [
   'december',
 ]
 
+/**
+ * Day-first dotted dates ("26.12.", "26. december"), which the English parser
+ * misses or misreads. The closing dot is required for the numeric form, so
+ * "12.50" stays a number, and "at 14.30." stays a time.
+ */
+function spellOutDottedDates(input: string): string {
+  const monthOrShort = [...MONTH_NAMES, ...MONTH_NAMES.map((m) => m.slice(0, 3)), 'sept'].join('|')
+  return input
+    .replace(
+      /(?<![\d./])(?<!\bat )(\d{1,2})\.(\d{1,2})\.(?!\d)/gi,
+      (match, day: string, month: string) => {
+        const name = MONTH_NAMES[Number(month) - 1]
+        // A common year: 29.2. is left alone, as chrono rejects it in most years.
+        const daysInMonth = new Date(2023, Number(month), 0).getDate()
+        return name && Number(day) >= 1 && Number(day) <= daysInMonth ? `${day} ${name}` : match
+      }
+    )
+    .replace(new RegExp(`\\b(\\d{1,2})\\.\\s*(?=(?:${monthOrShort})\\b)`, 'gi'), '$1 ')
+}
+
 function preprocessInput(input: string, refDate: Date = new Date()): string {
-  let processed = input
+  let processed = spellOutDottedDates(input)
 
   // Replace ", between X-Y" with " at X-Y"
   processed = processed.replace(/,\s*between\s+(\d{1,2})-(\d{1,2})\b/gi, ' at $1-$2')

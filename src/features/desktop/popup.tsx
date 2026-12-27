@@ -103,15 +103,17 @@ export function Popup(): JSX.Element | null {
         ))}
       </div>
       <h3>{model.heading}</h3>
-      {model.agenda.map((item, i) => (
-        <div key={i}>
-          {item.heading && <h3>{item.heading}</h3>}
-          <p style={{ borderInlineStart: `3px solid ${item.color ?? 'var(--accent)'}` }}>
-            {item.time && <time>{item.time} </time>}
-            {item.title}
-          </p>
-        </div>
-      ))}
+      <div className={styles.agenda} data-component="mini-agenda">
+        {model.agenda.map((item, i) => (
+          <div key={i}>
+            {item.heading && <h3>{item.heading}</h3>}
+            <p style={{ borderInlineStart: `3px solid ${item.color ?? 'var(--accent)'}` }}>
+              {item.time && <time>{item.time} </time>}
+              {item.title}
+            </p>
+          </div>
+        ))}
+      </div>
     </div>
   )
 }

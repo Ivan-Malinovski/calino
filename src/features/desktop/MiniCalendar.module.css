@@ -7,7 +7,9 @@
   height: auto;
   max-width: none;
   max-height: none;
-  overflow: auto;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
   background: var(--panel, #fffdf9);
   color: var(--ink, #302920);
   border: 1px solid var(--line, #ddd);
@@ -128,4 +130,29 @@
 }
 .mini p {
   font-size: 14px;
+}
+/* Only the event list scrolls. The popup has no app styles, so this repeats the
+   sidebar's scrollbar: thin, with the thumb shown on hover. */
+.agenda {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: transparent transparent;
+}
+.agenda:hover {
+  scrollbar-color: var(--color-scrollbar, #d8d2c6) transparent;
+}
+.agenda::-webkit-scrollbar {
+  width: 6px;
+}
+.agenda::-webkit-scrollbar-thumb {
+  background: transparent;
+  border-radius: 3px;
+}
+.agenda:hover::-webkit-scrollbar-thumb {
+  background: var(--color-scrollbar, #d8d2c6);
+}
+.agenda::-webkit-scrollbar-thumb:hover {
+  background: var(--color-scrollbar-hover, #b0a99c);
 }

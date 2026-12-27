@@ -1,4 +1,5 @@
 import { describe, it, expect } from 'vitest'
+import { format } from 'date-fns'
 import { extractTitle } from '../parser/extractTitle'
 import { extractDuration, extractRecurrence } from '../parser/extractDuration'
 import { extractLocation } from '../parser/extractLocation'
@@ -287,4 +288,38 @@ describe('NLParser', () => {
     expect(result.recurrence?.frequency).toBe('weekly')
     expect(result.recurrence?.byWeekday).toEqual([1, 2, 3, 4, 5])
   })
+})
+
+describe('dotted day-first dates', () => {
+  const christmas = { defaultDate: new Date(2026, 11, 25) }
+  const parse = (input: string): string[] => {
+    const r = parseNaturalLanguage(input, christmas)
+    return [
+      r.title,
+      format(r.startDate, 'yyyy-MM-dd'),
+      r.endDate ? format(r.endDate, 'yyyy-MM-dd') : '',
+    ]
+  }
+
+  it.each([
+    ['26.12. My event name', 'My event name', '2026-12-26'],
+    ['My event name on 26.12.', 'My event name', '2026-12-26'],
+    ['Lunch 3.1.', 'Lunch', '2027-01-03'],
+    ['26.12. 2027 Party', 'Party', '2027-12-26'],
+    ['26. december Party', 'Party', '2026-12-26'],
+    ['26. Dec Party', 'Party', '2026-12-26'],
+  ])('reads %s', (input, title, start) => {
+    expect(parse(input).slice(0, 2)).toEqual([title, start])
+  })
+
+  it('reads a range', () => {
+    expect(parse('Trip 26.12.-28.12.')).toEqual(['Trip', '2026-12-26', '2026-12-28'])
+  })
+
+  it.each(['Pay 12.50 to Bob', 'Release 1.2.3.', 'Invoice 31.4.'])(
+    'leaves %s as a title',
+    (input) => {
+      expect(parse(input).slice(0, 2)).toEqual([input, '2026-12-25'])
+    }
+  )
 })

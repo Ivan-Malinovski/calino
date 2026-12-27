@@ -747,6 +747,10 @@ export function quickAddToItem(
     keywords: [rawInput, qa.title, qa.location ?? ''].filter(Boolean),
     onSelect: async () => {
       const defaultCalendar = calendars.find((calendar) => calendar.isDefault) ?? calendars[0]
+      // All-day events are read by their date text, so a UTC conversion would
+      // move them a day. Store the local date, as the event form does.
+      const stored = (date: Date): string =>
+        qa.isAllDay ? format(date, "yyyy-MM-dd'T'00:00:00") : date.toISOString()
 
       if (qa.isTask) {
         const writableTaskCalendars = calendars.filter(
@@ -774,8 +778,8 @@ export function quickAddToItem(
           calendarId,
           title: qa.title,
           location: qa.location,
-          start: qa.startDate.toISOString(),
-          end: qa.endDate ? qa.endDate.toISOString() : qa.startDate.toISOString(),
+          start: stored(qa.startDate),
+          end: stored(qa.endDate ?? qa.startDate),
           isAllDay: qa.isAllDay,
           type: 'task' as const,
           dueDate: format(qa.startDate, 'yyyy-MM-dd'),
@@ -806,8 +810,8 @@ export function quickAddToItem(
         calendarId,
         title: qa.title,
         location: qa.location,
-        start: qa.startDate.toISOString(),
-        end: qa.endDate ? qa.endDate.toISOString() : qa.startDate.toISOString(),
+        start: stored(qa.startDate),
+        end: stored(qa.endDate ?? qa.startDate),
         isAllDay: qa.isAllDay,
         // Quick-add skips the modal, so seed the default reminder here — the
         // setting means "what a new event starts with", however it was made.
