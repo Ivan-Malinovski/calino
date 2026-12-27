@@ -38,7 +38,7 @@ All notable changes to Calino will be documented in this file.
 
 - Quick add reads dotted dates such as `26.12.` and `26. december`. Thanks to [@enoversum](https://github.com/enoversum) for the report ([#364](https://github.com/Ivan-Malinovski/calino/issues/364)).
 
-- All-day events from quick add no longer land on the neighbouring day. East of London, one typed without a date in the mini calendar went to the day before the selected one.
+- All-day events from quick add no longer land on the neighbouring day. East of London, one typed without a date in the mini calendar went to the day before the selected one. Thanks to [@enoversum](https://github.com/enoversum) for the report ([#364](https://github.com/Ivan-Malinovski/calino/issues/364)).
 
 - A long event list in the mini calendar now scrolls on its own, with the sidebar's thin scrollbar, instead of scrolling the whole window. Thanks to [@enoversum](https://github.com/enoversum) for the report ([#361](https://github.com/Ivan-Malinovski/calino/issues/361)).
 
