@@ -23,7 +23,7 @@
     sans-serif;
 }
 .mini header,
-.mini form {
+.mini .add {
   display: flex;
   align-items: center;
   gap: 4px;
@@ -52,7 +52,7 @@
   min-height: 34px;
 }
 .mini header button,
-.mini form button {
+.mini .add button {
   display: inline-grid;
   place-items: center;
   min-width: 32px;
@@ -61,7 +61,7 @@
 .mini header button {
   font-size: 13px;
 }
-.mini form button:not(:disabled) {
+.mini .add button:not(:disabled) {
   background: var(--accent);
   color: white;
 }
@@ -104,6 +104,32 @@
   margin: 6px 0;
   overflow-wrap: anywhere;
 }
+.agenda p {
+  padding: 0;
+}
+.mini .agenda button {
+  display: block;
+  width: 100%;
+  min-height: 0;
+  padding: 5px 10px;
+  border-radius: 0 8px 8px 0;
+  text-align: start;
+}
+.status {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.status:has(button) {
+  margin-bottom: 8px;
+}
+.status > div {
+  flex: 1;
+  min-width: 0;
+}
+.status button {
+  border: 1px solid var(--line);
+}
 .mini time,
 .month small {
   opacity: 0.76;
@@ -118,7 +144,7 @@
   outline: 2px solid var(--accent, #aa7651);
   outline-offset: 1px;
 }
-.mini form input {
+.mini .add input {
   border-radius: 11px;
 }
 .month small {
@@ -155,4 +181,108 @@
 }
 .agenda::-webkit-scrollbar-thumb:hover {
   background: var(--color-scrollbar-hover, #b0a99c);
+}
+
+.mini .editor {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+.mini .editor header strong {
+  padding-inline-start: 4px;
+}
+.fields {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  overflow-y: auto;
+  /* Room for the focus outline, which the scroll box would clip. */
+  padding: 3px;
+  scrollbar-width: thin;
+}
+.mini .fields > input {
+  flex: none;
+}
+.mini .fields textarea {
+  flex: none;
+  resize: vertical;
+  font: inherit;
+  color: inherit;
+  background: transparent;
+  border: 1px solid var(--line);
+  border-radius: 11px;
+  padding: 10px;
+}
+.fields > label {
+  display: grid;
+  grid-template-columns: 3.5em minmax(0, 1fr) 7.5em;
+  align-items: center;
+  gap: 6px;
+}
+.fields > label span {
+  opacity: 0.76;
+  font-size: 13px;
+}
+.mini .fields label input:not([type='radio']) {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  padding: 7px 8px;
+}
+.fields fieldset {
+  flex: none;
+  margin: 4px 0 0;
+  padding: 0;
+  border: 0;
+}
+.fields legend {
+  padding: 0;
+  margin-bottom: 2px;
+  font-size: 13px;
+  font-weight: 600;
+}
+.fields fieldset label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 3px 0;
+}
+.mini .fields fieldset input {
+  flex: none;
+  margin: 0;
+  accent-color: var(--accent);
+}
+.mini input:disabled,
+.mini textarea:disabled {
+  opacity: 0.55;
+}
+.mini textarea:focus-visible {
+  outline: 2px solid var(--accent, #aa7651);
+  outline-offset: 1px;
+}
+.editor [role='alert']:not(:empty) {
+  padding-top: 8px;
+  color: #c0392b;
+}
+.editor footer {
+  display: flex;
+  gap: 8px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+  margin-top: 8px;
+}
+.editor footer .danger {
+  margin-inline-end: auto;
+  color: #c0392b;
+}
+.mini footer button {
+  padding: 7px 14px;
+  border: 1px solid var(--line);
+}
+.mini footer .primary:not(:disabled) {
+  background: var(--accent);
+  color: white;
 }

@@ -3,6 +3,7 @@ import { ChevronLeft, ChevronRight, Expand, Plus, X } from 'lucide-react'
 import { useEffect, useRef, useState, type CSSProperties, type JSX } from 'react'
 import { createRoot } from 'react-dom/client'
 import { native, send, type Model } from './miniBridge'
+import { MiniEditor, type Form } from './MiniEditor'
 import styles from './MiniCalendar.module.css'
 const exit = (hide: boolean): void => {
   void native('exit_mini', { hide })
@@ -10,12 +11,19 @@ const exit = (hide: boolean): void => {
 export function Popup(): JSX.Element | null {
   const [model, update] = useState<Model>()
   const [draft, setDraft] = useState('')
+  const [form, setForm] = useState<Form>()
+  const editing = useRef(false)
   const input = useRef<HTMLInputElement>(null)
   useEffect(() => {
     const receive = (e: Event) => {
       const data = (e as CustomEvent<Model | { saved: string }>).detail
       if ('saved' in data) setDraft((old) => (old === data.saved ? '' : old))
-      else update(data)
+      else {
+        editing.current = !!data.editor
+        // Kept across hiding the window, dropped once the editor is closed.
+        if (!data.editor) setForm(undefined)
+        update(data)
+      }
     }
     const visible = (e: Event) => {
       if ((e as CustomEvent<boolean>).detail) {
@@ -24,7 +32,9 @@ export function Popup(): JSX.Element | null {
       } else update(undefined)
     }
     const escape = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') exit(true)
+      if (e.key !== 'Escape') return
+      if (editing.current) send({ type: 'cancel' })
+      else exit(true)
     }
     window.addEventListener('calino-message', receive)
     window.addEventListener('calino-mini', visible)
@@ -37,7 +47,37 @@ export function Popup(): JSX.Element | null {
     }
   }, [])
   if (!model) return null
-  const { labels: l } = model
+  const { labels: l, editor } = model
+  if (editor) {
+    const current =
+      form?.id === editor.id
+        ? form
+        : { id: editor.id, values: editor.values, scope: 'this' as const }
+    return (
+      <div
+        role="dialog"
+        style={model.theme as CSSProperties}
+        aria-label={l.mini}
+        className={styles.mini}
+      >
+        <MiniEditor
+          key={editor.id}
+          editor={editor}
+          form={current}
+          labels={l}
+          busy={model.busy}
+          message={model.message}
+          onChange={setForm}
+          onSave={() =>
+            send({ type: 'update', id: editor.id, values: current.values, scope: current.scope })
+          }
+          onDelete={() => send({ type: 'delete', id: editor.id, scope: current.scope })}
+          onCancel={() => send({ type: 'cancel' })}
+          onClose={() => exit(true)}
+        />
+      </div>
+    )
+  }
   return (
     <div
       role="dialog"
@@ -62,6 +102,7 @@ export function Popup(): JSX.Element | null {
         </button>
       </header>
       <form
+        className={styles.add}
         onSubmit={(e) => {
           e.preventDefault()
           if (!model.busy && draft.trim()) send({ type: 'save', value: draft })
@@ -80,7 +121,12 @@ export function Popup(): JSX.Element | null {
           <Plus size={17} />
         </button>
       </form>
-      <div role="status">{model.message}</div>
+      <div className={styles.status}>
+        <div role="status">{model.message}</div>
+        {model.added && (
+          <button onClick={() => send({ type: 'edit', value: model.added! })}>{l.edit}</button>
+        )}
+      </div>
       <div className={styles.month}>
         {model.weekdays.map((day, i) => (
           <small key={i}>{day}</small>
@@ -104,12 +150,14 @@ export function Popup(): JSX.Element | null {
       </div>
       <h3>{model.heading}</h3>
       <div className={styles.agenda} data-component="mini-agenda">
-        {model.agenda.map((item, i) => (
-          <div key={i}>
+        {model.agenda.map((item) => (
+          <div key={item.id}>
             {item.heading && <h3>{item.heading}</h3>}
             <p style={{ borderInlineStart: `3px solid ${item.color ?? 'var(--accent)'}` }}>
-              {item.time && <time>{item.time} </time>}
-              {item.title}
+              <button onClick={() => send({ type: 'edit', value: item.id })}>
+                {item.time && <time>{item.time} </time>}
+                {item.title}
+              </button>
             </p>
           </div>
         ))}

@@ -6,6 +6,8 @@ All notable changes to Calino will be documented in this file.
 
 ### Added
 
+- Edit and delete entries in the desktop mini calendar. Click one in the list, or Edit right after adding it, to change the title, date, time, location or description. For a repeating entry you choose whether the change covers this one, this and the following, or all of them. Thanks to [@enoversum](https://github.com/enoversum) for the request ([#363](https://github.com/Ivan-Malinovski/calino/issues/363), [#364](https://github.com/Ivan-Malinovski/calino/issues/364)).
+
 - Choose which screen corner the desktop mini calendar opens in, under Settings → General. Not offered on Wayland without layer-shell, where the desktop places the window. Thanks to [@enoversum](https://github.com/enoversum) for the request ([#362](https://github.com/Ivan-Malinovski/calino/issues/362)).
 
 ### Changed
@@ -13,6 +15,16 @@ All notable changes to Calino will be documented in this file.
 - After adding something from the mini calendar, it jumps to the day it landed on and says which day that is. Thanks to [@enoversum](https://github.com/enoversum) for the request ([#364](https://github.com/Ivan-Malinovski/calino/issues/364)).
 
 ### Fixed
+
+- Changing the time of all events in a series from the event popup no longer shifts it by an hour across a daylight saving change.
+
+- The event popup can move a one-day all-day event to another day.
+
+- A moved occurrence of a series keeps its new time when you open or edit it, and changing the time of one occurrence of a repeating task keeps it on its own day.
+
+- Changing the due date of a task that spans several days now works.
+
+- Clearing the description or location of a single occurrence no longer brings the old text back.
 
 - Resizing an event in the week or day view saves the new end time to the server. Before, the change stayed on the device. Events resized in an earlier version need to be resized again to reach the server. Thanks to [@BrinDeNuage](https://github.com/BrinDeNuage) for the report ([#360](https://github.com/Ivan-Malinovski/calino/issues/360)).
 

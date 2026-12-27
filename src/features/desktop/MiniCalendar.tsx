@@ -1,5 +1,10 @@
 import { eventLastDay } from '@/features/calendar/lib/multiDayFragments'
-import { send, type Action, type Model } from './miniBridge'
+import { send, type Action, type EditorValues, type Model, type Scope } from './miniBridge'
+import { editDraft, editTarget, openEditor, type Editing } from './miniEdit'
+import { buildEventUpdates, saveEventEdit } from '@/features/calendar/lib/eventEdits'
+import { deleteEventWithUndo } from '@/lib/deleteWithUndo'
+import { extractOriginalEventId, findEventById } from '@/lib/events'
+import { deleteRecurringOccurrence } from '@/lib/recurrenceDelete'
 import { useEffect, useEffectEvent, useState } from 'react'
 import { addDays, addMonths, format, parseISO, startOfMonth, startOfWeek } from 'date-fns'
 import { useTranslation } from 'react-i18next'
@@ -18,12 +23,14 @@ export default function MiniCalendar(): null {
   const [date, setDate] = useState(() => parseISO(homeDayKey(new Date())))
   const [busy, setBusy] = useState(false)
   const [message, setMessage] = useState('')
+  const [added, setAdded] = useState<string>()
+  const [editing, setEditing] = useState<Editing>()
   const weekStartsOn = useSettingsStore((s) => s.firstDayOfWeek)
   const clock = useSettingsStore((s) => s.timeFormat)
   const calendars = useCalendarStore((s) => s.calendars)
-  useCalendarStore((s) => s.events)
+  const stored = useCalendarStore((s) => s.events)
   const range = useCalendarStore((s) => s.getEventsForDateRange)
-  const { createEvent } = useCalDAV()
+  const { createEvent, updateEvent, deleteEvent, saveRecurrenceOverride } = useCalDAV()
   const start = startOfWeek(startOfMonth(date), { weekStartsOn })
   const days = Array.from({ length: 42 }, (_, i) => addDays(start, i))
   const events = range(key(start), key(addDays(start, 48)), true)
@@ -45,11 +52,15 @@ export default function MiniCalendar(): null {
     try {
       const qa = parseNaturalLanguage(draft, { defaultDate: new Date(date) })
       const { addEvent, openModal } = useCalendarStore.getState()
+      let id: string | undefined
       const result = await quickAddToItem(
         qa,
         draft,
         calendars,
-        addEvent,
+        (event) => {
+          id = event.id
+          addEvent(event)
+        },
         createEvent,
         openModal
       ).onSelect()
@@ -61,7 +72,95 @@ export default function MiniCalendar(): null {
       const day = qa.isAllDay ? key(qa.startDate) : homeDayKey(qa.startDate)
       setDate(parseISO(day))
       setMessage(`${result.message} · ${formatDisplayDate(parseISO(day), 'PPP')}`)
+      setAdded(id)
       send({ saved: draft })
+    } finally {
+      setBusy(false)
+    }
+  }
+  // A new recurring entry is listed under its occurrence ids.
+  const addedItem = added
+    ? upcoming.find((e) => e.event.id === added || e.event.id.startsWith(`${added}-`))
+    : undefined
+  const editorId = editing && findEventById(stored, editing.id) ? editing.id : undefined
+  const edit = (id: string): void => {
+    const item = events.find((e) => e.event.id === id)
+    setEditing(item && openEditor(item.event, useCalendarStore.getState().events))
+  }
+  const finish = (text: string, title: string, unsynced?: boolean, day?: string): void => {
+    setEditing(undefined)
+    if (day) setDate(parseISO(day))
+    setMessage(
+      unsynced ? t('collections.editor.unsynced') : t(`collections.editor.${text}`, { title })
+    )
+  }
+  const update = async (id: string, values: EditorValues, scope: Scope): Promise<void> => {
+    if (busy || editing?.id !== id || editing.readOnly) return
+    const target = editTarget(editing, useCalendarStore.getState().events)
+    if (!target) {
+      setEditing(undefined)
+      setMessage(t('collections.editor.gone'))
+      return
+    }
+    // The whole series keeps its own dates.
+    const kept =
+      editing.recurring && scope === 'all'
+        ? { ...values, date: editing.seed.date, endDate: editing.seed.endDate }
+        : values
+    const draft = editDraft(editing, kept, target.event)
+    const updates = buildEventUpdates(target.event, target.occurrence, draft)
+    if (!updates) {
+      setMessage(t('modals.eventPreview.endMustBeAfterStart'))
+      return
+    }
+    setBusy(true)
+    try {
+      const result = await saveEventEdit(target, updates, editing.recurring ? scope : undefined, {
+        saveRecurrenceOverride,
+        updateCalDAVEvent: updateEvent,
+        createCalDAVEvent: createEvent,
+      })
+      if (result.error) setMessage(result.error)
+      else finish('saved', draft.title, result.unsynced, draft.date)
+    } finally {
+      setBusy(false)
+    }
+  }
+  const remove = async (id: string, scope: Scope): Promise<void> => {
+    if (busy || editing?.id !== id || editing.readOnly) return
+    const { events: fresh, addEvent, deleteEvent: removeEvent } = useCalendarStore.getState()
+    const event = findEventById(fresh, id)
+    if (!event) {
+      setEditing(undefined)
+      setMessage(t('collections.editor.gone'))
+      return
+    }
+    setBusy(true)
+    try {
+      if (editing.recurring || event.recurrenceId) {
+        const originalEventId = extractOriginalEventId(id)
+        const done = await deleteRecurringOccurrence({
+          mode: event.recurrenceId ? 'this' : scope,
+          clickedEventId: id,
+          originalEventId,
+          events: fresh,
+          saveRecurrenceOverride,
+          deleteEvent: removeEvent,
+          addEvent,
+          createCalDAVEvent: createEvent,
+          deleteCalDAVEvent: deleteEvent,
+        })
+        if (!done) return
+      } else {
+        deleteEventWithUndo({
+          event,
+          deleteEvent: removeEvent,
+          addEvent,
+          createCalDAVEvent: createEvent,
+          deleteCalDAVEvent: deleteEvent,
+        })
+      }
+      finish('deleted', event.title)
     } finally {
       setBusy(false)
     }
@@ -81,10 +180,38 @@ export default function MiniCalendar(): null {
         expand: t('collections.open'),
         close: t('common:actions.close'),
         input: t('modals.quickAdd.placeholderSimple'),
+        edit: t('common:actions.edit'),
+        back: t('collections.editor.back'),
+        title: t(
+          editing?.task
+            ? 'modals.eventModal.taskTitlePlaceholder'
+            : 'modals.eventModal.eventTitlePlaceholder'
+        ),
+        start: t('modals.eventForm.start'),
+        startTime: t('modals.eventForm.startTime'),
+        end: t('modals.eventForm.end'),
+        endTime: t('modals.eventForm.endTime'),
+        dueDate: t('ui.task.dueDate'),
+        dueTime: t('ui.task.dueTime'),
+        location: t('modals.eventModal.location'),
+        description: t('modals.eventModal.description'),
+        readOnly: t('modals.eventModal.readOnlyCalendarNotice'),
+        applyTo: t('collections.editor.applyTo'),
+        this: t('modals.deleteDialog.thisOnly', { context: editing?.task ? 'task' : 'event' }),
+        future: t('modals.deleteDialog.thisAndFollowing', {
+          context: editing?.task ? 'task' : 'event',
+        }),
+        all: t('modals.deleteDialog.all', { context: editing?.task ? 'task' : 'event' }),
+        save: t('modals.eventModal.save'),
+        cancel: t('modals.eventModal.cancel'),
+        delete: t('modals.eventModal.delete'),
+        confirmDelete: t('modals.eventModal.confirmDelete'),
       },
       theme: Object.fromEntries(
         ['--ink', '--panel', '--accent', '--line', '--color-scrollbar', '--color-scrollbar-hover']
           .map((k) => [k, css.getPropertyValue(k)])
+          // Native date and time fields follow this.
+          .concat([['colorScheme', css.colorScheme]])
           .filter(([, v]) => v.trim())
       ),
       days: days.map((d) => ({
@@ -97,6 +224,7 @@ export default function MiniCalendar(): null {
           .map((e) => e.color),
       })),
       agenda: upcoming.map(({ event, day, color }, i) => ({
+        id: event.id,
         heading:
           day > key(date) && day !== upcoming[i - 1]?.day
             ? formatDisplayDate(parseISO(day), 'PPPP')
@@ -107,6 +235,20 @@ export default function MiniCalendar(): null {
       })),
       busy,
       message,
+      added: addedItem?.event.id,
+      editor:
+        editing && editorId
+          ? {
+              id: editorId,
+              heading: t(
+                editing.task ? 'collections.editor.editTask' : 'collections.editor.editEvent'
+              ),
+              task: editing.task,
+              recurring: editing.recurring,
+              readOnly: editing.readOnly,
+              values: editing.seed,
+            }
+          : undefined,
     }
     send(model)
   })
@@ -114,7 +256,10 @@ export default function MiniCalendar(): null {
     publish()
   })
   const receive = useEffectEvent((action: Action) => {
-    setMessage('')
+    if (action.type !== 'ready') {
+      setMessage('')
+      setAdded(undefined)
+    }
     switch (action.type) {
       case 'ready':
         publish()
@@ -133,6 +278,18 @@ export default function MiniCalendar(): null {
         break
       case 'save':
         void save(action.value)
+        break
+      case 'edit':
+        edit(action.value)
+        break
+      case 'cancel':
+        setEditing(undefined)
+        break
+      case 'update':
+        void update(action.id, action.values, action.scope)
+        break
+      case 'delete':
+        void remove(action.id, action.scope)
         break
     }
   })

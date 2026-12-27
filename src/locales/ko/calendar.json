@@ -31,6 +31,16 @@
       "top-right": "오른쪽 위",
       "top-left": "왼쪽 위"
     },
+    "editor": {
+      "back": "뒤로",
+      "editEvent": "일정 편집",
+      "editTask": "할 일 편집",
+      "applyTo": "적용 대상",
+      "saved": "“{{title}}” 저장됨",
+      "deleted": "“{{title}}” 삭제됨",
+      "unsynced": "여기에 저장했습니다. 나중에 서버로 전송됩니다.",
+      "gone": "해당 항목이 더 이상 없습니다."
+    },
     "open": "전체 캘린더 열기"
   },
   "today": {

@@ -31,6 +31,16 @@
       "top-right": "Arriba a la derecha",
       "top-left": "Arriba a la izquierda"
     },
+    "editor": {
+      "back": "Atrás",
+      "editEvent": "Editar evento",
+      "editTask": "Editar tarea",
+      "applyTo": "Aplicar a",
+      "saved": "«{{title}}» guardado",
+      "deleted": "«{{title}}» eliminado",
+      "unsynced": "Guardado aquí. Se enviará al servidor más tarde.",
+      "gone": "Esa entrada ya no existe."
+    },
     "open": "Open full calendar"
   },
   "today": {

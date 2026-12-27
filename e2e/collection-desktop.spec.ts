@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test'
-import { clearState } from './fixtures/localstorage'
+import { clearState, seedAccount } from './fixtures/localstorage'
 
 test.beforeEach(async ({ page }) => clearState(page))
 
@@ -397,5 +397,207 @@ test.describe('mini calendar, ahead of UTC', () => {
     await agenda.locator('p').last().scrollIntoViewIfNeeded()
     await expect(dialog.getByRole('button', { name: '2026-12-25' })).toBeInViewport({ ratio: 1 })
     await expect(dialog.getByRole('textbox')).toBeInViewport({ ratio: 1 })
+  })
+
+  const row = (dialog: import('@playwright/test').Locator, title: string | RegExp) =>
+    dialog.locator('p').filter({ hasText: title })
+
+  test('an event can be edited and deleted without leaving the mini calendar', async ({ page }) => {
+    const dialog = await openMini(page)
+    const input = dialog.getByRole('textbox')
+    await input.fill('Team sync at 14:00')
+    await input.press('Enter')
+
+    // Straight from the confirmation of what was just added.
+    await dialog.getByRole('button', { name: 'Edit', exact: true }).click()
+    await expect(dialog.getByRole('form', { name: 'Edit event' })).toBeVisible()
+    await dialog.getByRole('textbox', { name: 'Event title' }).fill('Team retro')
+    await dialog.getByRole('textbox', { name: 'Location' }).fill('Room 2')
+    await dialog.getByLabel('Start time').fill('15:30')
+    // The end moves along with the start.
+    await expect(dialog.getByLabel('End time')).toHaveValue('16:30')
+    await dialog.getByRole('button', { name: 'Save' }).click()
+    await expect(dialog.getByRole('status')).toHaveText('Saved “Team retro”')
+    await expect(row(dialog, 'Team retro')).toHaveText(/(15:30|3:30 PM) Team retro/i)
+
+    // And later from the list.
+    await dialog.getByRole('button', { name: /Team retro/ }).click()
+    await expect(dialog.getByRole('textbox', { name: 'Location' })).toHaveValue('Room 2')
+    await expect(dialog.getByLabel('End time')).toHaveValue('16:30')
+    await dialog.getByRole('button', { name: 'Delete', exact: true }).click()
+    await expect(dialog.getByRole('form')).toBeVisible()
+    await dialog.getByRole('button', { name: 'Confirm delete' }).click()
+    await expect(dialog.getByRole('status')).toHaveText('Deleted “Team retro”')
+    await expect(row(dialog, 'Team retro')).toHaveCount(0)
+  })
+
+  test('an edit survives hiding the window, and Escape leaves the editor', async ({ page }) => {
+    const dialog = await openMini(page)
+    const popup = dialog.page()
+    const input = dialog.getByRole('textbox')
+    await input.fill('Errand')
+    await input.press('Enter')
+    await dialog.getByRole('button', { name: /Errand/ }).click()
+    const title = dialog.getByRole('textbox', { name: 'Event title' })
+    await title.fill('Half typed')
+    await popup.evaluate(() => window.dispatchEvent(new CustomEvent('calino-message')))
+    await page.evaluate(() =>
+      window.dispatchEvent(new CustomEvent('calino-mini', { detail: true }))
+    )
+    await expect(title).toHaveValue('Half typed')
+    await popup.keyboard.press('Escape')
+    await expect(dialog).toBeVisible()
+    await expect(row(dialog, 'Errand')).toHaveText('Errand')
+  })
+
+  test('one occurrence of a repeating event can be changed or deleted', async ({ page }) => {
+    await page.addInitScript(() => {
+      const calendar = { id: 'cal', name: 'Test', color: '#3366ad', isVisible: true }
+      const event = {
+        id: 'standup',
+        title: 'Standup',
+        calendarId: 'cal',
+        start: '2026-12-25T09:00:00',
+        end: '2026-12-25T09:15:00',
+        isAllDay: false,
+        type: 'event',
+        rruleString: 'FREQ=DAILY',
+      }
+      localStorage.setItem(
+        'calino-storage',
+        JSON.stringify({ state: { calendars: [calendar], events: [event] }, version: 1 })
+      )
+    })
+    const dialog = await openMini(page)
+    const rows = dialog.locator('p')
+    await expect(rows).toHaveCount(7)
+
+    await rows.nth(1).getByRole('button').click()
+    await dialog.getByRole('textbox', { name: 'Event title' }).fill('Moved standup')
+    await expect(dialog.getByRole('radio', { name: 'This event only' })).toBeChecked()
+    await dialog.getByRole('button', { name: 'Save' }).click()
+    await expect(rows.nth(1)).toHaveText(/Moved standup/)
+    await expect(row(dialog, 'Moved standup')).toHaveCount(1)
+    await expect(rows).toHaveCount(7)
+
+    await rows.nth(2).getByRole('button').click()
+    await dialog.getByRole('radio', { name: 'All events' }).check()
+    await expect(dialog.getByLabel('Start', { exact: true })).toBeDisabled()
+    await dialog.getByRole('radio', { name: 'This event only' }).check()
+    await dialog.getByRole('button', { name: 'Delete', exact: true }).click()
+    await dialog.getByRole('button', { name: 'Confirm delete' }).click()
+    await expect(rows).toHaveCount(6)
+  })
+
+  test('an event in a read-only calendar can be opened but not changed', async ({ page }) => {
+    await page.addInitScript(() => {
+      const calendar = {
+        id: 'cal',
+        name: 'Feed',
+        color: '#3366ad',
+        isVisible: true,
+        readOnly: true,
+      }
+      const event = {
+        id: 'holiday',
+        title: 'Holiday',
+        calendarId: 'cal',
+        start: '2026-12-25',
+        end: '2026-12-25',
+        isAllDay: true,
+        type: 'event',
+      }
+      localStorage.setItem(
+        'calino-storage',
+        JSON.stringify({ state: { calendars: [calendar], events: [event] }, version: 1 })
+      )
+    })
+    const dialog = await openMini(page)
+    await dialog.getByRole('button', { name: /Holiday/ }).click()
+    await expect(dialog.getByRole('textbox', { name: 'Event title' })).toBeDisabled()
+    await expect(dialog.getByRole('button', { name: 'Save' })).toHaveCount(0)
+    await expect(dialog.getByRole('button', { name: 'Delete', exact: true })).toHaveCount(0)
+  })
+
+  test('edits and deletes made there reach the server', async ({ page, baseURL }) => {
+    const collection = '/dav/calendars/user/mini-edit/'
+    const prefix = encodeURIComponent(collection)
+    const stored = async (uid: string): Promise<string> => {
+      const response = await page.request.get(
+        `${baseURL}/mock-caldav/__test__/dump?prefix=${prefix}`
+      )
+      const resources = (await response.json()) as Record<string, string>
+      return (
+        Object.values(resources)
+          .find((body) => body.includes(`UID:${uid}`))
+          ?.replace(/\r\n[ \t]/g, '') ?? ''
+      )
+    }
+    await page.request.post(`${baseURL}/mock-caldav/__test__/reset?prefix=${prefix}`)
+    const put = (uid: string, lines: string[]) =>
+      page.request.put(`${baseURL}/mock-caldav${collection}${uid}.ics`, {
+        data: [
+          'BEGIN:VCALENDAR',
+          'VERSION:2.0',
+          'BEGIN:VEVENT',
+          `UID:${uid}`,
+          'DTSTAMP:20261201T090000Z',
+          ...lines,
+          'END:VEVENT',
+          'END:VCALENDAR',
+          '',
+        ].join('\r\n'),
+      })
+    await put('mini-single', [
+      'SUMMARY:Haircut',
+      'DTSTART:20261225T140000Z',
+      'DTEND:20261225T150000Z',
+    ])
+    // Mondays at 9 in New York, begun in summer and edited in winter.
+    await put('mini-series', [
+      'SUMMARY:Call',
+      'DTSTART;TZID=America/New_York:20260601T090000',
+      'DTEND;TZID=America/New_York:20260601T100000',
+      'RRULE:FREQ=WEEKLY',
+    ])
+    await seedAccount(page, {
+      id: 'mini-edit-account',
+      name: 'Mock',
+      serverUrl: `${baseURL}/mock-caldav/dav/`,
+      username: 'user',
+      password: 'pass',
+      calendars: [
+        {
+          id: 'cal-mini-edit',
+          name: 'Events',
+          path: 'calendars/user/mini-edit/',
+          isDefault: true,
+          color: '#2563EB',
+          supportedComponents: ['VEVENT'],
+        },
+      ],
+    })
+    const dialog = await openMini(page)
+
+    await dialog.getByRole('button', { name: /Haircut/ }).click({ timeout: 15_000 })
+    await dialog.getByRole('textbox', { name: 'Location' }).fill('Main Street')
+    await dialog.getByRole('button', { name: 'Save' }).click()
+    await expect.poll(() => stored('mini-single')).toContain('LOCATION:Main Street')
+    expect(await stored('mini-single')).toContain('DTSTART:20261225T140000Z')
+
+    await dialog.getByRole('button', { name: /Call/ }).click()
+    await dialog.getByRole('radio', { name: 'All events' }).check()
+    await expect(dialog.getByLabel('Start time')).toHaveValue('15:00')
+    await dialog.getByLabel('Start time').fill('16:00')
+    await dialog.getByRole('button', { name: 'Save' }).click()
+    await expect
+      .poll(() => stored('mini-series'))
+      .toContain('DTSTART;TZID=America/New_York:20260601T100000')
+    expect(await stored('mini-series')).toContain('DTEND;TZID=America/New_York:20260601T110000')
+
+    await dialog.getByRole('button', { name: /Haircut/ }).click()
+    await dialog.getByRole('button', { name: 'Delete', exact: true }).click()
+    await dialog.getByRole('button', { name: 'Confirm delete' }).click()
+    await expect.poll(() => stored('mini-single'), { timeout: 15_000 }).toBe('')
   })
 })

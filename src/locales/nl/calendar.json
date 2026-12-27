@@ -31,6 +31,16 @@
       "top-right": "Rechtsboven",
       "top-left": "Linksboven"
     },
+    "editor": {
+      "back": "Terug",
+      "editEvent": "Afspraak bewerken",
+      "editTask": "Taak bewerken",
+      "applyTo": "Toepassen op",
+      "saved": "“{{title}}” opgeslagen",
+      "deleted": "“{{title}}” verwijderd",
+      "unsynced": "Hier opgeslagen. Wordt later naar de server gestuurd.",
+      "gone": "Dit item bestaat niet meer."
+    },
     "open": "Open full calendar"
   },
   "today": {

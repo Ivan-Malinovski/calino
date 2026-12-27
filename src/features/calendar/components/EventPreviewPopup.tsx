@@ -3,7 +3,6 @@ import { type JSX, useRef, useEffect, useState, useCallback, useMemo } from 'rea
 import { createPortal } from 'react-dom'
 import { format, parseISO, isSameDay } from 'date-fns'
 import { useTranslation } from 'react-i18next'
-import { createUuid } from '@/lib/uuid'
 import {
   formatTime,
   formatEventTime,
@@ -14,7 +13,6 @@ import {
   addDays,
 } from '@/lib/datetime'
 import { homeTimezone, useHomeTimezone } from '@/lib/homeTimezone'
-import { buildMasterTruncation } from '@/lib/recurrenceSplit'
 import { materializeOccurrenceAt } from '@/lib/occurrenceExpansion'
 import { showToast } from '@/lib/toast'
 import { motion, AnimatePresence, animate } from 'framer-motion'
@@ -24,7 +22,6 @@ import { useSheetSwipeDismiss } from '@/hooks/useSheetSwipeDismiss'
 import { useSettingsStore } from '@/store/settingsStore'
 import { calendarMutesReminders, useCalendarStore } from '@/store/calendarStore'
 import { useCalDAV } from '@/features/caldav/hooks/useCalDAV'
-import { safeCalDAVUpdate } from '@/lib/caldavHelpers'
 import { DeleteDialog } from './DeleteDialog'
 import { RecurrenceDialog } from './RecurrenceDialog'
 import { LocationLink } from './LocationLink'
@@ -41,6 +38,13 @@ import { deleteEventWithUndo } from '@/lib/deleteWithUndo'
 import { completeTaskAndSync } from '@/lib/taskCompletion'
 import { getDirectSubtasks } from '@/lib/taskTree'
 import { TimeField } from './TimeField'
+import {
+  buildEventUpdates,
+  editNeedsScope,
+  editValues,
+  saveEventEdit,
+  type Occurrence,
+} from '../lib/eventEdits'
 import styles from './EventPreviewPopup.module.css'
 
 interface EventPreviewPopupProps {
@@ -99,7 +103,6 @@ export function EventPreviewPopup({
   }, [closePreview, isClosing, isMobile, prefersReducedMotion, sheetY])
   const deleteEvent = useCalendarStore((state) => state.deleteEvent)
   const addEvent = useCalendarStore((state) => state.addEvent)
-  const updateEvent = useCalendarStore((state) => state.updateEvent)
   const {
     createEvent: createCalDAVEvent,
     updateEvent: updateCalDAVEvent,
@@ -108,7 +111,6 @@ export function EventPreviewPopup({
     deleteEvent: deleteCalDAVEvent,
   } = useCalDAV()
   const originalEventId = extractOriginalEventId(clickedEventId)
-  const eventIdToUse = originalEventId || event.id
 
   const recurrenceDescription = useMemo(() => describeRecurrence(event), [event])
   // For recurring event occurrences, the event prop is the parent series.
@@ -116,14 +118,16 @@ export function EventPreviewPopup({
   const occurrenceStartISO = originalEventId
     ? clickedEventId.slice(originalEventId.length + 1)
     : null
-  const effectiveStart = occurrenceStartISO ?? event.start
-  const effectiveEnd = occurrenceStartISO
-    ? new Date(
-        parseISO(occurrenceStartISO).getTime() +
-          (toEventInstant(event.end, event.timezone).getTime() -
-            toEventInstant(event.start, event.timezone).getTime())
-      ).toISOString()
-    : event.end
+  // An override is its own event, possibly moved away from the slot its id names.
+  const occurrence = useMemo((): Occurrence => {
+    const { start, end, dueDate } =
+      occurrenceStartISO && !event.recurrenceId
+        ? materializeOccurrenceAt(event, occurrenceStartISO)
+        : event
+    return { start, end, dueDate }
+  }, [event, occurrenceStartISO])
+  const effectiveStart = occurrence.start
+  const effectiveEnd = occurrence.end
 
   const isMultiDay = !isSameDay(
     event.isAllDay
@@ -195,19 +199,10 @@ export function EventPreviewPopup({
       // The CalDAV hook queues failed writes and surfaces their status.
     }
   }
-  // Phase 2 (C2) — TZID events store naive wall clocks in the event zone, so
-  // the popup must read them as instants before displaying or seeding edit
-  // fields (mirrors EventCard/EventModal). All-day dates stay floating — a
-  // bare date through toEventInstant would shift a day west of UTC.
+  // Phase 2 (C2): TZID events store naive wall clocks in the event zone. All-day
+  // dates stay floating, since a zone conversion would shift them a day.
   const instantFor = (iso: string): Date =>
     event.isAllDay ? parseISO(iso) : toEventInstant(iso, event.timezone)
-  // R1 — a timed TZID task's dueDate follows the same storage invariant as
-  // start/end: a naive wall clock in the event zone. All-day dueDates are
-  // floating dates and must not pass through the zone conversion.
-  const dueInstantFor = (iso: string): Date =>
-    isTask && !event.isAllDay && event.timezone
-      ? toEventInstant(iso, event.timezone)
-      : parseISO(iso)
   const dateFormatPattern = numericDatePattern(dateFormat)
 
   const [editingField, setEditingField] = useState<string | null>(null)
@@ -228,23 +223,24 @@ export function EventPreviewPopup({
 
   const getEventDate = (): string => {
     if (editDate) return formatDisplayDate(parseISO(editDate), dateFormatPattern)
-    if (isTask && event.dueDate) {
-      return formatDisplayDate(dueInstantFor(event.dueDate), dateFormatPattern)
-    }
-    return formatDisplayDate(instantFor(effectiveStart), dateFormatPattern)
+    const iso = (isTask && occurrence.dueDate) || effectiveStart
+    return formatDisplayDate(parseISO(editValues(event, iso).day), dateFormatPattern)
   }
 
   const getEventTime = (): string => {
     if (isTask) {
-      if (!event.dueDate) {
+      // A generated occurrence has its own due, which can differ from the
+      // series' in clock time across a daylight saving change.
+      const due = occurrence.dueDate ?? event.dueDate
+      if (!due) {
         return t('modals.eventPreview.noDueDate')
       }
       // For tasks with an actual time (not midnight), show the time
       if (hasDueTime(event)) {
-        return formatEventTime(event.dueDate, event.timezone, timeFormat)
+        return formatEventTime(due, event.timezone, timeFormat)
       }
       // For all-day tasks or tasks with no specific time
-      return formatDisplayDate(parseISO(event.dueDate), dateFormatPattern)
+      return formatDisplayDate(parseISO(due), dateFormatPattern)
     }
     if (event.isAllDay) {
       return t('modals.eventPreview.allDay')
@@ -265,335 +261,62 @@ export function EventPreviewPopup({
     setEditingField(field)
     // Only initialise date/time if not already set (empty = not yet opened or cancelled).
     // title/location/description are pre-seeded from useState and kept across field switches.
+    const from = editValues(event, (isTask && occurrence.dueDate) || effectiveStart)
+    const to = editValues(event, effectiveEnd)
     if (field === 'date' && !editDate) {
-      if (isTask && event.dueDate) {
-        // Date part of the DEVICE-frame instant — an event-zone dueDate near
-        // midnight falls on a different device-local date.
-        setEditDate(format(dueInstantFor(event.dueDate), 'yyyy-MM-dd'))
-      } else {
-        setEditDate(format(instantFor(effectiveStart), 'yyyy-MM-dd'))
-      }
+      setEditDate(from.day)
     } else if (field === 'endDate' && !editEndDate) {
-      setEditEndDate(format(instantFor(effectiveEnd), 'yyyy-MM-dd'))
+      setEditEndDate(to.day)
     } else if (field === 'time') {
-      if (!editTime) {
-        if (isTask && event.dueDate) {
-          setEditTime(format(dueInstantFor(event.dueDate), 'HH:mm'))
-        } else {
-          setEditTime(format(instantFor(effectiveStart), 'HH:mm'))
-        }
-      }
-      if (!editEndTime && !isTask) {
-        setEditEndTime(format(instantFor(effectiveEnd), 'HH:mm'))
-      }
+      if (!editTime) setEditTime(from.time)
+      if (!editEndTime && !isTask) setEditEndTime(to.time)
     }
   }
 
+  const target = { event, clickedEventId, occurrence }
+  const writers = { saveRecurrenceOverride, updateCalDAVEvent, createCalDAVEvent }
+
   const saveChanges = async (): Promise<void> => {
-    const updates: Partial<CalendarEvent> = {
+    const updates = buildEventUpdates(event, occurrence, {
       title: editTitle,
-      location: editLocation || undefined,
-      description: editDescription || undefined,
-    }
-
-    if (isTask && (editDate || editTime)) {
-      // Keep the task's own time unless the user actually edited it. The time
-      // used to be read from the edit field alone, which is empty until that
-      // field is opened — so editing just the date dropped the time and forced
-      // the task to all-day. On a repeating task that also left a timed UNTIL
-      // on an otherwise all-day rule, which RFC 5545 §3.3.10 doesn't allow.
-      // Clearing the time field is still how a task becomes all-day.
-      const existingTime =
-        hasDueTime(event) && event.dueDate ? format(dueInstantFor(event.dueDate), 'HH:mm') : ''
-      const dueTime = editTime || existingTime
-      const dueDate =
-        editDate || format(dueInstantFor(event.dueDate ?? effectiveStart), 'yyyy-MM-dd')
-      //
-      // `end` moves with `start`. It was left behind before, which put the
-      // task's end before its start — the store diverts that into
-      // `brokenEvents` and the task vanishes from the calendar. The old code
-      // escaped that check only because forcing isAllDay exempted it. The
-      // shapes match what EventModal writes for a task.
-      if (dueTime) {
-        // R1 — the edit fields are device-frame, but a timed TZID task's
-        // dueDate/start/end are naive wall clocks in the event zone. Write a
-        // device-frame Z instant and let the store re-frame all three via
-        // toZoneWallClock, exactly like the non-task branch below.
-        const dueInstant = new Date(`${dueDate}T${dueTime}:00`).toISOString()
-        updates.dueDate = dueInstant
-        updates.start = dueInstant
-        updates.end = dueInstant
-        updates.isAllDay = false
-      } else {
-        updates.dueDate = dueDate
-        updates.start = `${dueDate}T00:00:00`
-        updates.end = `${dueDate}T23:59:59`
-        updates.isAllDay = true
-      }
-    } else if (!isTask && (editDate || editTime || editEndDate || editEndTime)) {
-      // Only build start/end when the user actually edited a date or time field.
-      // Otherwise a title/location-only edit would carry the clicked occurrence's
-      // date into `updates.start` and, for an "All events" edit, move the whole
-      // series anchor onto that date — silently dropping every earlier occurrence.
-      // Phase 2 (C3) — the edit fields above are device-frame, but TZID
-      // events store naive wall clocks in the event zone. Write a device-frame
-      // Z instant and let the store re-frame it into the event zone via
-      // toZoneWallClock (calendarStore.updateEvent), exactly like EventModal.
-      // Timezone-less events store UTC instants, so toISOString is correct
-      // there too. All-day writes stay floating date strings (no conversion).
-      //
-      // Giving an all-day event a time makes it a timed event (issue #190);
-      // the all-day flag used to survive, so the event kept rendering as
-      // all-day until it was unticked in the full modal. The instants are
-      // written like any timed event's, not as floating dates.
-      const becomesTimed = event.isAllDay && timeTouched
-      const keepsFloating = event.isAllDay && !becomesTimed
-      if (becomesTimed) updates.isAllDay = false
-      const originalDate = format(instantFor(effectiveStart), 'yyyy-MM-dd')
-      const dateToUse = editDate || originalDate
-      const startTime = editTime || format(instantFor(effectiveStart), 'HH:mm')
-      const endTime = editEndTime || format(instantFor(effectiveEnd), 'HH:mm')
-      updates.start = keepsFloating
-        ? `${dateToUse}T${startTime}:00`
-        : new Date(`${dateToUse}T${startTime}:00`).toISOString()
-
-      const originalEndDate = format(instantFor(effectiveEnd), 'yyyy-MM-dd')
-      const endDateToUse = editEndDate || originalEndDate
-      updates.end = keepsFloating
-        ? `${endDateToUse}T${endTime}:00`
-        : new Date(`${endDateToUse}T${endTime}:00`).toISOString()
-
-      // Safety net: the end-date field (editingField === 'endDate') has no
-      // shifting logic of its own, so it can still be set to a date before
-      // the start independently. Refuse to persist an inverted range rather
-      // than silently saving start > end (issue #44).
-      if (new Date(updates.end).getTime() <= new Date(updates.start).getTime()) {
-        showToast(t('modals.eventPreview.endMustBeAfterStart'))
-        return
-      }
-    }
-
-    if (event.recurrenceId && originalEventId) {
-      const masterEvent = useCalendarStore
-        .getState()
-        .events.find((candidate) => candidate.id === originalEventId)
-      if (!masterEvent) {
-        showToast(t('modals.eventPreview.masterEventNotFoundThisOccurrence'))
-        return
-      }
-      try {
-        await saveRecurrenceOverride(event.calendarId, masterEvent, { ...event, ...updates })
-      } catch {
-        showToast(t('modals.eventPreview.failedToUpdateOccurrence'))
-        return
-      }
-      setHasChanges(false)
-      setEditingField(null)
+      location: editLocation,
+      description: editDescription,
+      date: editDate || undefined,
+      time: editTime || undefined,
+      endDate: editEndDate || undefined,
+      endTime: editEndTime || undefined,
+      timeTouched,
+    })
+    if (!updates) {
+      showToast(t('modals.eventPreview.endMustBeAfterStart'))
       return
     }
 
-    const recurring = !!event.recurrence || !!event.rruleString || !!originalEventId
-    if (recurring) {
+    if (editNeedsScope(event, clickedEventId)) {
       setPendingUpdates(updates)
       setShowRecurrenceDialog(true)
       return
     }
 
-    updateEvent(eventIdToUse, updates)
-    setHasChanges(false)
-    setEditingField(null)
-
-    try {
-      await updateCalDAVEvent(event.calendarId, { ...event, ...updates })
-    } catch {
-      // error handled by useCalDAV
+    const done = (): void => {
+      setHasChanges(false)
+      setEditingField(null)
     }
+    const saving = saveEventEdit(target, updates, undefined, writers)
+    // A single event is in the store already; only an override write can fail.
+    if (!(event.recurrenceId && originalEventId)) done()
+    const { error } = await saving
+    if (error) showToast(error)
+    else done()
   }
 
-  const handleRecurrenceDialogConfirm = async (mode: 'all' | 'future' | 'this'): Promise<void> => {
+  const handleRecurrenceDialogConfirm = async (mode: RecurrenceEditMode): Promise<void> => {
     if (!pendingUpdates) return
-
-    const store = useCalendarStore.getState()
-    const masterEvent = store.events.find((e) => e.id === eventIdToUse)
-    const occurrenceStartISO = originalEventId
-      ? clickedEventId.slice(originalEventId.length + 1)
-      : event.start
-    const occurrenceDateStr = occurrenceStartISO.split('T')[0]
-
-    if (mode === 'this') {
-      // Edit only this occurrence: create/patch a standalone exception at the
-      // clicked occurrence's date and exclude that date from the master so it
-      // isn't rendered twice.
-      const existingException = store.events.find(
-        (e) => e.id === clickedEventId && !e.rruleString && !e.recurrence
-      )
-
-      if (existingException) {
-        if (!masterEvent) {
-          showToast(t('modals.eventPreview.masterEventNotFoundSingleOccurrence'))
-          return
-        }
-        const masterWithoutLegacyExdate = {
-          ...masterEvent,
-          excludedDates: masterEvent.excludedDates?.filter(
-            (date) => date.split('T')[0] !== occurrenceDateStr
-          ),
-        }
-        try {
-          await saveRecurrenceOverride(event.calendarId, masterWithoutLegacyExdate, {
-            ...existingException,
-            ...pendingUpdates,
-          })
-        } catch {
-          showToast(t('modals.eventPreview.failedToUpdateOccurrence'))
-          return
-        }
-      } else {
-        // Spread the master rather than listing fields: a literal silently
-        // dropped `type`, so a recurring *task* occurrence came back as an
-        // event (issue #96 — same fix as EventModal's exceptionEvent).
-        const base = masterEvent ?? event
-        const exceptionEvent: CalendarEvent = {
-          ...base,
-          id: clickedEventId,
-          uid: masterEvent?.uid || masterEvent?.id || event.uid || event.id,
-          title: pendingUpdates.title ?? event.title,
-          description: pendingUpdates.description ?? event.description,
-          location: pendingUpdates.location ?? event.location,
-          start: pendingUpdates.start ?? effectiveStart,
-          end: pendingUpdates.end ?? effectiveEnd,
-          isAllDay: pendingUpdates.isAllDay ?? event.isAllDay,
-          calendarId: event.calendarId,
-          // A detached override carries no rule of its own, and none of the
-          // master's EXDATEs.
-          recurrence: undefined,
-          rruleString: undefined,
-          excludedDates: undefined,
-          recurrenceId: occurrenceStartISO,
-          recurrenceMasterId: originalEventId || eventIdToUse,
-          // The master's DUE is the series anchor, not this occurrence's date.
-          dueDate:
-            base.type === 'task' ? (pendingUpdates.dueDate ?? occurrenceStartISO) : undefined,
-          sequence: 0,
-        }
-        if (masterEvent) {
-          const masterWithoutLegacyExdate = {
-            ...masterEvent,
-            excludedDates: masterEvent.excludedDates?.filter(
-              (date) => date.split('T')[0] !== occurrenceDateStr
-            ),
-          }
-          try {
-            await saveRecurrenceOverride(
-              event.calendarId,
-              masterWithoutLegacyExdate,
-              exceptionEvent
-            )
-          } catch {
-            showToast(t('modals.eventPreview.failedToUpdateOccurrence'))
-            return
-          }
-        }
-      }
-    } else if (mode === 'future' && masterEvent && originalEventId) {
-      // Split the series at this occurrence: truncate the master to before it and
-      // start a new series here carrying the edited fields. The new series keeps
-      // the master's original recurrence rule (captured before truncation).
-      const newSeriesRecurrence = masterEvent.recurrence
-      const newSeriesRrule = masterEvent.rruleString
-      const { excludedDates, recurrence, rruleString } = buildMasterTruncation(
-        masterEvent,
-        occurrenceStartISO
-      )
-      updateEvent(masterEvent.id, { excludedDates, recurrence, rruleString })
-      // Wait for the truncation to land before creating the new series: while
-      // it is still in flight the two share a store `resourceHref`, and the
-      // group write would put both UIDs into one PUT (#229).
-      await safeCalDAVUpdate(
-        updateCalDAVEvent,
-        masterEvent.calendarId,
-        { ...masterEvent, excludedDates, recurrence, rruleString },
-        { excludedDates, recurrence, rruleString }
-      )
-
-      // Same reason as the 'this' branch above: spread so the split series
-      // keeps the master's type (task vs event) and task fields.
-      const newSeriesEvent: CalendarEvent = {
-        ...masterEvent,
-        id: createUuid(),
-        // A new series is a new VTODO/VEVENT — reusing the master's UID would
-        // collide with it on the server.
-        uid: undefined,
-        calendarId: masterEvent.calendarId,
-        title: pendingUpdates.title ?? masterEvent.title,
-        description: pendingUpdates.description ?? masterEvent.description,
-        location: pendingUpdates.location ?? masterEvent.location,
-        start: pendingUpdates.start ?? effectiveStart,
-        end: pendingUpdates.end ?? effectiveEnd,
-        isAllDay: pendingUpdates.isAllDay ?? masterEvent.isAllDay,
-        recurrence: newSeriesRecurrence,
-        rruleString: newSeriesRrule,
-        // The truncation EXDATEs belong to the old master only.
-        excludedDates: undefined,
-        recurrenceId: undefined,
-        recurrenceMasterId: undefined,
-        dueDate:
-          masterEvent.type === 'task' ? (pendingUpdates.dueDate ?? occurrenceStartISO) : undefined,
-        reminders: masterEvent.reminders,
-        transparency: masterEvent.transparency,
-        sequence: 0,
-        // #112 — a split series is a new VTODO/VEVENT, so it must not inherit
-        // the master's CREATED. `addEvent` stamps the real time below.
-        created: undefined,
-        lastModified: undefined,
-        // Server identity belongs to the master's resource. Inheriting it makes
-        // the new series look like another component of that resource, and
-        // RFC 4791 §4.1 allows one UID per resource (#229).
-        resourceHref: undefined,
-        etag: undefined,
-        syncStatus: undefined,
-      }
-      store.addEvent(newSeriesEvent)
-      try {
-        await createCalDAVEvent(masterEvent.calendarId, newSeriesEvent)
-      } catch {
-        // error handled by useCalDAV
-      }
-    } else {
-      // 'all' — apply the edits to the whole series WITHOUT moving its anchor.
-      // pendingUpdates.start/end were derived from the clicked occurrence's date;
-      // re-anchor any time-of-day change onto the master's own dates so earlier
-      // occurrences aren't dropped.
-      const allUpdates: Partial<CalendarEvent> = { ...pendingUpdates }
-      if (masterEvent) {
-        if (allUpdates.start) {
-          const masterDate = format(parseISO(masterEvent.start), 'yyyy-MM-dd')
-          allUpdates.start = `${masterDate}T${allUpdates.start.split('T')[1]}`
-        }
-        if (allUpdates.end) {
-          const masterEndDate = format(parseISO(masterEvent.end), 'yyyy-MM-dd')
-          allUpdates.end = `${masterEndDate}T${allUpdates.end.split('T')[1]}`
-        }
-        // A task's DUE is its anchor the same way `start` is, and `start` was
-        // just pinned to the master's date above — leaving the clicked
-        // occurrence's date here would make the two disagree and render the
-        // series on a day it doesn't start on.
-        if (allUpdates.dueDate) {
-          const masterDueDate =
-            masterEvent.dueDate?.split('T')[0] ?? format(parseISO(masterEvent.start), 'yyyy-MM-dd')
-          const dueTimePart = allUpdates.dueDate.split('T')[1]
-          allUpdates.dueDate = dueTimePart ? `${masterDueDate}T${dueTimePart}` : masterDueDate
-        }
-      }
-      updateEvent(eventIdToUse, allUpdates)
-      try {
-        const eventToSync = masterEvent || event
-        await updateCalDAVEvent(eventToSync.calendarId, { ...eventToSync, ...allUpdates })
-      } catch {
-        // error handled by useCalDAV
-      }
+    const { error } = await saveEventEdit(target, pendingUpdates, mode, writers)
+    if (error) {
+      showToast(error)
+      return
     }
-
     setPendingUpdates(null)
     setShowRecurrenceDialog(false)
     setHasChanges(false)
@@ -647,8 +370,8 @@ export function EventPreviewPopup({
         // Shift the end date by the same number of days the start date moved,
         // preserving the event's span so a multi-day/overnight event doesn't
         // end up with start > end (issue #44).
-        const oldStartDate = editDate || format(instantFor(effectiveStart), 'yyyy-MM-dd')
-        const oldEndDate = editEndDate || format(instantFor(effectiveEnd), 'yyyy-MM-dd')
+        const oldStartDate = editDate || editValues(event, effectiveStart).day
+        const oldEndDate = editEndDate || editValues(event, effectiveEnd).day
         const dayDelta = daysBetween(oldStartDate, value)
         setEditEndDate(addDays(oldEndDate, dayDelta))
       }
@@ -664,8 +387,8 @@ export function EventPreviewPopup({
       // Tasks use dueTime only; we guard on `!isTask` so we never auto-shift
       // task due-times (a task has a single time, not a range).
       if (value !== editTime && !isTask) {
-        const startDate = editDate || format(instantFor(effectiveStart), 'yyyy-MM-dd')
-        const endDate = editEndDate || format(instantFor(effectiveEnd), 'yyyy-MM-dd')
+        const startDate = editDate || editValues(event, effectiveStart).day
+        const endDate = editEndDate || editValues(event, effectiveEnd).day
         const oldStart = new Date(`${startDate}T${editTime || '00:00'}:00`)
         const oldEnd = new Date(`${endDate}T${editEndTime || editTime || '00:00'}:00`)
         const oldDuration = (oldEnd.getTime() - oldStart.getTime()) / 60000
@@ -878,7 +601,8 @@ export function EventPreviewPopup({
           <span
             onClick={(e) => {
               e.stopPropagation()
-              startEditing('endDate')
+              // A task has one date to edit, its due date.
+              startEditing(isTask ? 'date' : 'endDate')
             }}
           >
             {endDisplay}

@@ -31,6 +31,16 @@
       "top-right": "Øverst til højre",
       "top-left": "Øverst til venstre"
     },
+    "editor": {
+      "back": "Tilbage",
+      "editEvent": "Rediger begivenhed",
+      "editTask": "Rediger opgave",
+      "applyTo": "Anvend på",
+      "saved": "Gemte “{{title}}”",
+      "deleted": "Slettede “{{title}}”",
+      "unsynced": "Gemt her. Den sendes til serveren senere.",
+      "gone": "Posten findes ikke længere."
+    },
     "open": "Open full calendar"
   },
   "today": {

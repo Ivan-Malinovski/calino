@@ -397,6 +397,14 @@ const ACCOUNTS: MockAccount[] = [
         components: ['VEVENT'],
       },
       {
+        // Owned by `collection-desktop.spec.ts`, which asserts what editing and
+        // deleting from the mini calendar stores.
+        path: '/dav/calendars/user/mini-edit/',
+        displayName: 'Mini Edit',
+        color: '#2563EB',
+        components: ['VEVENT'],
+      },
+      {
         path: '/dav/calendars/user/calino-settings/',
         displayName: 'Calino Settings',
         components: ['VEVENT'],

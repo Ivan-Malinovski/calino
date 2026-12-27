@@ -31,6 +31,16 @@
       "top-right": "Oben rechts",
       "top-left": "Oben links"
     },
+    "editor": {
+      "back": "Zurück",
+      "editEvent": "Termin bearbeiten",
+      "editTask": "Aufgabe bearbeiten",
+      "applyTo": "Anwenden auf",
+      "saved": "„{{title}}“ gespeichert",
+      "deleted": "„{{title}}“ gelöscht",
+      "unsynced": "Hier gespeichert. Wird später an den Server gesendet.",
+      "gone": "Dieser Eintrag existiert nicht mehr."
+    },
     "open": "Vollständigen Kalender öffnen"
   },
   "today": {

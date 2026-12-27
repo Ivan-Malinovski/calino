@@ -31,6 +31,16 @@
       "top-right": "右上角",
       "top-left": "左上角"
     },
+    "editor": {
+      "back": "返回",
+      "editEvent": "编辑日程",
+      "editTask": "编辑任务",
+      "applyTo": "应用于",
+      "saved": "已保存“{{title}}”",
+      "deleted": "已删除“{{title}}”",
+      "unsynced": "已保存在本机，稍后会发送到服务器。",
+      "gone": "该条目已不存在。"
+    },
     "open": "Open full calendar"
   },
   "today": {
