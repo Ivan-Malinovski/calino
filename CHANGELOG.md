@@ -20,6 +20,8 @@ All notable changes to Calino will be documented in this file.
 
 - A long event list in the mini calendar now scrolls on its own, with the sidebar's thin scrollbar, instead of scrolling the whole window. Thanks to [@enoversum](https://github.com/enoversum) for the report ([#361](https://github.com/Ivan-Malinovski/calino/issues/361)).
 
+- An event that ends in another time zone than it starts in, such as a flight, now gets the right end time. Thanks to [@Claniel](https://github.com/Claniel) ([#366](https://github.com/Ivan-Malinovski/calino/pull/366)).
+
 ## [0.46.0] - 2026-12-24
 
 ### Added
