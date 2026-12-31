@@ -105,6 +105,15 @@ either, the mini calendar uses a borderless window, the compositor chooses its
 position and the setting is not shown. The AppImage includes the library; DEB and RPM packages request it from the package manager. This is
 independent of GlobalShortcuts portal support.
 
+### Show week numbers
+
+1. Open **Settings → Calendar**.
+2. Enable **Show Week Numbers in Sidebar and Mini Calendar**.
+
+The sidebar and the mini calendar use the same setting. Each row shows the ISO
+week number of its Thursday. Use **Show Week Numbers** to control the numbers
+in the main calendar.
+
 ### Where your data lives
 
 Accounts, settings and cached calendars are stored by the webview under the

@@ -147,6 +147,76 @@ test('desktop shortcut recording and compact calendar quick entry', async ({ pag
   await expect(input).toHaveValue('Keep this draft')
 })
 
+test('mini calendar week numbers follow the sidebar toggle and command', async ({ page }) => {
+  await page.clock.setFixedTime(new Date(2027, 0, 4, 12))
+  const popup = await desktopBridge(page, true)
+  await page.goto('/settings?tab=calendar')
+  const toggle = page.getByRole('checkbox', {
+    name: 'Show Week Numbers in Sidebar and Mini Calendar',
+  })
+  await expect(toggle).not.toBeChecked()
+  const dialog = popup.getByRole('dialog', { name: 'Mini calendar' })
+  const dates = dialog.getByRole('button', { name: /^\d{4}-\d{2}-\d{2}$/ })
+  const numbers = dialog.locator('[data-component="mini-week-number"]')
+  const agenda = dialog.locator('[data-component="mini-agenda"]')
+  await expect(dates).toHaveCount(42)
+  await expect(numbers).toHaveCount(0)
+  const height = await agenda.evaluate((el) => el.clientHeight)
+  await dialog.getByRole('textbox').fill('Keep this draft')
+
+  await page
+    .locator('[data-component="toggle"][data-setting="show-week-numbers-in-sidebar"]')
+    .click()
+  await expect(toggle).toBeChecked()
+  await expect(numbers).toHaveText(['53', '1', '2', '3', '4', '5'])
+  await expect(numbers.nth(1)).toHaveAccessibleName('Week 1')
+  await expect(dialog.getByRole('textbox')).toHaveValue('Keep this draft')
+  await expect(dates).toHaveCount(42)
+  expect(await dates.first().evaluate((el) => el.offsetWidth)).toBeGreaterThanOrEqual(44)
+  expect(await agenda.evaluate((el) => el.clientHeight)).toBe(height)
+  await dialog.getByRole('button', { name: 'Next', exact: true }).click()
+  await expect(numbers).toHaveText(['5', '6', '7', '8', '9', '10'])
+  const february = dialog.getByRole('button', { name: '2027-02-02' })
+  await february.click()
+  await expect(february).toHaveAttribute('aria-pressed', 'true')
+
+  await page.goto('/month')
+  const sidebar = page.locator('[data-component="mini-week-number"]')
+  await expect(sidebar).toHaveText(['53', '1', '2', '3', '4'])
+  await expect(numbers).toHaveText(['53', '1', '2', '3', '4', '5'])
+  await page.getByRole('button', { name: 'Search or commands' }).click()
+  const palette = page.locator('[data-component="command-palette"]')
+  await palette.locator('input').first().fill('week numbers')
+  await palette.getByText('Hide Week Numbers in Sidebar and Mini Calendar').click()
+  await expect(sidebar).toHaveCount(0)
+  await expect(numbers).toHaveCount(0)
+  await expect(dates).toHaveCount(42)
+})
+
+for (const [firstDayOfWeek, start] of [
+  [6, '2026-12-26'],
+  [0, '2026-12-27'],
+] as const) {
+  test(`week numbers agree across the new year for rows starting on ${start}`, async ({ page }) => {
+    await page.clock.setFixedTime(new Date(2027, 0, 4, 12))
+    await page.addInitScript((firstDayOfWeek) => {
+      const settings = JSON.parse(localStorage.getItem('calino-settings')!)
+      Object.assign(settings.state, { firstDayOfWeek, showWeekNumbersInSidebar: true })
+      localStorage.setItem('calino-settings', JSON.stringify(settings))
+    }, firstDayOfWeek)
+    const popup = await desktopBridge(page, true)
+    await page.goto('/month')
+    const numbers = ['53', '1', '2', '3', '4', '5']
+    await expect(popup.getByRole('button', { name: start })).toBeVisible()
+    await expect(popup.locator('[data-component="mini-week-number"]')).toHaveText(numbers)
+    await expect(page.locator('[data-component="mini-week-number"]')).toHaveText(numbers)
+    const month = page.locator('[data-component="calendar-grid"]').first()
+    await month.getByText('53', { exact: true }).click()
+    await expect(page).toHaveURL(/\/week/)
+    await expect(page.getByText('W53', { exact: true })).toBeVisible()
+  })
+}
+
 test('the mini calendar corner can be chosen and is remembered', async ({ page }) => {
   await desktopBridge(page)
   await page.goto('/settings')

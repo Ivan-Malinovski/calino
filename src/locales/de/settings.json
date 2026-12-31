@@ -202,6 +202,7 @@
     },
     "showWeekNumbersInSidebar": {
       "label": "Wochennummern in der Seitenleiste anzeigen",
+      "desktopLabel": "Wochennummern in der Seitenleiste und im Minikalender anzeigen",
       "desc": "ISO-Wochennummern neben jeder Zeile im Minikalender anzeigen",
       "ariaLabel": "Wochennummern in der Seitenleiste anzeigen"
     },

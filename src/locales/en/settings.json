@@ -202,6 +202,7 @@
     },
     "showWeekNumbersInSidebar": {
       "label": "Show Week Numbers in Sidebar",
+      "desktopLabel": "Show Week Numbers in Sidebar and Mini Calendar",
       "desc": "Display ISO week numbers next to each row in the mini calendar",
       "ariaLabel": "Show week numbers in sidebar"
     },

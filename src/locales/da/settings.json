@@ -202,6 +202,7 @@
     },
     "showWeekNumbersInSidebar": {
       "label": "Vis ugenumre i sidepanelet",
+      "desktopLabel": "Vis ugenumre i sidepanelet og minikalenderen",
       "desc": "Vis ISO-ugenumre ved siden af hver række i minikalenderen",
       "ariaLabel": "Vis ugenumre i sidepanelet"
     },

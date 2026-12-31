@@ -202,6 +202,7 @@
     },
     "showWeekNumbersInSidebar": {
       "label": "사이드바에 주차 표시",
+      "desktopLabel": "사이드바와 미니 캘린더에 주차 표시",
       "desc": "미니 캘린더의 각 행 옆에 ISO 주차를 표시해요.",
       "ariaLabel": "사이드바에 주차 표시"
     },

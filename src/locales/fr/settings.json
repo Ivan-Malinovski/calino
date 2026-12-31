@@ -202,6 +202,7 @@
     },
     "showWeekNumbersInSidebar": {
       "label": "Afficher les numéros de semaine dans la barre latérale",
+      "desktopLabel": "Afficher les numéros de semaine dans la barre latérale et le mini-calendrier",
       "desc": "Afficher les numéros de semaine ISO à côté de chaque ligne du mini-calendrier",
       "ariaLabel": "Afficher les numéros de semaine dans la barre latérale"
     },

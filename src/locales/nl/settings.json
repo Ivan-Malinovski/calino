@@ -202,6 +202,7 @@
     },
     "showWeekNumbersInSidebar": {
       "label": "Weeknummers tonen in zijbalk",
+      "desktopLabel": "Weeknummers tonen in de zijbalk en de miniagenda",
       "desc": "ISO-weeknummers naast elke rij in de miniagenda tonen",
       "ariaLabel": "Weeknummers tonen in zijbalk"
     },

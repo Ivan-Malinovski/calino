@@ -202,6 +202,7 @@
     },
     "showWeekNumbersInSidebar": {
       "label": "Mostra i numeri delle settimane nella barra laterale",
+      "desktopLabel": "Mostra i numeri delle settimane nella barra laterale e nel mini calendario",
       "desc": "Visualizza i numeri delle settimane ISO accanto a ciascuna riga nel mini calendario",
       "ariaLabel": "Mostra i numeri delle settimane nella barra laterale"
     },

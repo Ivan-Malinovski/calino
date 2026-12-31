@@ -1,4 +1,5 @@
 import { eventLastDay } from '@/features/calendar/lib/multiDayFragments'
+import { isoWeekForRow } from '@/features/calendar/lib/weekNumber'
 import { send, type Action, type EditorValues, type Model, type Scope } from './miniBridge'
 import { editDraft, editTarget, openEditor, type Editing } from './miniEdit'
 import { buildEventUpdates, saveEventEdit } from '@/features/calendar/lib/eventEdits'
@@ -26,6 +27,7 @@ export default function MiniCalendar(): null {
   const [added, setAdded] = useState<string>()
   const [editing, setEditing] = useState<Editing>()
   const weekStartsOn = useSettingsStore((s) => s.firstDayOfWeek)
+  const showWeekNumbers = useSettingsStore((s) => s.showWeekNumbersInSidebar)
   const clock = useSettingsStore((s) => s.timeFormat)
   const calendars = useCalendarStore((s) => s.calendars)
   const stored = useCalendarStore((s) => s.events)
@@ -172,6 +174,12 @@ export default function MiniCalendar(): null {
       date: key(date),
       heading: formatDisplayDate(date, 'PPPP'),
       weekdays: days.slice(0, 7).map((d) => formatDisplayDate(d, 'EEE')),
+      weekNumbers: showWeekNumbers
+        ? Array.from({ length: days.length / 7 }, (_, row) => {
+            const number = isoWeekForRow(days[row * 7])
+            return { number, label: t('views.year.weekNumber', { number }) }
+          })
+        : undefined,
       labels: {
         mini: t('collections.mini'),
         previous: t('common:actions.previous'),
