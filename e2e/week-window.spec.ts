@@ -38,7 +38,8 @@ test.describe('Week view — sliding window navigation', () => {
     await page.goto('/week')
 
     await expect(weekTitle(page)).toHaveText('Aug 11 – 17')
-    await expect(page.getByText('W32')).toBeVisible()
+    // Sunday and Monday starts both include Thursday 15 August.
+    await expect(page.getByText('W33')).toBeVisible()
 
     const nextDay = page.locator('[data-component="week-title-next"]')
     await expect(nextDay).toHaveAttribute('title', 'Show next day')
@@ -50,6 +51,7 @@ test.describe('Week view — sliding window navigation', () => {
     // The regular pager still moves by a complete seven-day window.
     await page.getByRole('button', { name: 'Next', exact: true }).click()
     await expect(weekTitle(page)).toHaveText('Aug 19 – 25')
+    await expect(page.getByText('W34')).toBeVisible()
   })
 
   test('supports keyboard activation and Today realigns the window', async ({ page }) => {

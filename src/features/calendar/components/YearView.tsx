@@ -13,8 +13,6 @@ import {
   endOfWeek,
   eachDayOfInterval,
   isSameMonth,
-  getISOWeek,
-  getDay,
   addDays,
 } from 'date-fns'
 import { useTranslation } from 'react-i18next'
@@ -24,6 +22,7 @@ import { VIEW_ROUTES } from '../viewRoutes'
 import { toEventInstant, formatDisplayDate } from '@/lib/datetime'
 import { homeDayKey, isHomeToday, useHomeTimezone } from '@/lib/homeTimezone'
 import { getNarrowWeekdayLabels } from './weekdayLabels'
+import { isoWeekForRow } from '../lib/weekNumber'
 import styles from './YearView.module.css'
 
 export function YearView(): JSX.Element {
@@ -143,21 +142,18 @@ export function YearView(): JSX.Element {
               </div>
               <div className={`${styles.dayGrid} ${showWeekNumbers ? styles.withWeekNum : ''}`}>
                 {weeks.map((week) => {
-                  // Derive the ISO week number from the row's Thursday — the ISO-8601
-                  // anchor day — so the number is correct regardless of whether the
-                  // visual week starts on Monday or Sunday.
-                  const thursday = addDays(week[0], (4 - getDay(week[0]) + 7) % 7)
+                  const weekNumber = isoWeekForRow(week[0])
 
                   return (
                     <Fragment key={week[0].toISOString()}>
                       {showWeekNumbers && (
                         <button
                           className={styles.weekNum}
-                          title={t('views.year.weekNumber', { number: getISOWeek(thursday) })}
-                          aria-label={`${t('views.year.weekNumber', { number: getISOWeek(thursday) })} · ${formatDisplayDate(week[0], 'PP')}`}
+                          title={t('views.year.weekNumber', { number: weekNumber })}
+                          aria-label={`${t('views.year.weekNumber', { number: weekNumber })} · ${formatDisplayDate(week[0], 'PP')}`}
                           onClick={() => handleWeekClick(week[0])}
                         >
-                          {getISOWeek(thursday)}
+                          {weekNumber}
                         </button>
                       )}
                       {week.map((day) => {

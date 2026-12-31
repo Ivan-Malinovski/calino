@@ -17,6 +17,7 @@ import {
   verticalListSortingStrategy,
 } from '@dnd-kit/sortable'
 import { SidebarCalendarRow } from './SidebarCalendarRow'
+import { isoWeekForRow } from '../lib/weekNumber'
 import { AnimatePresence, motion, useMotionValue } from 'framer-motion'
 import { useReducedMotion } from '@/hooks/useReducedMotion'
 import { useDrawerDrag } from '@/hooks/useDrawerDrag'
@@ -34,7 +35,6 @@ import {
   addMonths,
   subMonths,
   parseISO,
-  getISOWeek,
 } from 'date-fns'
 import { CALENDAR_COLORS, config, TOAST_DURATION_MS } from '@/config'
 import { isHomeToday, useHomeTimezone } from '@/lib/homeTimezone'
@@ -684,7 +684,9 @@ export function Sidebar({
                   className={`${styles.miniDays} ${showWeekNumbersInSidebar ? styles.withWeekNum : ''}`}
                 >
                   {showWeekNumbersInSidebar && (
-                    <span className={styles.miniWeekNumber}>{getISOWeek(week[0])}</span>
+                    <span className={styles.miniWeekNumber} data-component="mini-week-number">
+                      {isoWeekForRow(week[0])}
+                    </span>
                   )}
                   {week.map((day) => {
                     const isCurrentMonth = isSameMonth(day, effectiveMiniDate)

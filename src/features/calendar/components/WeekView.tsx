@@ -26,6 +26,7 @@ import {
   addWeeks,
   addDays,
 } from 'date-fns'
+import { isoWeekForRow } from '../lib/weekNumber'
 import {
   allDayKey,
   daysBetween,
@@ -1244,8 +1245,8 @@ export function WeekView({ dayCount = 7 }: { dayCount?: number } = {}): JSX.Elem
   }
 
   const weekNumber = useMemo(() => {
-    return getISOWeek(rangeStart)
-  }, [rangeStart])
+    return dayCount === 7 ? isoWeekForRow(rangeStart) : getISOWeek(rangeStart)
+  }, [dayCount, rangeStart])
 
   const renderMobileContent = () => (
     <div className={styles.mobileFrame}>
