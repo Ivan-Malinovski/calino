@@ -67,12 +67,13 @@ html:has([data-component='tab-notice'][data-dark='true']) .bar {
 }
 
 .controls button {
+  position: relative;
   display: grid;
   place-items: center;
   flex: 1;
   height: 32px;
   background: transparent;
-  color: inherit;
+  color: var(--ink-2, inherit);
   border: none;
   border-radius: var(--radius-sm, 8px);
   padding: 0;
@@ -80,24 +81,29 @@ html:has([data-component='tab-notice'][data-dark='true']) .bar {
 }
 
 .controls svg {
-  width: 16px;
-  height: 16px;
-  stroke-width: 1.8;
+  position: relative;
   pointer-events: none;
 }
 
-.controls .close svg {
-  width: 19px;
-  height: 19px;
+.controls button:hover {
+  color: inherit;
 }
 
-.controls button:hover {
+/* Keep the full 36 × 32 hit area around the smaller hover highlight. */
+.controls button:hover::before {
+  content: '';
+  position: absolute;
+  inset: 3px 5px;
+  border-radius: inherit;
   background: color-mix(in srgb, currentColor 10%, transparent);
 }
 
 .controls .close:hover {
-  background: #c43638;
   color: white;
+}
+
+.controls .close:hover::before {
+  background: #c43638;
 }
 
 .controls button:active {
@@ -130,7 +136,7 @@ html:has([data-component='tab-notice'][data-dark='true']) .bar {
 
   html:has([data-component='header']:not([data-separate-bar])) .bar::before {
     content: '';
-    height: 20px;
+    height: 16px;
     width: 1px;
     background: color-mix(in srgb, currentColor 18%, transparent);
   }

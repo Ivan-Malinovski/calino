@@ -89,10 +89,10 @@ export function TitleBar(): JSX.Element {
           title={label('minimize')}
           onClick={() => void invoke?.('plugin:window|minimize', {})}
         >
-          <Minus />
+          <Minus size={16} strokeWidth={1.5} />
         </button>
         <button type="button" aria-label={sizeLabel} title={sizeLabel} onClick={toggleMaximize}>
-          {maximized ? <Copy /> : <Square />}
+          {maximized ? <Copy size={14} strokeWidth={1.75} /> : <Square size={12} />}
         </button>
         <button
           type="button"
@@ -101,7 +101,7 @@ export function TitleBar(): JSX.Element {
           title={label('close')}
           onClick={() => void invoke?.('plugin:window|close', {})}
         >
-          <X />
+          <X size={16} strokeWidth={1.5} />
         </button>
       </div>
     </div>

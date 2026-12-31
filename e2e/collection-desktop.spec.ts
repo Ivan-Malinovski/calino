@@ -147,6 +147,14 @@ test('desktop title bar integrates with the calendar and the system window state
   await expect(popup.locator('[data-component="title-bar"]')).toHaveCount(0)
   await expect(settings).toBeVisible()
   await expect(bar.getByRole('button')).toHaveCount(3)
+  // The compact icons and hover highlights keep a larger clickable area.
+  for (const button of await bar.getByRole('button').all()) {
+    const target = (await button.boundingBox())!
+    const icon = (await button.locator('svg').boundingBox())!
+    expect(target.width).toBeGreaterThanOrEqual(36)
+    expect(target.height).toBeGreaterThanOrEqual(32)
+    expect(icon.width).toBeLessThanOrEqual(16)
+  }
   const action = () => page.evaluate(() => sessionStorage.getItem('test-window-action'))
   const maximize = bar.getByRole('button', { name: 'Maximize' })
   const restore = bar.getByRole('button', { name: 'Restore' })
@@ -167,7 +175,7 @@ test('desktop title bar integrates with the calendar and the system window state
     window.dispatchEvent(new Event('resize'))
   })
   await expect(restore).toBeVisible()
-  await bar.getByRole('button', { name: 'Minimize' }).click()
+  await bar.getByRole('button', { name: 'Minimize' }).click({ position: { x: 2, y: 4 } })
   expect(await action()).toBe('plugin:window|minimize')
   await settings.click()
   await expect(page.locator('[data-component="settings-page"]')).toBeVisible()
