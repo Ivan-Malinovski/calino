@@ -319,9 +319,13 @@ test('desktop effects are independent for each window and leave the calendar sol
   await expect(root).toHaveAttribute('data-window-material', 'mica')
   await expect(dialog).toBeVisible()
   await expect(dialog).not.toHaveAttribute('data-window-material')
+  await expect(dialog).toHaveCSS('background-color', /^rgb\(/)
   await mini.selectOption('blur')
   await expect(dialog).toHaveAttribute('data-window-material', 'blur')
   await expect(dialog).toHaveAttribute('data-native-frame', 'true')
+  await expect(dialog).toHaveCSS('background-color', / \/ 0\.58\)/)
+  await page.evaluate(() => (document.documentElement.dataset.theme = 'dark'))
+  await expect(dialog).toHaveCSS('background-color', / \/ 0\.66\)/)
   await page.goto('/')
   await expect(root).toHaveAttribute('data-window-material', 'mica')
   await expect(page.locator('[data-component="sidebar"]')).toHaveCSS(
@@ -382,6 +386,10 @@ test('desktop effects follow the platform and system policy without losing prefe
   await expect(main.locator('option[value="mica"]')).toHaveCount(0)
   await expect(dialog).toHaveAttribute('data-window-material', 'blur')
   await expect(dialog).not.toHaveAttribute('data-native-frame')
+  await expect(dialog).toHaveCSS('background-color', / \/ 0\.58\)/)
+  for (const layer of ['html', 'body', '#root']) {
+    await expect(popup.locator(layer)).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)')
+  }
   await main.selectOption('blur')
   await expect(root).toHaveAttribute('data-window-material', 'blur')
   await expect(page.locator('body')).toHaveCSS('clip-path', /round 12px/)
@@ -390,6 +398,7 @@ test('desktop effects follow the platform and system policy without losing prefe
   await expect(page.locator('body')).toHaveCSS('clip-path', 'none')
   await mini.selectOption('solid')
   await expect(dialog).not.toHaveAttribute('data-window-material')
+  await expect(dialog).toHaveCSS('background-color', /^rgb\(/)
   await support('unsupported')
   await expect(section).toHaveCount(0)
   await expect(root).not.toHaveAttribute('data-window-material')

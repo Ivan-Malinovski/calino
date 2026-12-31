@@ -23,14 +23,22 @@
     sans-serif;
 }
 .mini[data-window-material] {
-  --window-tint: 71%;
+  --window-tint: 58%;
   background: color-mix(in srgb, var(--panel, #fffdf9) var(--window-tint), transparent);
 }
 .mini[data-dark] {
-  --window-tint: 80%;
+  --window-tint: 66%;
 }
 .mini[data-window-material='mica'] {
   --window-tint: 46%;
+}
+/* Keep the small labels legible against a lighter or darker desktop. */
+.mini[data-window-material='blur'] :is(.weekNumber, .month small, time) {
+  opacity: 0.94;
+}
+.mini[data-window-material='blur'] input::placeholder {
+  color: currentColor;
+  opacity: 0.8;
 }
 /* DWM draws to the window edges. Let it clip the corners and keep the
    original content dimensions, including the space for the agenda. */
