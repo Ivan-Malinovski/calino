@@ -1,4 +1,23 @@
 {
+  "desktop": {
+    "startup": "Opstart",
+    "login": "Start Calino, når jeg logger ind",
+    "loginHint": "Gælder kun på denne enhed.",
+    "tray": "Start i meddelelsesområdet",
+    "trayHint": "Åbn Calino fra meddelelsesområdet, eller start Calino igen for at vise vinduet.",
+    "blocked": "Windows har deaktiveret denne indstilling. Aktivér Calino under Startapps.",
+    "stale": "Opstartsposten peger på en anden placering. Slå opstart til for at bruge denne kopi af Calino.",
+    "failed": "Kunne ikke anvende indstillingen. Prøv igen.",
+    "effects": "Vindueseffekter",
+    "main": "Hovedvindue",
+    "mainHint": "Anvend effekten på toppen og sidepanelet. Kalendergitteret forbliver uigennemsigtigt.",
+    "mini": "Minikalender",
+    "miniHint": "Anvend effekten på pop op-vinduet. Redigeringsvinduet forbliver uigennemsigtigt.",
+    "solid": "Uigennemsigtig",
+    "mica": "Mica",
+    "blur": "Sløret baggrund",
+    "disabled": "Systemet har deaktiveret vindueseffekter."
+  },
   "nav": {
     "title": "Indstillinger",
     "general": "Generelt",
@@ -202,6 +221,7 @@
     },
     "showWeekNumbersInSidebar": {
       "label": "Vis ugenumre i sidepanelet",
+      "desktopLabel": "Vis ugenumre i sidepanelet og minikalenderen",
       "desc": "Vis ISO-ugenumre ved siden af hver række i minikalenderen",
       "ariaLabel": "Vis ugenumre i sidepanelet"
     },

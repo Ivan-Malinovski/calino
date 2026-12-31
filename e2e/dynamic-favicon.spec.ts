@@ -8,6 +8,24 @@ test.describe('dynamic favicon', () => {
     expect(await response.text()).toContain('href="/calino-icon.svg"')
   })
 
+  test('the shared desktop and fallback icon has rounded corners at tray size', async ({ page }) => {
+    await page.goto('/calino-icon.svg')
+    const alpha = await page.evaluate(async () => {
+      const icon = new Image()
+      icon.src = location.href
+      await icon.decode()
+      const ctx = new OffscreenCanvas(32, 32).getContext('2d')!
+      ctx.drawImage(icon, 0, 0, 32, 32)
+      const opacity = (x: number, y: number) => ctx.getImageData(x, y, 1, 1).data[3]
+      return {
+        corners: [opacity(0, 0), opacity(31, 0), opacity(0, 31), opacity(31, 31)],
+        edges: [opacity(16, 0), opacity(16, 31), opacity(0, 16), opacity(31, 16)],
+      }
+    })
+    expect(alpha.corners).toEqual([0, 0, 0, 0])
+    expect(alpha.edges).toEqual([255, 255, 255, 255])
+  })
+
   test('replaces the tab icon with the browser local calendar day', async ({ page }) => {
     await clearState(page)
     await page.goto('/month')

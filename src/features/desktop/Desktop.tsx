@@ -5,14 +5,9 @@ import styles from './Desktop.module.css'
 import { lazy, Suspense, useEffect, useState, type JSX } from 'react'
 import { useTranslation } from 'react-i18next'
 import { showToast } from '@/lib/toast'
+import { invoke } from './tauri'
+import { useDesktopEffects } from './windowEffects'
 
-const invoke = (
-  window as Window & {
-    __TAURI__?: {
-      core?: { invoke: (cmd: string, args: Record<string, unknown>) => Promise<unknown> }
-    }
-  }
-).__TAURI__?.core?.invoke
 const MiniCalendar = lazy(() => import('./MiniCalendar'))
 const actions = ['toggle', 'mini'] as const
 type Action = (typeof actions)[number]
@@ -240,6 +235,7 @@ export function DesktopShortcuts(): JSX.Element | null {
 }
 
 export function DesktopIntegration(): JSX.Element | null {
+  useDesktopEffects()
   const [open, setOpen] = useState(false)
   const { t } = useTranslation('calendar')
   useEffect(() => {

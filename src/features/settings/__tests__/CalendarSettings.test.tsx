@@ -21,6 +21,7 @@ describe('CalendarSettings', () => {
     expect(screen.getByText('Calendar')).toBeInTheDocument()
     expect(screen.getByText('Default View')).toBeInTheDocument()
     expect(screen.getByText('Show Week Numbers')).toBeInTheDocument()
+    expect(screen.getByLabelText('Show week numbers in sidebar')).toBeInTheDocument()
     expect(screen.getByText('Event Display Density')).toBeInTheDocument()
   })
 

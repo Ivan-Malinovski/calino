@@ -22,6 +22,32 @@
     14px/1.4 system-ui,
     sans-serif;
 }
+.mini[data-window-material] {
+  --window-tint: 58%;
+  background: color-mix(in srgb, var(--panel, #fffdf9) var(--window-tint), transparent);
+}
+.mini[data-dark] {
+  --window-tint: 66%;
+}
+.mini[data-window-material='mica'] {
+  --window-tint: 46%;
+}
+/* Keep the small labels legible against a lighter or darker desktop. */
+.mini[data-window-material='blur'] :is(.weekNumber, .month small, time) {
+  opacity: 0.94;
+}
+.mini[data-window-material='blur'] input::placeholder {
+  color: currentColor;
+  opacity: 0.8;
+}
+/* DWM draws to the window edges. Let it clip the corners and keep the
+   original content dimensions, including the space for the agenda. */
+.mini[data-native-frame] {
+  inset: 0;
+  padding: 26px;
+  border-radius: 8px;
+  box-shadow: none;
+}
 .mini header,
 .mini .add {
   display: flex;
@@ -81,6 +107,20 @@
   grid-template-columns: repeat(7, 1fr);
   text-align: center;
   gap: 2px;
+}
+.month[data-week-numbers] {
+  grid-template-columns: 24px repeat(7, minmax(0, 1fr));
+}
+.weekNumber {
+  display: grid;
+  place-items: center;
+  border-inline-end: 1px solid var(--line);
+  padding-inline-end: 4px;
+  padding-bottom: 4px;
+  font-size: 11px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  opacity: 0.76;
 }
 .month span {
   display: flex;

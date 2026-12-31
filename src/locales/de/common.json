@@ -15,6 +15,13 @@
     "save": "Speichern"
   },
   "ui": {
+    "window": {
+      "controls": "Fenstersteuerung",
+      "minimize": "Minimieren",
+      "maximize": "Maximieren",
+      "restore": "Wiederherstellen",
+      "close": "In den Infobereich schließen"
+    },
     "waitingForTab": "Calino ist in einem anderen Tab geöffnet",
     "tabHandoff": "Damit deine Änderungen erhalten bleiben, ist die Bearbeitung nur in einem Tab möglich. Schließe den anderen Tab, dann öffnet sich dein Kalender hier automatisch.",
     "locateTab": "Aktiven Tab markieren",

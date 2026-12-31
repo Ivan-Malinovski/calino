@@ -1,4 +1,5 @@
 import { DesktopIntegration } from './features/desktop/Desktop'
+import { isDesktop } from './features/desktop/tauri'
 import { ChunkRecovery, DeploymentUpdate } from './features/releases/DeploymentUpdate'
 import { TodayAnnouncement } from './features/releases/TodayAnnouncement'
 import type { JSX, MouseEvent as ReactMouseEvent } from 'react'
@@ -244,7 +245,10 @@ function useViewManager(): void {
 
     // Today is a reversible startup override, including on phones.
     if (isRootRoute || (!todayEnabled && location.pathname === VIEW_ROUTES.today)) {
-      const startup = todayEnabled && todayStartup ? 'today' : isMobile ? 'agenda' : defaultView
+      // A desktop webview started in the tray can report a phone-sized
+      // viewport until its first show. Preserve the user's chosen view.
+      const mobile = isMobile && !(isDesktop && document.hidden)
+      const startup = todayEnabled && todayStartup ? 'today' : mobile ? 'agenda' : defaultView
       lastUrlView.current = null
       navigate(VIEW_ROUTES[startup], { replace: true })
       return

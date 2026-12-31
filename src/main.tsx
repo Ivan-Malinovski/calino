@@ -1,4 +1,9 @@
 import { markActiveTab } from './lib/tabSignal'
+import { isDesktop } from './features/desktop/tauri'
+
+// Keep the main window usable during hydration, lock waits and recovery.
+// The mini calendar has its own entry point and controls.
+if (isDesktop) void import('./features/desktop/titleBarRoot').then((bar) => bar.mountTitleBar())
 
 // The stores hydrate and may migrate data at module evaluation time. Acquire
 // exclusive ownership BEFORE importing them, not in an effect after mounting.

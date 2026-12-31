@@ -110,6 +110,9 @@ pub async fn portal_shortcuts(
 }
 
 pub fn launch(app: &AppHandle, args: &[String], cold: bool) {
+    if crate::startup::unattended(args) {
+        return;
+    }
     match args.get(1).map(String::as_str) {
         Some("--mini") => activate(app, true, !cold),
         Some("--toggle") if !cold => activate(app, false, true),

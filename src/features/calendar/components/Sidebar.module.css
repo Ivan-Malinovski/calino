@@ -354,12 +354,14 @@
 .miniWeekdays,
 .miniDays {
   display: grid;
-  grid-template-columns: repeat(7, 1fr);
+  /* WebKit can use a square button's previous height as its minimum width
+     after a resize. Let the date columns shrink with the weekday labels. */
+  grid-template-columns: repeat(7, minmax(0, 1fr));
 }
 
 .miniWeekdays.withWeekNum,
 .miniDays.withWeekNum {
-  grid-template-columns: 18px repeat(7, 1fr);
+  grid-template-columns: 18px repeat(7, minmax(0, 1fr));
 }
 
 .miniDaysWrapper {
@@ -392,6 +394,7 @@
 
 .miniDay {
   aspect-ratio: 1;
+  padding: 0;
   display: flex;
   align-items: center;
   justify-content: center;

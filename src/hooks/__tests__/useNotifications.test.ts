@@ -10,6 +10,8 @@ import { createLocalStorageMock } from '@/test/storageMock'
 
 const mockShowNotification = vi.fn()
 const mockToast = vi.fn()
+const platform = vi.hoisted(() => ({ isDesktop: false }))
+vi.mock('@/features/desktop/tauri', () => platform)
 
 vi.mock('sonner', () => ({
   toast: (...args: unknown[]) => mockToast(...args),
@@ -106,7 +108,33 @@ describe('useNotifications - Bug #81+90: shownReminders behavior', () => {
   })
 
   afterEach(() => {
+    platform.isDesktop = false
+    vi.restoreAllMocks()
     vi.useRealTimers()
+  })
+
+  it.each([true, false])('keeps one hidden timer only on desktop (desktop=%s)', (desktop) => {
+    platform.isDesktop = desktop
+    const hidden = vi.spyOn(document, 'hidden', 'get').mockReturnValue(true)
+    const visibility = (value: boolean) => {
+      hidden.mockReturnValue(value)
+      act(() => {
+        document.dispatchEvent(new Event('visibilitychange'))
+      })
+    }
+    currentEvents = [makeEvent('tray', new Date(Date.now() + 18 * 60_000))]
+    const { unmount } = renderHook(() => useNotifications())
+    expect(vi.getTimerCount()).toBe(desktop ? 1 : 0)
+    visibility(false)
+    visibility(false)
+    expect(vi.getTimerCount()).toBe(1)
+    visibility(true)
+    act(() => vi.advanceTimersByTime(4 * 60_000))
+    expect(mockShowNotification).toHaveBeenCalledTimes(desktop ? 1 : 0)
+    visibility(false)
+    expect(mockShowNotification).toHaveBeenCalledTimes(1)
+    unmount()
+    expect(vi.getTimerCount()).toBe(0)
   })
 
   it('fires a reminder when an event enters the check window', () => {

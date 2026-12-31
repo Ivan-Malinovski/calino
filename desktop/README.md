@@ -2,8 +2,8 @@
 
 A [Tauri v2](https://tauri.app) shell that runs the Calino web app as a
 standalone desktop app on Windows and Linux. It uses the web build from the
-repository root without changes; everything desktop-specific lives in this
-directory. The app version is the version in the root `package.json`.
+repository root. The desktop controls are in `src/features/desktop/`.
+The app version is the version in the root `package.json`.
 
 ## Installation
 
@@ -69,12 +69,76 @@ On NVIDIA GPUs, if the window stays blank, start it with
 
 ### Behaviour
 
-- Closing the window hides Calino to the system tray, so syncing and reminders
-  continue. Quit from the tray menu to exit. Starting Calino again while it
-  runs brings the existing window back.
-- On Windows 11 the title bar takes the colours of the active theme.
+- The window controls are in the calendar header. In Settings or when there
+  is too little space, the controls move to a separate title bar.
+- If the view tabs do not fit, select the current view name to open the
+  view menu. To show or hide the Agenda sidebar, first select **Agenda**.
+  Then open the view menu again.
+- In **Week**, use the arrows next to **Today** to move one week.
+  To move one day, put the pointer over the date range or press **Tab**
+  until a day arrow has focus. Select the left or right arrow.
+  On a touch screen, the day arrows stay visible.
+- To move the window, drag an empty part of the header or title bar.
+  Double-click the same area to maximize or restore the window.
+- To minimize the window, select **Minimize**. To hide Calino in the system
+  tray, select **Close to system tray**. Sync and reminders continue.
+  To exit Calino, select **Quit** in the tray menu.
+- On Windows 11, press **Win+Z** to open [Snap layouts](https://learn.microsoft.com/en-us/windows/apps/desktop/modernize/ui/apply-snap-layout-menu).
+  The menu does not open when you move the pointer over **Maximize**.
 - Web, email and phone links open in your default browser, mail or phone app.
   Other kinds of link, including app links such as `obsidian://`, do nothing.
+
+### Start Calino at sign-in
+
+Automatic startup is off by default. This setting applies to your user
+account on this computer.
+
+1. Open **Settings → General → Startup**.
+2. Turn on **Start Calino when I sign in**.
+3. Keep **Start in the system tray** on to start Calino with the window hidden.
+   Turn it off to show the calendar at sign-in.
+
+To show the window, select **Show Calino** in the tray menu or start Calino
+again. The second method also works on desktops without a tray icon.
+Calino continues to check reminders in the tray. A second sign-in command
+leaves the running window as it is.
+
+To stop automatic startup, turn off **Start Calino when I sign in**. Do this
+before you remove a portable copy. If you move an AppImage or a portable
+executable, open the new copy. Turn on startup again to update the path.
+
+- On Windows, Calino uses the **Calino** entry in the current user's
+  `Software\Microsoft\Windows\CurrentVersion\Run` key. If Windows blocks
+  startup, enable Calino in **Settings → Apps → Startup** in Windows.
+- On Linux, Calino uses `$XDG_CONFIG_HOME/autostart/ski.malinov.calino.desktop`.
+  The default configuration directory is `~/.config`. Your desktop session
+  must support XDG Autostart. For Nix, install Calino in your profile first.
+
+### Window effects
+
+Both windows use **Solid** by default. The settings stay on this device.
+
+1. Open **Settings → General → Window effects**.
+2. Select an effect for **Main window** and **Mini calendar** separately.
+3. Select **Back to Calendar** to see the main window. Select **Mini calendar**
+   in the tray menu to see the popup.
+
+**Background blur** shows a blurred view of the desktop and other windows.
+Windows 11 uses Desktop Acrylic. On Linux, use a Wayland compositor with
+the blur capability of `ext-background-effect-v1`. Enable blur in the
+compositor settings.
+
+**Mica** uses the desktop wallpaper for its colour. Other windows do not
+show through it. Both Windows effects require Windows 11 version 22H2 or
+later.
+
+The effect applies to the header, the sidebar and the area around the grid.
+The calendar grid, the narrow sidebar drawer and the mini calendar editor
+stay solid. Select **Solid** to remove an effect.
+
+Calino hides the controls on unsupported desktops, including X11. If the
+system disables effects or requests reduced transparency, Calino uses solid
+backgrounds and keeps your selections.
 
 ### Shortcuts and command-line actions
 
@@ -89,9 +153,12 @@ settings. No portal is needed for the tray menu or these commands:
 ```sh
 Calino --toggle  # show/focus the full window, or hide it if already focused
 Calino --mini    # toggle the mini calendar popup
+Calino --minimized  # start in the tray without changing the sign-in setting
 ```
 
-Both start Calino if needed. Subsequent invocations go to the running instance.
+Each command starts Calino if necessary. Subsequent commands go to the
+running instance. The sign-in entry uses `--autostart` for the tray or
+`--autostart --show` for a visible window.
 On Linux, use the case-sensitive installed executable name `Calino` or replace it
 with the absolute path to the AppImage. You can bind these commands in Plasma
 System Settings → Keyboard → Shortcuts, or use your compositor's command bindings
@@ -104,6 +171,15 @@ The mini calendar opens in the bottom right corner. Pick another corner under
 either, the mini calendar uses a borderless window, the compositor chooses its
 position and the setting is not shown. The AppImage includes the library; DEB and RPM packages request it from the package manager. This is
 independent of GlobalShortcuts portal support.
+
+### Show week numbers
+
+1. Open **Settings → Calendar**.
+2. Enable **Show Week Numbers in Sidebar and Mini Calendar**.
+
+The sidebar and the mini calendar use the same setting. Each row shows the ISO
+week number of its Thursday. Use **Show Week Numbers** to control the numbers
+in the main calendar.
 
 ### Where your data lives
 
@@ -130,7 +206,7 @@ installed copy.
   ```
 - **Linux (Debian/Ubuntu):**
   ```sh
-  sudo apt install libwebkit2gtk-4.1-dev libgtk-layer-shell-dev libayatana-appindicator3-dev librsvg2-dev patchelf build-essential
+  sudo apt install libwebkit2gtk-4.1-dev libgtk-layer-shell-dev libwayland-dev libayatana-appindicator3-dev librsvg2-dev patchelf build-essential
   ```
 
 ### Run and build
@@ -151,9 +227,12 @@ Windows the portable executable is `desktop/src-tauri/target/release/Calino.exe`
 | Path | Purpose |
 |---|---|
 | `shim/fetch-bridge.js` | Injected before the app loads. Routes the app's cross-origin `fetch` calls through Tauri's Rust HTTP client, so CalDAV/CardDAV work without CORS and with WebDAV methods (`PROPFIND`, `REPORT`, ...). |
-| `shim/titlebar.js` | Windows 11 only: sends the active theme's colours to `src-tauri/src/titlebar.rs`, which tints the native title bar. |
+| `../src/features/desktop/TitleBar.tsx` | The main window has no system title bar. Its controls mount before the calendar acquires the storage lock. Only the main window has permission to use the title bar commands. |
 | `src-tauri/src/links.rs` | Opens links in the browser, mail or phone app instead of the app window. |
 | `src-tauri/src/tray.rs` | Close-to-tray, the tray menu, and the one-time "still running" notice. |
+| `src-tauri/src/startup.rs` | Reads and updates the sign-in entry. Selects the initial window state. |
+| `src-tauri/src/effects.rs`, `src-tauri/src/effects/wayland.rs` | Apply the Windows backdrop or the Wayland blur region. |
+| `../src/features/desktop/windowEffects.ts` | Saves local choices and enables translucent surfaces after native confirmation. |
 | `src-tauri/` | The rest of the Tauri shell: window config, HTTP/notification/single-instance plugins, permissions. |
 | `scripts/icons.mjs` | Generates `src-tauri/icons/` from `public/calino-icon.svg` before each dev run or build. |
 | `nix/package.nix`, `flake.nix` | Nix package, built from source. |
@@ -170,7 +249,8 @@ The shell relies on three things in the web app:
 
 ### Icons
 
-The icons are generated from `public/calino-icon.svg` and are not committed
+The app and tray icons use the rounded outline in `public/calino-icon.svg`.
+The generated icons are not committed
 (`src-tauri/icons/` is gitignored). `scripts/icons.mjs` runs before every
 `tauri dev` and `tauri build` and regenerates them when they are missing or
 older than the logo, so a logo change reaches the desktop app on the next

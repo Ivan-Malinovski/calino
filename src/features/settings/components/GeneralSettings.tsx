@@ -1,4 +1,5 @@
 import { DesktopShortcuts } from '@/features/desktop/Desktop'
+import { DesktopSettings } from '@/features/desktop/DesktopSettings'
 import { useState, useEffect } from 'react'
 import type { JSX } from 'react'
 import { Capacitor } from '@capacitor/core'
@@ -149,6 +150,7 @@ export function GeneralSettings({ searchControl }: { searchControl?: JSX.Element
       data-component="general-settings"
     >
       <SettingsPageHeading title={t('general.title')} searchControl={searchControl} />
+      <DesktopSettings />
       <DesktopShortcuts />
       <div className={styles.group}>
         <div

@@ -15,6 +15,13 @@
     "save": "保存"
   },
   "ui": {
+    "window": {
+      "controls": "窗口控制",
+      "minimize": "最小化",
+      "maximize": "最大化",
+      "restore": "还原",
+      "close": "关闭到系统托盘"
+    },
     "waitingForTab": "Calino 已在另一个标签页中打开",
     "tabHandoff": "为保护你的更改，同一时间只能在一个标签页中编辑日历。关闭另一个标签页后，日历会在这里自动打开。",
     "locateTab": "标记活动标签页",

@@ -1,3 +1,6 @@
+import { invoke } from './tauri'
+import type { MiniEffect } from './windowEffects'
+
 export type Scope = 'this' | 'future' | 'all'
 export type EditorValues = {
   title: string
@@ -17,10 +20,12 @@ export type EditorModel = {
   values: EditorValues
 }
 export type Model = {
+  effect?: MiniEffect
   month: string
   date: string
   heading: string
   weekdays: string[]
+  weekNumbers?: { number: number; label: string }[]
   labels: Record<string, string>
   theme: Record<string, string>
   days: { id: string; number: number; muted: boolean; colors: (string | undefined)[] }[]
@@ -36,15 +41,6 @@ export type Action =
   | { type: 'select' | 'save' | 'edit'; value: string }
   | { type: 'update'; id: string; values: EditorValues; scope: Scope }
   | { type: 'delete'; id: string; scope: Scope }
-export function native(cmd: string, args: Record<string, unknown>) {
-  return (
-    window as Window & {
-      __TAURI__?: {
-        core: { invoke: (cmd: string, args: Record<string, unknown>) => Promise<unknown> }
-      }
-    }
-  ).__TAURI__?.core.invoke(cmd, args)
-}
 export function send(message: Action | Model | { saved: string }) {
-  void native('mini_message', { message })
+  void invoke?.('mini_message', { message })
 }

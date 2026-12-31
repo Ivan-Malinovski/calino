@@ -1,0 +1,47 @@
+/* The native window supplies the backdrop. Only the outer calendar canvas
+   lets it through. Theme tokens for cards, grids and overlays stay opaque. */
+html[data-window-material],
+html[data-window-material] body {
+  /* Override the inline startup background in index.html. */
+  background: transparent !important;
+}
+
+html[data-window-material] {
+  --window-tint: 74%;
+}
+
+html[data-window-material][data-theme='dark'] {
+  --window-tint: 80%;
+}
+
+/* Mica already includes the system's light or dark tint. */
+html[data-window-material='mica'] {
+  --window-tint: 38%;
+}
+
+html[data-window-material='mica'][data-theme='dark'] {
+  --window-tint: 46%;
+}
+
+/* A single layer behind both the title bar and the current page avoids a
+   doubled tint and covers the gutters of narrow pages such as Privacy. */
+html[data-window-material] #root {
+  background: color-mix(in srgb, var(--canvas, var(--color-bg)) var(--window-tint), transparent);
+}
+
+/* Windows clips its own corners. Match the native blur region on Wayland. */
+html[data-wayland-blur]:has([data-component='title-bar'][data-maximized='false']) body {
+  clip-path: inset(0 round 12px);
+}
+
+html[data-window-material] .app,
+html[data-window-material] .app [data-component='header'] {
+  background: transparent !important;
+}
+
+/* A narrow sidebar slides over the calendar. Keep the drawer solid. */
+@media (min-width: 951px) {
+  html[data-window-material] .app [data-component='sidebar'] {
+    background: transparent !important;
+  }
+}

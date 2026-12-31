@@ -15,6 +15,7 @@
     "windows": [
       {
         "create": false,
+        "decorations": false,
         "title": "Calino",
         "width": 1280,
         "height": 840,

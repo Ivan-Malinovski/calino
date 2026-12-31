@@ -15,6 +15,13 @@
     "save": "Enregistrer"
   },
   "ui": {
+    "window": {
+      "controls": "Commandes de la fenêtre",
+      "minimize": "Réduire",
+      "maximize": "Agrandir",
+      "restore": "Restaurer",
+      "close": "Fermer dans la zone de notification"
+    },
     "waitingForTab": "Calino est ouvert dans un autre onglet",
     "tabHandoff": "Pour préserver vos modifications, un seul onglet à la fois peut modifier le calendrier. Fermez l’autre onglet pour que le calendrier s’ouvre automatiquement ici.",
     "locateTab": "Repérer l’onglet actif",

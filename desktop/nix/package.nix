@@ -12,6 +12,7 @@
   gtk-layer-shell,
   libayatana-appindicator,
   openssl,
+  wayland,
   webkitgtk_4_1,
 }:
 
@@ -59,6 +60,7 @@ rustPlatform.buildRustPackage (finalAttrs: {
     glib-networking
     libayatana-appindicator
     openssl
+    wayland
     webkitgtk_4_1
   ];
 

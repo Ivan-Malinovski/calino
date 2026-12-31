@@ -3,6 +3,7 @@ import type { Command, CommandCategory } from '../types'
 export type { Command, CommandCategory }
 import { addDays, addWeeks, addMonths, subWeeks, subMonths, format } from 'date-fns'
 import type { ThemeMode } from '@/types'
+import { isDesktop } from '@/features/desktop/tauri'
 import { useCalendarStore } from '@/store/calendarStore'
 import { useHistoryStore } from '@/store/historyStore'
 import { formatDisplayDate } from '@/lib/datetime'
@@ -11,6 +12,8 @@ import i18n from '@/lib/i18n'
 
 const t = (key: string, opts?: Record<string, unknown>): string =>
   i18n.t(`commands:${key}`, opts ?? {})
+
+const desktopContext = isDesktop ? { context: 'desktop' } : undefined
 
 interface CommandFactoryDeps {
   navigate: (path: string) => void
@@ -439,8 +442,8 @@ const createSettingsCommands = (deps: CommandFactoryDeps): Command[] => [
   {
     id: 'toggle-week-numbers-sidebar',
     label: deps.showWeekNumbersInSidebar
-      ? t('settings.hideWeekNumbers')
-      : t('settings.showWeekNumbers'),
+      ? t('settings.hideWeekNumbers', desktopContext)
+      : t('settings.showWeekNumbers', desktopContext),
     description: t('settings.weekNumbersDescription'),
     category: 'settings',
     keywords: ['week', 'numbers', 'sidebar', 'mini calendar', 'iso week'],
@@ -448,7 +451,9 @@ const createSettingsCommands = (deps: CommandFactoryDeps): Command[] => [
     action: () => {
       const newValue = !deps.showWeekNumbersInSidebar
       deps.updateSettings?.({ showWeekNumbersInSidebar: newValue })
-      return newValue ? t('settings.weekNumbersShown') : t('settings.weekNumbersHidden')
+      return newValue
+        ? t('settings.weekNumbersShown', desktopContext)
+        : t('settings.weekNumbersHidden', desktopContext)
     },
   },
   {

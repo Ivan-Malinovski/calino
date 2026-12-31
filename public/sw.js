@@ -1,6 +1,6 @@
 const scope = new URL(self.registration.scope)
 const cachePrefix = `calino:${scope.pathname}:`
-const CACHE_NAME = `${cachePrefix}v2`
+const CACHE_NAME = `${cachePrefix}v3`
 const STATIC_ASSETS = [
   'manifest.json',
   'apple-touch-icon.png',

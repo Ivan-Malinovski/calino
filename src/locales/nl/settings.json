@@ -1,4 +1,23 @@
 {
+  "desktop": {
+    "startup": "Opstarten",
+    "login": "Calino starten wanneer ik me aanmeld",
+    "loginHint": "Geldt alleen voor dit apparaat.",
+    "tray": "Starten in het systeemvak",
+    "trayHint": "Open Calino vanuit het systeemvak of start Calino opnieuw om het venster te tonen.",
+    "blocked": "Windows heeft dit item uitgeschakeld. Schakel Calino in bij Opstart-apps.",
+    "stale": "Het opstartitem verwijst naar een andere locatie. Schakel automatisch starten in om deze versie van Calino te gebruiken.",
+    "failed": "Kan de instelling niet toepassen. Probeer het opnieuw.",
+    "effects": "Venstereffecten",
+    "main": "Hoofdvenster",
+    "mainHint": "Pas het effect toe op de kop en de zijbalk. Het agendaraster blijft ondoorzichtig.",
+    "mini": "Miniagenda",
+    "miniHint": "Pas het effect toe op de pop-up. De editor blijft ondoorzichtig.",
+    "solid": "Ondoorzichtig",
+    "mica": "Mica",
+    "blur": "Vervaagde achtergrond",
+    "disabled": "Het systeem heeft venstereffecten uitgeschakeld."
+  },
   "nav": {
     "title": "Instellingen",
     "general": "Algemeen",
@@ -202,6 +221,7 @@
     },
     "showWeekNumbersInSidebar": {
       "label": "Weeknummers tonen in zijbalk",
+      "desktopLabel": "Weeknummers tonen in de zijbalk en de miniagenda",
       "desc": "ISO-weeknummers naast elke rij in de miniagenda tonen",
       "ariaLabel": "Weeknummers tonen in zijbalk"
     },

@@ -1,5 +1,6 @@
 import { useMemo, useState, type JSX } from 'react'
 import { useTranslation } from 'react-i18next'
+import { isDesktop } from '@/features/desktop/tauri'
 import { useSettingsStore, DURATION_OPTIONS, DEFAULT_REMINDER_OPTIONS } from '@/store/settingsStore'
 import { useCalendarStore } from '@/store/calendarStore'
 import { getSupportedTimezones, TIMEZONE_PRESETS } from '@/lib/timezoneHelper'
@@ -32,6 +33,9 @@ export function CalendarSettings({ searchControl }: { searchControl?: JSX.Elemen
   const defaultView = useSettingsStore((s) => s.defaultView)
   const showWeekNumbers = useSettingsStore((s) => s.showWeekNumbers)
   const showWeekNumbersInSidebar = useSettingsStore((s) => s.showWeekNumbersInSidebar)
+  const miniWeekLabel = isDesktop
+    ? t('calendar.showWeekNumbersInSidebar.desktopLabel')
+    : t('calendar.showWeekNumbersInSidebar.label')
   const agendaBelowMonthEnabled = useSettingsStore((s) => s.agendaBelowMonthEnabled)
   const eventDensity = useSettingsStore((s) => s.eventDensity)
   const compactRecurringEvents = useSettingsStore((s) => s.compactRecurringEvents)
@@ -194,7 +198,7 @@ export function CalendarSettings({ searchControl }: { searchControl?: JSX.Elemen
           data-value={String(showWeekNumbersInSidebar)}
         >
           <div className={styles.rowInfo}>
-            <div className={styles.rowLabel}>{t('calendar.showWeekNumbersInSidebar.label')}</div>
+            <div className={styles.rowLabel}>{miniWeekLabel}</div>
             <div className={styles.rowDesc}>{t('calendar.showWeekNumbersInSidebar.desc')}</div>
           </div>
           <div className={styles.rowControl}>
@@ -206,7 +210,9 @@ export function CalendarSettings({ searchControl }: { searchControl?: JSX.Elemen
               <input
                 type="checkbox"
                 checked={showWeekNumbersInSidebar}
-                aria-label={t('calendar.showWeekNumbersInSidebar.ariaLabel')}
+                aria-label={
+                  isDesktop ? miniWeekLabel : t('calendar.showWeekNumbersInSidebar.ariaLabel')
+                }
                 onChange={() =>
                   updateSettings({ showWeekNumbersInSidebar: !showWeekNumbersInSidebar })
                 }

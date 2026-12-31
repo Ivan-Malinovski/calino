@@ -87,6 +87,29 @@ async function desktopBridge(page: import('@playwright/test').Page, cold = false
         core: {
           invoke: async (cmd: string, args: { message?: unknown }) => {
             if (cmd === 'mini_active') return cold
+            if (cmd === 'plugin:window|is_decorated') return false
+            if (cmd === 'plugin:window|is_maximized')
+              return sessionStorage.getItem('test-maximized') === 'yes'
+            if (cmd.startsWith('plugin:window|')) {
+              sessionStorage.setItem('test-window-action', cmd)
+              if (cmd === 'plugin:window|toggle_maximize') {
+                const maximized = sessionStorage.getItem('test-maximized') === 'yes'
+                sessionStorage.setItem('test-maximized', maximized ? 'no' : 'yes')
+                window.dispatchEvent(new Event('resize'))
+              }
+              return
+            }
+            if (cmd === 'startup_mode') return localStorage.getItem('test-startup') ?? 'off'
+            if (cmd === 'set_startup_mode') {
+              if (localStorage.getItem('test-failure')) throw new Error('Access denied')
+              const { mode } = args as { mode: string }
+              localStorage.setItem('test-startup', mode)
+              return mode
+            }
+            if (cmd === 'set_window_effects') {
+              sessionStorage.setItem('test-material', JSON.stringify(args))
+              return localStorage.getItem('test-support') ?? 'windows'
+            }
             if (cmd === 'shortcut_backend') return 'native'
             if (cmd === 'mini_corner') return localStorage.getItem('test-corner') ?? 'bottom-right'
             if (cmd === 'set_mini_corner')
@@ -110,6 +133,497 @@ async function desktopBridge(page: import('@playwright/test').Page, cold = false
   await popup.goto('/mini.html')
   return popup
 }
+
+test('desktop title bar integrates with the calendar and the system window state', async ({
+  page,
+}) => {
+  const popup = await desktopBridge(page)
+  await page.setViewportSize({ width: 1280, height: 840 })
+  await page.goto('/month')
+  const bar = page.locator('[data-component="title-bar"]')
+  const header = page.locator('[data-component="header"]')
+  const settings = header.getByRole('button', { name: 'Settings', exact: true })
+  await expect(header).toHaveAttribute('data-window-drag', 'true')
+  await expect(popup.locator('[data-component="title-bar"]')).toHaveCount(0)
+  await expect(settings).toBeVisible()
+  await expect(bar.getByRole('button')).toHaveCount(3)
+  // The compact icons and hover highlights keep a larger clickable area.
+  for (const button of await bar.getByRole('button').all()) {
+    const target = (await button.boundingBox())!
+    const icon = (await button.locator('svg').boundingBox())!
+    expect(target.width).toBeGreaterThanOrEqual(36)
+    expect(target.height).toBeGreaterThanOrEqual(32)
+    expect(icon.width).toBeLessThanOrEqual(16)
+  }
+  const action = () => page.evaluate(() => sessionStorage.getItem('test-window-action'))
+  const maximize = bar.getByRole('button', { name: 'Maximize' })
+  const restore = bar.getByRole('button', { name: 'Restore' })
+  await page.mouse.move(400, 12)
+  await page.mouse.down()
+  await page.mouse.move(425, 12)
+  await page.mouse.up()
+  expect(await action()).toBe('plugin:window|start_dragging')
+  await header.dblclick({ position: { x: 400, y: 12 } })
+  await expect(restore).toBeVisible()
+  await restore.click()
+  await maximize.click()
+  await expect(restore).toBeVisible()
+  await restore.click()
+  await expect(maximize).toBeVisible()
+  await page.evaluate(() => {
+    sessionStorage.setItem('test-maximized', 'yes')
+    window.dispatchEvent(new Event('resize'))
+  })
+  await expect(restore).toBeVisible()
+  await bar.getByRole('button', { name: 'Minimize' }).click({ position: { x: 2, y: 4 } })
+  expect(await action()).toBe('plugin:window|minimize')
+  await settings.click()
+  await expect(page.locator('[data-component="settings-page"]')).toBeVisible()
+  await expect(bar.getByText('Calino')).toBeVisible()
+  await bar.getByRole('button', { name: 'Close to system tray' }).click()
+  expect(await action()).toBe('plugin:window|close')
+})
+
+test('desktop title bar works before the calendar acquires the storage lock', async ({ page }) => {
+  await desktopBridge(page)
+  await page.goto('/month')
+  await expect(page.locator('[data-component="header"]')).toBeVisible()
+  const waiting = await page.context().newPage()
+  await waiting.goto('/month')
+  await expect(waiting.locator('[data-component="tab-notice"]')).toBeVisible()
+  const bar = waiting.locator('[data-component="title-bar"]')
+  await bar.getByRole('button', { name: 'Minimize' }).click()
+  expect(await waiting.evaluate(() => sessionStorage.getItem('test-window-action'))).toBe(
+    'plugin:window|minimize'
+  )
+  await page.close()
+  await expect(waiting.locator('[data-component="header"]')).toBeVisible()
+  await expect(bar).toHaveCount(1)
+  await expect(bar.getByRole('button', { name: 'Maximize' })).toBeVisible()
+})
+
+test('desktop title bar clears the header and leaves the calendar in reach at narrow widths', async ({
+  page,
+}) => {
+  await desktopBridge(page)
+  await page.goto('/month')
+  const bar = page.locator('[data-component="title-bar"]')
+  const header = page.locator('[data-component="header"]')
+  await expect(header).toBeVisible()
+  for (const width of [1440, 1280, 1024, 951, 950, 768, 380]) {
+    await page.setViewportSize({ width, height: 710 })
+    await expect(bar.getByText('Calino')).toBeVisible({ visible: width <= 950 })
+    await expect
+      .poll(async () => {
+        const frame = await bar.boundingBox()
+        const row = await header.boundingBox()
+        if (!frame || !row || frame.x + frame.width > width) return false
+        if (width <= 950) return row.y >= frame.y + frame.height
+        const settings = await header
+          .getByRole('button', { name: 'Settings', exact: true })
+          .boundingBox()
+        return row.y === 0 && !!settings && settings.x + settings.width <= frame.x
+      })
+      .toBe(true)
+    await expect(page.locator('[data-component="calendar-grid"]').first()).toBeInViewport()
+  }
+  await page.keyboard.press('c')
+  const editor = page.locator('[data-component="modal-card"]')
+  await expect(editor).toBeVisible()
+  await editor.getByRole('button', { name: 'Close', exact: true }).click()
+  await expect(editor).toBeHidden()
+  expect(await page.evaluate(() => sessionStorage.getItem('test-window-action'))).toBeNull()
+})
+
+for (const platform of ['web', 'desktop'] as const) {
+  // The web header can use the space occupied by native window controls.
+  const extraSpace = platform === 'web' ? 118 : 0
+
+  test(`${platform} week header keeps day and week navigation in the compact layout`, async ({
+    page,
+  }) => {
+    if (platform === 'desktop') await desktopBridge(page)
+    await page.clock.setFixedTime(new Date(2026, 11, 31, 12))
+    await page.addInitScript(() => {
+      const settings = JSON.parse(localStorage.getItem('calino-settings') ?? '{"state":{}}')
+      Object.assign(settings.state, { firstDayOfWeek: 1, sidebarWidth: 305, todayEnabled: true })
+      localStorage.setItem('calino-settings', JSON.stringify(settings))
+    })
+    await page.setViewportSize({ width: 1280 - extraSpace, height: 840 })
+    await page.goto('/week')
+    const header = page.locator('[data-component="header"]')
+    await expect(header).toBeVisible({ timeout: 20_000 })
+    const title = header.locator('h1')
+    const nextDay = header.locator('[data-component="week-title-next"]')
+    const previousDay = header.locator('[data-component="week-title-previous"]')
+    const trigger = header.locator('[data-component="view-dropdown-trigger"]')
+    const tabs = header.locator('[data-component="view-switcher"]')
+    const today = header.locator('[data-component="today-button"]')
+    if (platform === 'web') {
+      await expect(page.locator('[data-component="title-bar"]')).toHaveCount(0)
+      await expect(header).not.toHaveAttribute('data-window-drag')
+    }
+    await expect(title).toHaveText('Dec 28 – Jan 3')
+    await expect(today).toHaveCSS('height', '32px')
+    await expect(today).toHaveCSS('border-left-width', '1px')
+    await expect(today).toHaveCSS('border-right-width', '1px')
+    await expect(today).toHaveCSS('border-top-width', '0px')
+    await expect(trigger).toHaveText('Week')
+    await expect(tabs).toHaveAttribute('inert', '')
+    // Shrink the gap after the date before shifting the navigator over the sidebar.
+    await page.setViewportSize({ width: 1075, height: 840 })
+    const previous = header.getByRole('button', { name: 'Previous', exact: true })
+    const sidebar = page.locator('[data-component="sidebar"]')
+    await expect(sidebar).toBeVisible()
+    await expect
+      .poll(async () => {
+        const edge = (await sidebar.boundingBox())!
+        const arrow = (await previous.boundingBox())!
+        return Math.abs(arrow.x - (edge.x + edge.width))
+      })
+      .toBeLessThanOrEqual(2)
+    await expect(nextDay).toHaveCSS('opacity', '0')
+    await title.hover()
+    await expect(nextDay).toHaveCSS('opacity', '1')
+    await nextDay.click()
+    await expect(title).toHaveText('Dec 29 – Jan 4')
+    await header.getByRole('button', { name: 'Next', exact: true }).click()
+    await expect(title).toHaveText('Jan 5 – 11')
+    await today.click()
+    await expect(title).toHaveText('Dec 28 – Jan 3')
+    await page.setViewportSize({ width: 959, height: 840 })
+    await page.mouse.move(0, 0)
+    await previousDay.focus()
+    await expect(previousDay).toHaveCSS('opacity', '1')
+    const step = (await nextDay.boundingBox())!
+    const search = (await header.getByRole('button', { name: /search/i }).boundingBox())!
+    expect(step.x + step.width).toBeLessThanOrEqual(search.x)
+    await page.keyboard.press('Enter')
+    await expect(title).toHaveText('Dec 27 – Jan 2')
+    await trigger.click()
+    await header.getByRole('menuitem', { name: '3-day', exact: true }).click()
+    await expect(trigger).toHaveText('3-day')
+    await trigger.click()
+    await header.getByRole('menuitem', { name: 'Agenda', exact: true }).click()
+    await expect(trigger).toHaveText('Agenda')
+    await trigger.click()
+    await header.getByRole('menuitem', { name: /sidebar/i }).click()
+    await trigger.click()
+    await header.getByRole('menuitem', { name: 'Week', exact: true }).click()
+    await page.setViewportSize({ width: 1600, height: 840 })
+    await expect(tabs).not.toHaveAttribute('inert', '')
+    await expect(tabs.getByRole('button', { name: 'Week', exact: true })).toBeVisible()
+  })
+
+  test(`${platform} view tabs use the available width with the sidebar open or collapsed`, async ({
+    page,
+  }) => {
+    if (platform === 'desktop') await desktopBridge(page)
+    await page.clock.setFixedTime(new Date(2027, 3, 29, 12))
+    await page.addInitScript(() => {
+      const settings = JSON.parse(localStorage.getItem('calino-settings') ?? '{"state":{}}')
+      Object.assign(settings.state, {
+        firstDayOfWeek: 1,
+        sidebarWidth: 305,
+        sidebarCollapsed: true,
+        todayEnabled: true,
+      })
+      localStorage.setItem('calino-settings', JSON.stringify(settings))
+    })
+    await page.setViewportSize({ width: 1100 - extraSpace, height: 840 })
+    await page.goto('/month')
+    const header = page.locator('[data-component="header"]')
+    await expect(header).toBeVisible({ timeout: 20_000 })
+    const tabs = header.locator('[data-component="view-switcher"]')
+    const trigger = header.locator('[data-component="view-dropdown-trigger"]')
+    const previous = header.getByRole('button', { name: 'Previous', exact: true })
+    await expect(header.locator('h1')).toHaveText('April')
+    await expect(tabs).toBeVisible()
+    await header.getByRole('button', { name: 'Toggle menu' }).click()
+    await expect(tabs).toBeHidden()
+    await expect(trigger).toBeInViewport()
+    const aligned = (await previous.boundingBox())!.x
+    await page.setViewportSize({ width: 1360 - extraSpace, height: 840 })
+    await expect(tabs).toBeVisible()
+    await expect.poll(async () => (await previous.boundingBox())!.x).toBe(aligned)
+    await tabs.getByRole('button', { name: 'Week', exact: true }).click()
+    await expect(header.locator('[data-component="week-title-next"]')).toBeVisible()
+    await expect(tabs).toBeHidden()
+    await trigger.click()
+    await header.getByRole('menuitem', { name: 'Month', exact: true }).click()
+    await expect(tabs).toBeVisible()
+
+    // Tasks hides the navigator. The extra space becomes available as it closes.
+    await page.setViewportSize({ width: 1220 - extraSpace, height: 840 })
+    await expect(tabs).toBeHidden()
+    await trigger.click()
+    await header.getByRole('menuitem', { name: 'Tasks', exact: true }).click()
+    await expect(tabs).toBeVisible()
+    await tabs.getByRole('button', { name: 'Month', exact: true }).click()
+    await expect(tabs).toBeHidden()
+    await expect.poll(async () => (await previous.boundingBox())!.x).toBe(aligned)
+  })
+
+  test(`${platform} leaves equal space around the end tabs with all views enabled`, async ({
+    page,
+  }) => {
+    if (platform === 'desktop') await desktopBridge(page)
+    await page.addInitScript(() => {
+      const settings = JSON.parse(localStorage.getItem('calino-settings') ?? '{"state":{}}')
+      Object.assign(settings.state, {
+        language: 'de',
+        todayEnabled: true,
+        journalEnabled: true,
+        contactsEnabled: true,
+      })
+      localStorage.setItem('calino-settings', JSON.stringify(settings))
+    })
+    await page.setViewportSize({ width: 1920, height: 900 })
+    await page.goto('/month')
+    const tabs = page.locator('[data-component="view-switcher"]')
+    const contacts = tabs.locator('button[data-view="contacts"]')
+    await expect(tabs).toBeVisible()
+    await expect(contacts).toBeVisible()
+    const insetDifference = () =>
+      tabs.evaluate((strip) => {
+        const bounds = strip.getBoundingClientRect()
+        const buttons = strip.querySelectorAll('button[data-view]')
+        const left = buttons[0].getBoundingClientRect().left - bounds.left
+        const right = bounds.right - buttons[buttons.length - 1].getBoundingClientRect().right
+        return Math.abs(left - right)
+      })
+    await expect.poll(insetDifference).toBeLessThan(1)
+    await contacts.click()
+    await expect(page).toHaveURL(/\/contacts$/)
+    await page.setViewportSize({ width: 1060, height: 900 })
+    await expect(tabs).toBeHidden()
+    await page.setViewportSize({ width: 1920, height: 900 })
+    await expect(tabs).toBeVisible()
+    await expect.poll(insetDifference).toBeLessThan(1)
+  })
+
+  test.describe(`${platform} touch input`, () => {
+    test.use({ hasTouch: true })
+
+    test(`${platform} week header shows the day arrows without hover`, async ({ page }) => {
+      if (platform === 'desktop') await desktopBridge(page)
+      await page.setViewportSize({ width: 1280 - extraSpace, height: 840 })
+      await page.goto('/week')
+      const next = page.locator('[data-component="week-title-next"]')
+      await expect(next).toBeVisible({ timeout: 20_000 })
+      await expect(next).toHaveCSS('opacity', '1')
+      const title = page.locator('[data-component="header"] h1')
+      const initial = await title.innerText()
+      await next.tap()
+      await expect(title).not.toHaveText(initial)
+    })
+  })
+}
+
+test('desktop title bar leaves room for a long localized week title', async ({ page }) => {
+  await desktopBridge(page)
+  await page.clock.setFixedTime(new Date(2026, 11, 31, 12))
+  await page.setViewportSize({ width: 951, height: 720 })
+  await page.addInitScript(() => {
+    const settings = JSON.parse(localStorage.getItem('calino-settings') ?? '{"state":{}}')
+    settings.state.language = 'fr'
+    localStorage.setItem('calino-settings', JSON.stringify(settings))
+  })
+  await page.goto('/week')
+  const bar = page.locator('[data-component="title-bar"]')
+  const minimize = bar.getByRole('button', { name: 'Réduire' })
+  await expect(minimize).toBeVisible()
+  const settings = page
+    .locator('[data-component="header"]')
+    .getByRole('button', { name: 'Paramètres', exact: true })
+  await expect(settings).toBeVisible()
+  await expect
+    .poll(async () => {
+      const gear = await settings.boundingBox()
+      const button = await minimize.boundingBox()
+      return (
+        !!gear &&
+        !!button &&
+        (gear.x + gear.width <= button.x || gear.y >= button.y + button.height)
+      )
+    })
+    .toBe(true)
+  await settings.click()
+  await expect(page.locator('[data-component="settings-page"]')).toBeVisible()
+})
+
+test('desktop startup is opt-in and defaults to the tray', async ({ page }) => {
+  await desktopBridge(page)
+  await page.goto('/settings')
+  const section = page.locator('[data-component="desktop-startup"]')
+  const login = section.getByRole('checkbox', { name: 'Start Calino when I sign in' })
+  const tray = section.getByRole('checkbox', { name: 'Start in the system tray' })
+  const toggle = (id: string) =>
+    section.locator(`[data-component="toggle"][data-setting="${id}"]`).click()
+  await expect(login).not.toBeChecked()
+  await expect(tray).toHaveCount(0)
+  await toggle('login')
+  await expect(tray).toBeChecked()
+  await toggle('tray')
+  await expect(tray).not.toBeChecked()
+  await page.reload()
+  await expect(login).toBeChecked()
+  await expect(tray).not.toBeChecked()
+  await page.evaluate(() => localStorage.setItem('test-failure', '1'))
+  await toggle('login')
+  await expect(section.getByRole('alert')).toContainText('Try again')
+  await expect(login).toBeChecked()
+  await page.evaluate(() => localStorage.removeItem('test-failure'))
+  await toggle('login')
+  await expect(tray).toHaveCount(0)
+  for (const [mode, text] of [
+    ['blocked', 'Startup apps'],
+    ['stale', 'another location'],
+  ]) {
+    await page.evaluate((mode) => {
+      localStorage.setItem('test-startup', mode)
+      window.dispatchEvent(new Event('focus'))
+    }, mode)
+    await expect(section.getByRole('alert')).toContainText(text)
+  }
+  await toggle('login')
+  await expect(tray).toBeChecked()
+})
+
+test('desktop view tabs get a subtle background only on translucent windows', async ({ page }) => {
+  await desktopBridge(page)
+  await page.setViewportSize({ width: 1680, height: 900 })
+  await page.goto('/month')
+  const tabs = page.locator('[data-component="view-switcher"]')
+  await expect(tabs).toBeVisible()
+  await expect(tabs).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)')
+  for (const main of ['blur', 'mica']) {
+    await page.evaluate((main) => {
+      localStorage.setItem('calino-window-effects', JSON.stringify({ main, mini: 'solid' }))
+      window.dispatchEvent(new Event('calino-effects-changed'))
+    }, main)
+    await expect(page.locator('html')).toHaveAttribute('data-window-material', main)
+    await expect(tabs).toHaveCSS('background-color', /rgba\(.+, 0\.04\d*\)/)
+  }
+})
+
+test('desktop effects are independent for each window and leave the calendar solid', async ({
+  page,
+}) => {
+  const popup = await desktopBridge(page, true)
+  await page.goto('/settings')
+  const dialog = popup.getByRole('dialog', { name: 'Mini calendar' })
+  const root = page.locator('html')
+  const section = page.locator('[data-component="desktop-effects"]')
+  const main = section.getByRole('combobox', { name: 'Main window' })
+  const mini = section.getByRole('combobox', { name: 'Mini calendar' })
+  await expect(main).toHaveValue('solid')
+  await expect(mini).toHaveValue('solid')
+  const search = page.getByRole('combobox', { name: 'Search settings' })
+  await search.fill('Mica')
+  await page
+    .getByRole('listbox')
+    .getByRole('option', { name: /Window effects/ })
+    .click()
+  await main.selectOption('mica')
+  await expect(root).toHaveAttribute('data-window-material', 'mica')
+  await expect(dialog).toBeVisible()
+  await expect(dialog).not.toHaveAttribute('data-window-material')
+  await expect(dialog).toHaveCSS('background-color', /^rgb\(/)
+  await mini.selectOption('blur')
+  await expect(dialog).toHaveAttribute('data-window-material', 'blur')
+  await expect(dialog).toHaveAttribute('data-native-frame', 'true')
+  await expect(dialog).toHaveCSS('background-color', / \/ 0\.58\)/)
+  await page.evaluate(() => (document.documentElement.dataset.theme = 'dark'))
+  await expect(dialog).toHaveCSS('background-color', / \/ 0\.66\)/)
+  await page.goto('/')
+  await expect(root).toHaveAttribute('data-window-material', 'mica')
+  await expect(page.locator('[data-component="sidebar"]')).toHaveCSS(
+    'background-color',
+    'rgba(0, 0, 0, 0)'
+  )
+  await expect(page.locator('[data-component="header"]')).toHaveCSS(
+    'background-color',
+    'rgba(0, 0, 0, 0)'
+  )
+  await expect(page.locator('[data-component="calendar-grid"]').first()).toHaveCSS(
+    'background-color',
+    /^rgb\(/
+  )
+  await expect(page.locator('#root')).toHaveCSS('background-color', / \/ 0\.(38|46)\)/)
+  await page.setViewportSize({ width: 900, height: 720 })
+  await expect(page.locator('[data-component="header"]')).toHaveCSS(
+    'background-color',
+    'rgba(0, 0, 0, 0)'
+  )
+  await expect(page.locator('[data-component="sidebar"]')).toHaveCSS('background-color', /^rgb\(/)
+})
+
+test('desktop effects follow the platform and system policy without losing preferences', async ({
+  page,
+}) => {
+  const popup = await desktopBridge(page, true)
+  await page.addInitScript(() => {
+    localStorage.setItem('calino-window-effects', JSON.stringify({ main: 'mica', mini: 'blur' }))
+  })
+  await page.goto('/settings')
+  const dialog = popup.getByRole('dialog', { name: 'Mini calendar' })
+  const root = page.locator('html')
+  const section = page.locator('[data-component="desktop-effects"]')
+  const main = section.getByRole('combobox', { name: 'Main window' })
+  const mini = section.getByRole('combobox', { name: 'Mini calendar' })
+  const search = page.getByRole('combobox', { name: 'Search settings' })
+  await expect(root).toHaveAttribute('data-window-material', 'mica')
+  await expect(mini).toHaveValue('blur')
+  await page.emulateMedia({ forcedColors: 'active' })
+  await expect(root).not.toHaveAttribute('data-window-material')
+  expect(
+    await page.evaluate(() => JSON.parse(sessionStorage.getItem('test-material') ?? '{}'))
+  ).toMatchObject({ main: 'solid', mini: 'solid' })
+  await page.emulateMedia({ forcedColors: 'none' })
+  await expect(root).toHaveAttribute('data-window-material', 'mica')
+  const support = (value: string) =>
+    page.evaluate((value) => {
+      localStorage.setItem('test-support', value)
+      window.dispatchEvent(new Event('calino-effects-changed'))
+    }, value)
+  await support('disabled')
+  await expect(section).toContainText('disabled window effects')
+  await expect(root).not.toHaveAttribute('data-window-material')
+  await expect(dialog).not.toHaveAttribute('data-window-material')
+  await support('wayland')
+  await expect(main).toHaveValue('solid')
+  await expect(main.locator('option[value="mica"]')).toHaveCount(0)
+  await expect(dialog).toHaveAttribute('data-window-material', 'blur')
+  await expect(dialog).not.toHaveAttribute('data-native-frame')
+  await expect(dialog).toHaveCSS('background-color', / \/ 0\.58\)/)
+  for (const layer of ['html', 'body', '#root']) {
+    await expect(popup.locator(layer)).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)')
+  }
+  await main.selectOption('blur')
+  await expect(root).toHaveAttribute('data-window-material', 'blur')
+  await expect(page.locator('body')).toHaveCSS('clip-path', /round 12px/)
+  const bar = page.locator('[data-component="title-bar"]')
+  await bar.getByRole('button', { name: 'Maximize' }).click()
+  await expect(page.locator('body')).toHaveCSS('clip-path', 'none')
+  await mini.selectOption('solid')
+  await expect(dialog).not.toHaveAttribute('data-window-material')
+  await expect(dialog).toHaveCSS('background-color', /^rgb\(/)
+  await support('unsupported')
+  await expect(section).toHaveCount(0)
+  await expect(root).not.toHaveAttribute('data-window-material')
+  await search.fill('background blur')
+  await expect(page.getByRole('listbox')).toHaveCount(0)
+})
+
+test('desktop startup and effects are absent in the browser', async ({ page }) => {
+  await page.goto('/settings')
+  await expect(page.locator('[data-component="title-bar"]')).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'General', exact: true })).toBeVisible()
+  await expect(
+    page.locator('[data-component="desktop-startup"], [data-component="desktop-effects"]')
+  ).toHaveCount(0)
+})
 
 test('desktop shortcut recording and compact calendar quick entry', async ({ page }) => {
   await page.clock.setFixedTime(new Date(2027, 0, 4, 12))
@@ -146,6 +660,76 @@ test('desktop shortcut recording and compact calendar quick entry', async ({ pag
   await page.evaluate(() => window.dispatchEvent(new CustomEvent('calino-mini', { detail: true })))
   await expect(input).toHaveValue('Keep this draft')
 })
+
+test('mini calendar week numbers follow the sidebar toggle and command', async ({ page }) => {
+  await page.clock.setFixedTime(new Date(2027, 0, 4, 12))
+  const popup = await desktopBridge(page, true)
+  await page.goto('/settings?tab=calendar')
+  const toggle = page.getByRole('checkbox', {
+    name: 'Show Week Numbers in Sidebar and Mini Calendar',
+  })
+  await expect(toggle).not.toBeChecked()
+  const dialog = popup.getByRole('dialog', { name: 'Mini calendar' })
+  const dates = dialog.getByRole('button', { name: /^\d{4}-\d{2}-\d{2}$/ })
+  const numbers = dialog.locator('[data-component="mini-week-number"]')
+  const agenda = dialog.locator('[data-component="mini-agenda"]')
+  await expect(dates).toHaveCount(42)
+  await expect(numbers).toHaveCount(0)
+  const height = await agenda.evaluate((el) => el.clientHeight)
+  await dialog.getByRole('textbox').fill('Keep this draft')
+
+  await page
+    .locator('[data-component="toggle"][data-setting="show-week-numbers-in-sidebar"]')
+    .click()
+  await expect(toggle).toBeChecked()
+  await expect(numbers).toHaveText(['53', '1', '2', '3', '4', '5'])
+  await expect(numbers.nth(1)).toHaveAccessibleName('Week 1')
+  await expect(dialog.getByRole('textbox')).toHaveValue('Keep this draft')
+  await expect(dates).toHaveCount(42)
+  expect(await dates.first().evaluate((el) => el.offsetWidth)).toBeGreaterThanOrEqual(44)
+  expect(await agenda.evaluate((el) => el.clientHeight)).toBe(height)
+  await dialog.getByRole('button', { name: 'Next', exact: true }).click()
+  await expect(numbers).toHaveText(['5', '6', '7', '8', '9', '10'])
+  const february = dialog.getByRole('button', { name: '2027-02-02' })
+  await february.click()
+  await expect(february).toHaveAttribute('aria-pressed', 'true')
+
+  await page.goto('/month')
+  const sidebar = page.locator('[data-component="mini-week-number"]')
+  await expect(sidebar).toHaveText(['53', '1', '2', '3', '4'])
+  await expect(numbers).toHaveText(['53', '1', '2', '3', '4', '5'])
+  await page.getByRole('button', { name: 'Search or commands' }).click()
+  const palette = page.locator('[data-component="command-palette"]')
+  await palette.locator('input').first().fill('week numbers')
+  await palette.getByText('Hide Week Numbers in Sidebar and Mini Calendar').click()
+  await expect(sidebar).toHaveCount(0)
+  await expect(numbers).toHaveCount(0)
+  await expect(dates).toHaveCount(42)
+})
+
+for (const [firstDayOfWeek, start] of [
+  [6, '2026-12-26'],
+  [0, '2026-12-27'],
+] as const) {
+  test(`week numbers agree across the new year for rows starting on ${start}`, async ({ page }) => {
+    await page.clock.setFixedTime(new Date(2027, 0, 4, 12))
+    await page.addInitScript((firstDayOfWeek) => {
+      const settings = JSON.parse(localStorage.getItem('calino-settings')!)
+      Object.assign(settings.state, { firstDayOfWeek, showWeekNumbersInSidebar: true })
+      localStorage.setItem('calino-settings', JSON.stringify(settings))
+    }, firstDayOfWeek)
+    const popup = await desktopBridge(page, true)
+    await page.goto('/month')
+    const numbers = ['53', '1', '2', '3', '4', '5']
+    await expect(popup.getByRole('button', { name: start })).toBeVisible()
+    await expect(popup.locator('[data-component="mini-week-number"]')).toHaveText(numbers)
+    await expect(page.locator('[data-component="mini-week-number"]')).toHaveText(numbers)
+    const month = page.locator('[data-component="calendar-grid"]').first()
+    await month.getByText('53', { exact: true }).click()
+    await expect(page).toHaveURL(/\/week/)
+    await expect(page.getByText('W53', { exact: true })).toBeVisible()
+  })
+}
 
 test('the mini calendar corner can be chosen and is remembered', async ({ page }) => {
   await desktopBridge(page)
@@ -274,6 +858,25 @@ for (const backend of ['portal', 'portal1', 'manual', 'x11']) {
     expect(await request()).toMatchObject({ enabled: false })
   })
 }
+
+test('a hidden desktop launch keeps the configured view until the first show', async ({ page }) => {
+  await desktopBridge(page)
+  await page.setViewportSize({ width: 380, height: 620 })
+  await page.addInitScript(() => {
+    Object.defineProperty(document, 'hidden', { value: true, configurable: true })
+    const settings = JSON.parse(localStorage.getItem('calino-settings') ?? '{"state":{}}')
+    settings.state.defaultView = 'month'
+    localStorage.setItem('calino-settings', JSON.stringify(settings))
+  })
+  await page.goto('/')
+  await expect(page).toHaveURL(/\/month$/)
+  await page.setViewportSize({ width: 1280, height: 840 })
+  await page.evaluate(() => {
+    Object.defineProperty(document, 'hidden', { value: false })
+    document.dispatchEvent(new Event('visibilitychange'))
+  })
+  await expect(page.locator('[data-component="calendar-grid"]').first()).toBeVisible()
+})
 
 test('cold desktop launch opens compact calendar without an event', async ({ page }) => {
   const popup = await desktopBridge(page, true)

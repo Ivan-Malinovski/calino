@@ -29,7 +29,6 @@ import {
   eachDayOfInterval,
   isSameMonth,
   parseISO,
-  getISOWeek,
   getDay,
   addMonths,
   subMonths,
@@ -37,6 +36,7 @@ import {
   addDays,
   differenceInCalendarDays,
 } from 'date-fns'
+import { isoWeekForRow } from '../lib/weekNumber'
 import {
   pad2,
   toEventInstant,
@@ -644,7 +644,7 @@ export function CalendarGrid(): JSX.Element {
   const numWeeks = Math.floor(days.length / 7)
 
   const weekNumbers = useMemo(() => {
-    return Array.from({ length: numWeeks }, (_, i) => getISOWeek(days[i * 7]))
+    return Array.from({ length: numWeeks }, (_, i) => isoWeekForRow(days[i * 7]))
   }, [numWeeks, days])
 
   const eventsMap = useMemo(() => {

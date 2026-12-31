@@ -15,6 +15,13 @@
     "save": "Opslaan"
   },
   "ui": {
+    "window": {
+      "controls": "Vensterknoppen",
+      "minimize": "Minimaliseren",
+      "maximize": "Maximaliseren",
+      "restore": "Herstellen",
+      "close": "Sluiten naar het systeemvak"
+    },
     "waitingForTab": "Calino is geopend in een ander tabblad",
     "tabHandoff": "Om je wijzigingen te beschermen kun je de agenda in één tabblad tegelijk bewerken. Sluit het andere tabblad en de agenda opent hier automatisch.",
     "locateTab": "Actief tabblad markeren",
