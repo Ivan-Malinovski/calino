@@ -672,7 +672,7 @@ export function Sidebar({
                 <span className={styles.miniWeekNumHeader} aria-hidden="true" />
               )}
               {weekdays.map((day, idx) => (
-                <span key={idx} className={styles.miniWeekday}>
+                <span key={idx} className={styles.miniWeekday} data-component="mini-weekday">
                   {day}
                 </span>
               ))}
