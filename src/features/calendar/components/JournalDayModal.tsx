@@ -243,8 +243,6 @@ export function JournalDayModal({
         // Await IDB write before pushing to server (race condition fix)
         putAttachments(newId, attachments)
           .then(() => {
-            // Clean up the 'new' key used during composition
-            deleteAttachments('new').catch(() => {})
             if (defaultCalendar?.id !== 'default') {
               createCalDAVEvent(newEntry.calendarId, newEntry).catch(() => {
                 showToast(i18n.t('errors:toast.journal.syncEntryRetry'))
@@ -255,7 +253,6 @@ export function JournalDayModal({
             showToast(i18n.t('errors:toast.attachments.saveLocal'))
           })
       } else {
-        deleteAttachments('new').catch(() => {})
         if (defaultCalendar?.id !== 'default') {
           createCalDAVEvent(newEntry.calendarId, newEntry).catch(() => {
             showToast(i18n.t('errors:toast.journal.syncEntryRetry'))
@@ -670,7 +667,6 @@ export function JournalDayModal({
                       <AttachmentSection
                         attachments={attachments}
                         onAttachmentsChange={setAttachments}
-                        eventId={editingId || 'new'}
                         showLabel={false}
                       />
                     </div>

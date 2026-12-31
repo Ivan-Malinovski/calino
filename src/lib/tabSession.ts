@@ -9,6 +9,24 @@
 import { markActiveTab } from './tabSignal'
 
 const LOCK = 'calino-writer'
+const PROFILE = 'calino-tab-profile'
+let profile: string | null = null
+
+// A suspended tab can acquire the lock before it receives a reset message.
+// Never rehydrate its old in-memory stores over a newly cleared profile.
+function rememberProfile(): void {
+  try {
+    profile = localStorage.getItem(PROFILE)
+    if (!profile && writer) {
+      const id = crypto.randomUUID()
+      localStorage.setItem(PROFILE, id)
+      profile = id
+    }
+  } catch {
+    // Storage can be disabled. Reset messages still reach active tabs.
+  }
+}
+
 type Blocker = 'draft' | 'busy' | 'saving' | 'failed'
 type Reason = Blocker | 'unavailable' | 'changed'
 interface Coordinator {
@@ -89,6 +107,19 @@ function refreshReader(entry = 'all'): void {
   }, 80)
 }
 
+// Only the editing tab has a live CalDAV account. A visible wall display
+// can ask it to refresh without taking the lock or sending any account data.
+let syncDisplay: (() => void) | undefined
+export function onDisplaySync(handler: () => void): () => void {
+  syncDisplay = handler
+  return () => {
+    syncDisplay = undefined
+  }
+}
+export function requestDisplaySync(): void {
+  channel?.postMessage({ type: 'display-sync' })
+}
+
 export function cacheCommitted(entry: string): void {
   if (writer) channel?.postMessage({ type: 'saved', entry })
 }
@@ -130,6 +161,10 @@ async function promote(): Promise<void> {
   timer = undefined
   try {
     await refresh
+    if (profile && profile !== localStorage.getItem(PROFILE)) {
+      location.reload()
+      throw new Error('The local profile was reset')
+    }
     await coordinator!.refresh(true)
     owner = crypto.randomUUID()
     stopMarking = markActiveTab()
@@ -250,6 +285,7 @@ export function startBrowserTabs(start: () => Promise<void>, failed: () => void)
           writer = true
           owner = crypto.randomUUID()
           stopMarking = markActiveTab()
+          rememberProfile()
           await start()
         } else {
           await promote()
@@ -279,8 +315,12 @@ export function startBrowserTabs(start: () => Promise<void>, failed: () => void)
         owner = data.owner
         if (!started) {
           started = true
+          rememberProfile()
           void start().catch(failed)
         } else refreshReader()
+        break
+      case 'display-sync':
+        if (writer) syncDisplay?.()
         break
       case 'saved':
         refreshReader(data.entry)

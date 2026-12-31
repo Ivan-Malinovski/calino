@@ -148,6 +148,7 @@ export function TabHandover() {
       data-component="tab-handover"
       aria-labelledby="tab-reason"
       onCancel={dismissTabPrompt}
+      onMouseDown={(e) => e.stopPropagation()}
       onKeyDown={(e) => e.stopPropagation()}
       onClick={(e) => {
         if (e.target === e.currentTarget) dismissTabPrompt()

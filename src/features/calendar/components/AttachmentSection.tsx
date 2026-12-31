@@ -2,7 +2,6 @@ import { Paperclip } from 'lucide-react'
 import type { JSX } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { CalendarAttachment } from '@/types'
-import { putAttachments, deleteAttachments } from '@/lib/attachmentStore'
 import { showToast } from '@/lib/toast'
 import i18n from '@/lib/i18n'
 import styles from './EventModal.module.css'
@@ -15,7 +14,7 @@ const MAX_ATTACHMENT_HARD_LIMIT_BYTES = MAX_ATTACHMENT_HARD_LIMIT_MB * 1024 * 10
 interface AttachmentSectionProps {
   attachments: CalendarAttachment[]
   onAttachmentsChange: (attachments: CalendarAttachment[]) => void
-  eventId: string | null
+  readOnly?: boolean
   showLabel?: boolean
   compact?: boolean
 }
@@ -23,12 +22,11 @@ interface AttachmentSectionProps {
 export function AttachmentSection({
   attachments,
   onAttachmentsChange,
-  eventId,
+  readOnly = false,
   showLabel = true,
   compact = false,
 }: AttachmentSectionProps): JSX.Element {
   const { t } = useTranslation('calendar')
-  const storageKey = eventId || 'new'
 
   const handleRemove = (index: number): void => {
     const att = attachments[index]
@@ -41,11 +39,6 @@ export function AttachmentSection({
     ) {
       const remaining = attachments.filter((_, i) => i !== index)
       onAttachmentsChange(remaining)
-      if (remaining.length > 0) {
-        putAttachments(storageKey, remaining).catch(() => {})
-      } else {
-        deleteAttachments(storageKey).catch(() => {})
-      }
     }
   }
 
@@ -94,9 +87,6 @@ export function AttachmentSection({
       .then((newAttachments) => {
         const all = [...attachments, ...newAttachments]
         onAttachmentsChange(all)
-        putAttachments(storageKey, all).catch(() => {
-          showToast(i18n.t('errors:toast.attachments.saveLocal'))
-        })
       })
       .catch((err) => {
         showToast(
@@ -155,27 +145,31 @@ export function AttachmentSection({
                     : `${Math.round(att.size / 1024)}KB`}
                 </span>
               )}
-              <button
-                type="button"
-                className={styles.removeAttachment}
-                title={t('surface.removeAttachment')}
-                aria-label={t('surface.removeNamedAttachment', {
-                  name: att.filename || t('surface.attachment'),
-                })}
-                onClick={() => handleRemove(index)}
-              >
-                ×
-              </button>
+              {!readOnly && (
+                <button
+                  type="button"
+                  className={styles.removeAttachment}
+                  title={t('surface.removeAttachment')}
+                  aria-label={t('surface.removeNamedAttachment', {
+                    name: att.filename || t('surface.attachment'),
+                  })}
+                  onClick={() => handleRemove(index)}
+                >
+                  ×
+                </button>
+              )}
             </div>
           ))}
         </div>
       )}
 
-      <label className={compact ? styles.addAttachmentButtonCompact : styles.addAttachmentButton}>
-        {compact && <Paperclip size={13} strokeWidth={1.75} aria-hidden="true" />}
-        <span>{compact ? t('ui.attachments.attach') : t('ui.attachments.add')}</span>
-        <input type="file" className={styles.hiddenFileInput} multiple onChange={handleAdd} />
-      </label>
+      {!readOnly && (
+        <label className={compact ? styles.addAttachmentButtonCompact : styles.addAttachmentButton}>
+          {compact && <Paperclip size={13} strokeWidth={1.75} aria-hidden="true" />}
+          <span>{compact ? t('ui.attachments.attach') : t('ui.attachments.add')}</span>
+          <input type="file" className={styles.hiddenFileInput} multiple onChange={handleAdd} />
+        </label>
+      )}
     </div>
   )
 }

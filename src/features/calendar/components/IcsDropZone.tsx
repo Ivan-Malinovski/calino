@@ -2,6 +2,7 @@ import type { JSX } from 'react'
 import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { createPortal } from 'react-dom'
+import { deferEdit, trackTabWork } from '@/lib/tabSession'
 import { showToast } from '@/lib/toast'
 import i18n from '@/lib/i18n'
 import { IcsImportModal } from './IcsImportModal'
@@ -69,10 +70,12 @@ export function IcsDropZone(): JSX.Element | null {
         return
       }
 
-      void ics
-        .text()
-        .then((text) => setPendingIcs({ text, fileName: ics.name }))
-        .catch(() => showToast(i18n.t('errors:toast.ics.unreadable')))
+      const read = () => {
+        void trackTabWork(ics.text())
+          .then((text) => setPendingIcs({ text, fileName: ics.name }))
+          .catch(() => showToast(i18n.t('errors:toast.ics.unreadable')))
+      }
+      if (!deferEdit(read)) read()
     }
 
     // Cancels a stuck overlay if the drag ends outside the window.

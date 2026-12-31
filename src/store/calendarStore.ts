@@ -539,6 +539,23 @@ function dropStaleCursors(): void {
   }
 }
 
+// Only attachment metadata is part of the shared event cache. The inline
+// contents live in IndexedDB and need not be loaded in every tab.
+function persistedEvent(event: CalendarEvent): CalendarEvent {
+  if (!event.attachments?.length) return event
+  return {
+    ...event,
+    attachments: event.attachments.map((att) => ({
+      ...att,
+      href: att.href.startsWith('data:') ? '' : att.href,
+    })),
+  }
+}
+
+export function eventVersion(event?: CalendarEvent): string | undefined {
+  return event && JSON.stringify(persistedEvent(event))
+}
+
 // A drop or inline edit must still refer to the version the user saw.
 export async function editEventHere(event?: CalendarEvent): Promise<boolean> {
   if (isWriter()) return true
@@ -551,7 +568,7 @@ export async function editEventHere(event?: CalendarEvent): Promise<boolean> {
   const current = findEventById(useCalendarStore.getState().events, id)
   if (
     !current ||
-    JSON.stringify(current) !== JSON.stringify(previous) ||
+    eventVersion(current) !== eventVersion(previous) ||
     (event.lastModified && event.lastModified !== current.lastModified)
   ) {
     eventChanged()
@@ -560,6 +577,8 @@ export async function editEventHere(event?: CalendarEvent): Promise<boolean> {
   return true
 }
 
+// A tab can filter its view without taking editing away from another tab.
+let hasLocalVisibility = false
 const hydrationGate = createHydrationGate()
 export const calendarStoreHydrated = hydrationGate.hydrated
 
@@ -1246,6 +1265,7 @@ export const useCalendarStore = create<CalendarStore>()(
       },
 
       toggleCalendarVisibility: (id: string): void => {
+        hasLocalVisibility = true
         set((state) => ({
           calendars: state.calendars.map((c) =>
             c.id === id ? { ...c, isVisible: !c.isVisible } : c
@@ -1256,6 +1276,7 @@ export const useCalendarStore = create<CalendarStore>()(
 
       isolateCalendar: (id: string): void => {
         if (!get().calendars.some((c) => c.id === id)) return
+        hasLocalVisibility = true
         set((state) => ({
           // Keep the snapshot from the first isolation so switching the solo
           // calendar still restores the selection from before any isolating.
@@ -1270,6 +1291,7 @@ export const useCalendarStore = create<CalendarStore>()(
       restoreCalendarVisibility: (): void => {
         const snapshot = get().calendarVisibilitySnapshot
         if (!snapshot) return
+        hasLocalVisibility = true
         set((state) => ({
           calendarVisibilitySnapshot: null,
           calendars: state.calendars.map((c) =>
@@ -1864,19 +1886,21 @@ export const useCalendarStore = create<CalendarStore>()(
           calendarVisibilitySnapshot: state.calendarVisibilitySnapshot ?? null,
         }
       },
+      merge: (saved, current) => {
+        const merged = { ...current, ...(saved as Partial<CalendarStore>) }
+        if (!hasLocalVisibility || isWriter()) return merged
+        // Refresh calendar metadata and discover new calendars. Keep this
+        // tab's filters, including the selection to restore after isolation.
+        const visibility = new Map(current.calendars.map((c) => [c.id, c.isVisible]))
+        merged.calendars = merged.calendars.map((c) => ({
+          ...c,
+          isVisible: visibility.get(c.id) ?? c.isVisible,
+        }))
+        merged.calendarVisibilitySnapshot = current.calendarVisibilitySnapshot
+        return merged
+      },
       partialize: (state) => ({
-        // Strip base64 data from attachments — actual data lives in IndexedDB
-        events: state.events.map((event) => {
-          if (!event.attachments || event.attachments.length === 0) return event
-          return {
-            ...event,
-            attachments: event.attachments.map((att) => ({
-              ...att,
-              // Keep href for external URLs, clear for inline (data is in IndexedDB)
-              href: att.href.startsWith('data:') ? '' : att.href,
-            })),
-          }
-        }),
+        events: state.events.map(persistedEvent),
         brokenEvents: state.brokenEvents,
         duplicateUidIssues: state.duplicateUidIssues,
         calendars: state.calendars,

@@ -1445,6 +1445,7 @@ export function AgendaView({ embedded = false }: { embedded?: boolean } = {}): J
               x={eventContextMenu.x}
               y={eventContextMenu.y}
               menuId={`agenda-event-${eventContextMenu.event.id}`}
+              beforeEdit={() => editEventHere(eventContextMenu.event)}
               onClose={() => {
                 closeMenu()
                 setEventContextMenu(null)

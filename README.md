@@ -140,10 +140,14 @@ For notification reminders to actually fire reliably, some phone makers (Xiaomi/
 
 Open the same Calino site in two or more tabs or windows. You can show a
 different date and view in each tab. Search for events or open a preview in
-any tab. When you save a change, the other tabs update automatically.
+any tab. You can show or hide calendars in each tab. When you save a change,
+the other tabs update automatically.
 
 **To edit an event**, open the event or drag it to a new time. Calino moves
 editing to that tab. Only one tab can save changes and sync at a time.
+If you drop an ICS file in another tab, Calino asks for editing access before
+it shows the import dialog. A wall display asks the editing tab to sync every
+five minutes while the display is visible.
 
 Select **?** in the message or the draft banner to see why editing stopped.
 Select **?** again to hide the explanation.
@@ -153,10 +157,15 @@ If another tab has an open event or task form, select one of these options.
 - Select **Highlight active tab**. Look for **◆ Calino** in the tab bar.
   Go to that tab to finish the edit.
 - Select **Take over here**. The first tab keeps the draft in memory.
-  Keep that tab open. To continue the draft, go back to it and select
-  **Resume editing**. If the item changed, copy your text before you close
-  the form. Open the latest version and apply your changes.
+  Keep that tab open. This also keeps files that you added to the draft.
+  To continue the draft, go back to it and select **Resume editing**.
+  If the item changed, copy your text and download your files before you
+  close the form. Open the latest version and apply your changes.
 - Select **Cancel** to keep browsing.
+
+If you edit a field in a preview, save your changes or close the preview
+before you edit in another tab. If you select **Reset this device**, Calino
+reloads all open tabs. Save your work before you reset the device.
 
 If Calino is saving or syncing, wait for the operation to finish. Select
 **Try again**. If a tab does not respond, open it and check for unsaved

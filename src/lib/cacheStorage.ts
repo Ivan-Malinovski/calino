@@ -9,7 +9,7 @@
  * stores have hydrated.
  */
 
-import { isWriter, cacheCommitted, cacheReset } from './tabSession'
+import { isWriter, cacheCommitted } from './tabSession'
 import Dexie, { type EntityTable } from 'dexie'
 import type { StateStorage } from 'zustand/middleware'
 import { reportStorageError, safeLocalStorage } from './storage'
@@ -283,7 +283,6 @@ export async function clearCacheStorage(): Promise<void> {
   try {
     await Promise.all(inFlight)
     await db.entries.clear()
-    cacheReset()
   } catch (error) {
     cleared = false
     throw error

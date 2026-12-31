@@ -175,16 +175,10 @@ export function EventPreviewPopup({
   )
   const isReadOnlyCalendar =
     calendars.find((calendar) => calendar.id === currentTask.calendarId)?.readOnly === true
-  const [taskCompleted, setTaskCompleted] = useState(Boolean(currentTask.completed))
-
-  useEffect(() => {
-    setTaskCompleted(Boolean(currentTask.completed))
-  }, [currentTask.completed, currentTask.id])
+  const taskCompleted = Boolean(currentTask.completed)
 
   const handleTaskCompletion = async (task: CalendarEvent, control: Element): Promise<void> => {
     if (calendars.find((calendar) => calendar.id === task.calendarId)?.readOnly === true) return
-    if (task.id === currentTask.id)
-      setTaskCompleted(!task.completed && task.taskStatus !== 'CANCELLED')
     try {
       await completeTaskAndSync(task, !task.completed, {
         onCompleted: completionFeedback(control),
@@ -207,14 +201,24 @@ export function EventPreviewPopup({
   const dateFormatPattern = numericDatePattern(dateFormat)
 
   const [editingField, setEditingField] = useState<string | null>(null)
-  const [editTitle, setEditTitle] = useState(event.title)
-  const [editDate, setEditDate] = useState('')
-  const [editEndDate, setEditEndDate] = useState('')
-  const [editTime, setEditTime] = useState('')
-  const [editEndTime, setEditEndTime] = useState('')
-  const [editLocation, setEditLocation] = useState(event.location || '')
-  const [editDescription, setEditDescription] = useState(event.description || '')
   const [hasChanges, setHasChanges] = useState(false)
+  const [draftTitle, setEditTitle] = useState(event.title)
+  const [draftDate, setEditDate] = useState('')
+  const [draftEndDate, setEditEndDate] = useState('')
+  const [draftTime, setEditTime] = useState('')
+  const [draftEndTime, setEditEndTime] = useState('')
+  const [draftLocation, setEditLocation] = useState(event.location || '')
+  const [draftDescription, setEditDescription] = useState(event.description || '')
+  // An idle preview follows the shared event. Keep all draft fields together
+  // across the blur between two inline edits.
+  const editing = !!editingField || hasChanges
+  const editTitle = editing ? draftTitle : event.title
+  const editDate = editing ? draftDate : ''
+  const editEndDate = editing ? draftEndDate : ''
+  const editTime = editing ? draftTime : ''
+  const editEndTime = editing ? draftEndTime : ''
+  const editLocation = editing ? draftLocation : event.location || ''
+  const editDescription = editing ? draftDescription : event.description || ''
   // Opening the time editor seeds the fields from the event, so their values
   // alone can't tell a deliberate time edit from one that was only opened.
   const [timeTouched, setTimeTouched] = useState(false)
@@ -265,10 +269,15 @@ export function EventPreviewPopup({
       })
       return
     }
-    if (!editingField) {
+    if (!editing) {
       setEditTitle(event.title)
       setEditDescription(event.description || '')
       setEditLocation(event.location || '')
+      setEditDate('')
+      setEditEndDate('')
+      setEditTime('')
+      setEditEndTime('')
+      setTimeTouched(false)
     }
     setEditingField(field)
     // Only initialise date/time if not already set (empty = not yet opened or cancelled).
@@ -289,6 +298,7 @@ export function EventPreviewPopup({
   const writers = { saveRecurrenceOverride, updateCalDAVEvent, createCalDAVEvent }
 
   const saveChanges = async (): Promise<void> => {
+    if (!isWriter() && !(await editEventHere(event))) return
     const updates = buildEventUpdates(event, occurrence, {
       title: editTitle,
       location: editLocation,
@@ -323,7 +333,7 @@ export function EventPreviewPopup({
   }
 
   const handleRecurrenceDialogConfirm = async (mode: RecurrenceEditMode): Promise<void> => {
-    if (!pendingUpdates) return
+    if (!pendingUpdates || (!isWriter() && !(await editEventHere(event)))) return
     const { error } = await saveEventEdit(target, pendingUpdates, mode, writers)
     if (error) {
       showToast(error)
@@ -784,7 +794,7 @@ export function EventPreviewPopup({
                 ref={popupRef}
                 className={styles.popup}
                 data-component="event-preview"
-                data-tab-busy={!!editingField}
+                data-tab-busy={editing}
                 data-sheet={isMobile ? '' : undefined}
                 style={
                   adjustedPosition
@@ -1154,6 +1164,11 @@ export function EventPreviewPopup({
                   {hasChanges && (
                     <button
                       className={styles.saveBtn}
+                      onMouseDown={(e) => {
+                        // Collapsing the textarea on blur moves Save before mouseup.
+                        // Time inputs still need blur to commit their values.
+                        if (editingField === 'description') e.preventDefault()
+                      }}
                       onClick={saveChanges}
                       aria-label={t('modals.eventPreview.saveChanges')}
                     >

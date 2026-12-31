@@ -214,9 +214,6 @@ function JournalEditor({
   const handleAttachmentsChange = (next: CalendarAttachment[]): void => {
     setAttachments(next)
     onChange({ attachments: next.length ? next : undefined })
-    putAttachments(entry.id, next).catch(() =>
-      showToast(i18n.t('errors:toast.attachments.saveLocal'))
-    )
   }
   const statusLabel =
     status === 'unsaved'
@@ -381,7 +378,6 @@ function JournalEditor({
               <AttachmentSection
                 attachments={attachments}
                 onAttachmentsChange={handleAttachmentsChange}
-                eventId={entry.id}
                 showLabel={false}
               />
               {relatedEvents.length > 0 && (
@@ -856,6 +852,11 @@ export function JournalView(): JSX.Element {
           ...new Set(safeUpdates.categories.map((tag) => tag.trim().toLowerCase()).filter(Boolean)),
         ]
       updateEvent(activeId, safeUpdates)
+      if ('attachments' in safeUpdates) {
+        putAttachments(activeId, safeUpdates.attachments ?? []).catch(() =>
+          showToast(i18n.t('errors:toast.attachments.saveLocal'))
+        )
+      }
       scheduleSync(activeId)
     },
     [entries, scheduleSync, selectedId, updateEvent]

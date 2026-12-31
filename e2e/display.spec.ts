@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test'
+import { clearState } from './fixtures/localstorage'
 import { encryptWithMasterPassword } from '../src/lib/crypto'
 
 test.use({ timezoneId: 'UTC' })
@@ -200,6 +201,61 @@ test('the display syncs CalDAV changes while open and after a reload', async ({
     await page.reload()
     await expect(agenda.getByText('Collect parcel')).toBeVisible()
     await expect(page.getByRole('dialog')).toHaveCount(0)
+  } finally {
+    await page.request.delete(file)
+  }
+})
+
+test('a wall display asks the editing tab to sync CalDAV without taking over', async ({
+  page,
+  context,
+  baseURL,
+}) => {
+  await clearState(page)
+  await page.clock.install({ time: new Date('2031-01-31T10:00:00Z') })
+  const url = `${baseURL}/mock-caldav-b/dav/`
+  const file = `${url}calendars/userb/personal/display-reader.ics`
+  const put = async (name: string) => {
+    const response = await page.request.put(file, {
+      headers: { 'Content-Type': 'text/calendar' },
+      data: calendar([name, 'DTSTART:20310131T123000Z', 'DTEND:20310131T130000Z']).replace(
+        'UID:display-0',
+        'UID:display-reader'
+      ),
+    })
+    expect(response.ok()).toBe(true)
+  }
+  await context.route('**/calino.config.json', (route) =>
+    route.fulfill({
+      headers,
+      json: {
+        version: 1,
+        credentialMode: 'plaintext',
+        accounts: [{ name: 'Display', url, username: 'userb', password: 'display-test-password' }],
+      },
+    })
+  )
+  try {
+    await put('Lunch at noon')
+    await page.goto('/month')
+    const grid = page.locator('[data-component="calendar-grid"]').first()
+    await expect(grid.getByText('Lunch at noon').first()).toBeVisible()
+    await page.keyboard.press('c')
+    await page.locator('[data-component="event-title-input"]').fill('Open draft')
+    const wall = await context.newPage()
+    const requests: string[] = []
+    wall.on('request', (req) => {
+      if (req.url().startsWith(url)) requests.push(req.method())
+    })
+    await wall.goto(display)
+    const agenda = wall.locator(selector)
+    await expect(agenda.getByText('Lunch at noon')).toBeVisible()
+    await put('Lunch moved')
+    await wall.clock.fastForward('05:05')
+    await expect(agenda.getByText('Lunch moved')).toBeVisible()
+    await expect(agenda.getByText('Lunch at noon')).toHaveCount(0)
+    await expect(page.locator('[data-component="tab-draft"]')).toHaveCount(0)
+    expect(requests).toEqual([])
   } finally {
     await page.request.delete(file)
   }

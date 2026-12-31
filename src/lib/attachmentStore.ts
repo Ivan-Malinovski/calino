@@ -4,6 +4,7 @@
  */
 
 import Dexie, { type EntityTable } from 'dexie'
+import { isWriter, trackTabWork } from './tabSession'
 import type { CalendarAttachment } from '@/types'
 
 interface AttachmentRecord {
@@ -31,7 +32,8 @@ export async function putAttachments(
   eventId: string,
   attachments: CalendarAttachment[]
 ): Promise<void> {
-  await db.attachments.put({ eventId, attachments })
+  if (!isWriter()) throw new Error('Editing is active in another tab')
+  await trackTabWork(db.attachments.put({ eventId, attachments }))
 }
 
 /**
@@ -46,5 +48,6 @@ export async function getAttachments(eventId: string): Promise<CalendarAttachmen
  * Delete attachments for an event.
  */
 export async function deleteAttachments(eventId: string): Promise<void> {
-  await db.attachments.delete(eventId)
+  if (!isWriter()) throw new Error('Editing is active in another tab')
+  await trackTabWork(db.attachments.delete(eventId))
 }

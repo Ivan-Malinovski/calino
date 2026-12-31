@@ -305,8 +305,7 @@ export function Sidebar({
 
   const handleContextMenu = (e: React.MouseEvent, calendarId: string): void => {
     e.preventDefault()
-    const menu = { x: e.clientX, y: e.clientY, calendarId }
-    if (!deferEdit(() => setContextMenu(menu))) setContextMenu(menu)
+    setContextMenu({ x: e.clientX, y: e.clientY, calendarId })
   }
 
   const closeContextMenu = (): void => {
@@ -405,7 +404,9 @@ export function Sidebar({
   }
 
   const handleColorChange = async (calendarId: string, color: string): Promise<void> => {
-    const calendar = calendars.find((item) => item.id === calendarId)
+    if (!isWriter() && !(await requestEditing())) return
+    const calendar = useCalendarStore.getState().getCalendar(calendarId)
+    if (!calendar) return
     updateCalendar(calendarId, { color })
     setColorPickerCalendarId(null)
 
@@ -876,7 +877,6 @@ export function Sidebar({
                               data-component="calendar-color-dot"
                               onClick={(event) => {
                                 event.preventDefault()
-                                if (deferEdit(() => setColorPickerCalendarId(calendar.id))) return
                                 setColorPickerCalendarId((current) =>
                                   current === calendar.id ? null : calendar.id
                                 )
@@ -1183,6 +1183,7 @@ export function Sidebar({
                     ? {
                         label: t('views.sidebar.showAllCalendars'),
                         dataComponent: 'calendar-show-all',
+                        needsEditing: false,
                         onClick: () => {
                           restoreCalendarVisibility()
                           closeContextMenu()
@@ -1191,6 +1192,7 @@ export function Sidebar({
                     : {
                         label: t('views.sidebar.isolateCalendar'),
                         dataComponent: 'calendar-isolate',
+                        needsEditing: false,
                         onClick: () => {
                           isolateCalendar(contextMenu.calendarId)
                           closeContextMenu()
@@ -1224,6 +1226,7 @@ export function Sidebar({
                   {
                     label: t('views.sidebar.exportCalendar'),
                     dataComponent: 'export-calendar-ics',
+                    needsEditing: false,
                     onClick: () => {
                       const calendar = calendars.find((c) => c.id === contextMenu.calendarId)
                       if (calendar) {

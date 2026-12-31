@@ -941,7 +941,7 @@ function CalendarApp(): JSX.Element {
         />
       )}
       <PreviewPopupWrapper />
-      {writer && <IcsDropZone />}
+      <IcsDropZone />
       {paletteMounted && (
         <ErrorBoundary
           fallback={isCommandPaletteOpen ? <ChunkRecovery onClose={dismissPaletteError} /> : null}

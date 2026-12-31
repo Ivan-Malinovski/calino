@@ -843,6 +843,7 @@ export const EventCard = React.memo(function EventCard({
             x={contextMenu.x}
             y={contextMenu.y}
             menuId={menuId}
+            beforeEdit={() => editEventHere(event)}
             onClose={() => {
               closeMenu()
               setContextMenu(null)

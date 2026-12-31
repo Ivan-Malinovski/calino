@@ -14,6 +14,14 @@ recoverability, not how often a user will hit the problem.
   `e2e/tab-handover.spec.ts` and the delayed PUT in `e2e/all-day-drag.spec.ts`.
   Plain HTTP and older writers retain the waiting screen. See
   `e2e/event-cache-storage.spec.ts`.
+- An event form keeps file changes in memory until you save the event.
+  A second tab compares the saved attachment metadata to detect a conflict.
+  Calino waits for IndexedDB to load the file contents before you can save.
+  See the delayed read and file replacement tests in `e2e/tab-handover.spec.ts`.
+- **Reset this device** clears the profile marker with the other local data.
+  Calino then tells the other tabs to reload. A tab that missed the message
+  checks the marker under the writer lock before it can save. This also
+  applies if the browser uses localStorage for the event cache.
 - Contact photos live in a separate IndexedDB database. A writer must save
   inline photos before it replaces an older contact list. During a refresh,
   the reader restores the photos before it can accept edits. Only the writer

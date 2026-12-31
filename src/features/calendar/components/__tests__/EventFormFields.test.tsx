@@ -61,7 +61,7 @@ describe('EventFormFields', () => {
     candidateEvents: [] as never[],
     attachments: [] as never[],
     onAttachmentsChange: vi.fn(),
-    attachmentEventId: null as string | null,
+    attachmentsReadOnly: false,
     attendees: [] as never[],
     onAttendeesChange: vi.fn(),
     organizer: undefined,
