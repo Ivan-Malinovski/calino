@@ -1,4 +1,5 @@
 import { invoke } from './tauri'
+import type { MiniEffect } from './windowEffects'
 
 export type Scope = 'this' | 'future' | 'all'
 export type EditorValues = {
@@ -19,6 +20,7 @@ export type EditorModel = {
   values: EditorValues
 }
 export type Model = {
+  effect?: MiniEffect
   month: string
   date: string
   heading: string

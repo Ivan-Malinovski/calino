@@ -1,4 +1,23 @@
 {
+  "desktop": {
+    "startup": "Inicio",
+    "login": "Iniciar Calino al iniciar sesión",
+    "loginHint": "Solo se aplica a este dispositivo.",
+    "tray": "Iniciar en la bandeja del sistema",
+    "trayHint": "Abre Calino desde la bandeja o vuelve a iniciarlo para mostrar la ventana.",
+    "blocked": "Windows ha desactivado esta entrada. Activa Calino en Aplicaciones de inicio.",
+    "stale": "La entrada de inicio apunta a otra ubicación. Activa el inicio para usar esta copia de Calino.",
+    "failed": "No se pudo aplicar el ajuste. Inténtalo de nuevo.",
+    "effects": "Efectos de ventana",
+    "main": "Ventana principal",
+    "mainHint": "Aplica el efecto a la cabecera y la barra lateral. La cuadrícula del calendario sigue opaca.",
+    "mini": "Minicalendario",
+    "miniHint": "Aplica el efecto a la ventana emergente. El editor sigue opaco.",
+    "solid": "Opaco",
+    "mica": "Mica",
+    "blur": "Fondo desenfocado",
+    "disabled": "El sistema ha desactivado los efectos de ventana."
+  },
   "nav": {
     "title": "Ajustes",
     "general": "General",

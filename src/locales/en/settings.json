@@ -1,4 +1,23 @@
 {
+  "desktop": {
+    "startup": "Startup",
+    "login": "Start Calino when I sign in",
+    "loginHint": "Applies to this device only.",
+    "tray": "Start in the system tray",
+    "trayHint": "Open Calino from the tray or start it again to show the window.",
+    "blocked": "Windows has disabled this entry. Enable Calino in Startup apps.",
+    "stale": "The startup entry points to another location. Turn on startup to use this copy of Calino.",
+    "failed": "Could not apply the desktop setting. Try again.",
+    "effects": "Window effects",
+    "main": "Main window",
+    "mainHint": "Apply the effect to the header and sidebar. The calendar grid stays solid.",
+    "mini": "Mini calendar",
+    "miniHint": "Apply the effect to the popup. The editor stays solid.",
+    "solid": "Solid",
+    "mica": "Mica",
+    "blur": "Background blur",
+    "disabled": "Your system has disabled window effects."
+  },
   "nav": {
     "title": "Settings",
     "general": "General",

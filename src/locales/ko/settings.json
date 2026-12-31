@@ -1,4 +1,23 @@
 {
+  "desktop": {
+    "startup": "시작 설정",
+    "login": "로그인할 때 Calino 시작",
+    "loginHint": "이 기기에만 적용돼요.",
+    "tray": "시스템 트레이에서 시작",
+    "trayHint": "창을 보려면 트레이에서 Calino를 열거나 Calino를 다시 실행하세요.",
+    "blocked": "Windows에서 이 항목을 껐어요. 시작 앱에서 Calino를 켜세요.",
+    "stale": "시작 항목이 다른 위치를 가리켜요. 이 Calino를 사용하려면 자동 시작을 켜세요.",
+    "failed": "설정을 적용할 수 없어요. 다시 시도하세요.",
+    "effects": "창 효과",
+    "main": "기본 창",
+    "mainHint": "상단과 사이드바에 효과를 적용해요. 캘린더 격자는 불투명하게 유지돼요.",
+    "mini": "미니 캘린더",
+    "miniHint": "팝업에 효과를 적용해요. 편집기는 불투명하게 유지돼요.",
+    "solid": "불투명",
+    "mica": "Mica",
+    "blur": "배경 흐림",
+    "disabled": "시스템에서 창 효과를 껐어요."
+  },
   "nav": {
     "title": "설정",
     "general": "일반",

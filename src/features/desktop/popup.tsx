@@ -60,6 +60,7 @@ export function Popup(): JSX.Element | null {
         style={model.theme as CSSProperties}
         aria-label={l.mini}
         className={styles.mini}
+        data-native-frame={model.effect?.windows || undefined}
       >
         <MiniEditor
           key={editor.id}
@@ -85,6 +86,9 @@ export function Popup(): JSX.Element | null {
       style={model.theme as CSSProperties}
       aria-label={l.mini}
       className={styles.mini}
+      data-window-material={model.effect?.material}
+      data-native-frame={model.effect?.windows || undefined}
+      data-dark={model.effect?.dark || undefined}
     >
       <header>
         <strong>{model.month}</strong>

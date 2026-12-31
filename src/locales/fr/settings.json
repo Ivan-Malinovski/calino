@@ -1,4 +1,23 @@
 {
+  "desktop": {
+    "startup": "Démarrage",
+    "login": "Lancer Calino à l’ouverture de session",
+    "loginHint": "Sur cet appareil uniquement.",
+    "tray": "Démarrer dans la zone de notification",
+    "trayHint": "Ouvrez Calino depuis la zone de notification ou relancez-le pour afficher la fenêtre.",
+    "blocked": "Windows a désactivé cette entrée. Activez Calino dans les applications de démarrage.",
+    "stale": "L’entrée de démarrage indique un autre emplacement. Activez le démarrage pour utiliser cette copie de Calino.",
+    "failed": "Impossible d’appliquer le réglage. Réessayez.",
+    "effects": "Effets de fenêtre",
+    "main": "Fenêtre principale",
+    "mainHint": "Appliquer l’effet à l’en-tête et à la barre latérale. La grille du calendrier reste opaque.",
+    "mini": "Mini-calendrier",
+    "miniHint": "Appliquer l’effet à la fenêtre du mini-calendrier. L’éditeur reste opaque.",
+    "solid": "Opaque",
+    "mica": "Mica",
+    "blur": "Arrière-plan flou",
+    "disabled": "Le système a désactivé les effets de fenêtre."
+  },
   "nav": {
     "title": "Paramètres",
     "general": "Général",

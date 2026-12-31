@@ -1,8 +1,10 @@
+mod effects;
 mod links;
 mod popup;
 #[cfg(target_os = "linux")]
 mod portal;
 mod shortcuts;
+mod startup;
 mod titlebar;
 mod tray;
 
@@ -38,6 +40,9 @@ pub fn run() {
         .plugin(tauri_plugin_notification::init())
         .plugin(shim)
         .invoke_handler(tauri::generate_handler![
+            effects::set_window_effects,
+            startup::startup_mode,
+            startup::set_startup_mode,
             titlebar::set_titlebar_colors,
             shortcuts::shortcut_backend,
             shortcuts::portal_shortcuts,
@@ -49,17 +54,15 @@ pub fn run() {
             shortcuts::exit_mini
         ])
         .setup(|app| {
-            let compact = std::env::args_os().nth(1).is_some_and(|s| s == "--mini");
-            links::create_main_window(app, !compact)?;
+            let args = std::env::args_os()
+                .map(|arg| arg.to_string_lossy().into_owned())
+                .collect::<Vec<_>>();
+            links::create_main_window(app, !startup::background(&args))?;
             popup::create(app.handle())?;
+            #[cfg(target_os = "linux")]
+            effects::wayland::init(app.handle());
             tray::create(app.handle())?;
-            shortcuts::launch(
-                app.handle(),
-                &std::env::args_os()
-                    .map(|arg| arg.to_string_lossy().into_owned())
-                    .collect::<Vec<_>>(),
-                true,
-            );
+            shortcuts::launch(app.handle(), &args, true);
             Ok(())
         })
         .on_window_event(tray::on_window_event)

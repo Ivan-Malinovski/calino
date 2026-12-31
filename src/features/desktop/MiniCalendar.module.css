@@ -22,6 +22,24 @@
     14px/1.4 system-ui,
     sans-serif;
 }
+.mini[data-window-material] {
+  --window-tint: 71%;
+  background: color-mix(in srgb, var(--panel, #fffdf9) var(--window-tint), transparent);
+}
+.mini[data-dark] {
+  --window-tint: 80%;
+}
+.mini[data-window-material='mica'] {
+  --window-tint: 46%;
+}
+/* DWM draws to the window edges. Let it clip the corners and keep the
+   original content dimensions, including the space for the agenda. */
+.mini[data-native-frame] {
+  inset: 0;
+  padding: 26px;
+  border-radius: 8px;
+  box-shadow: none;
+}
 .mini header,
 .mini .add {
   display: flex;

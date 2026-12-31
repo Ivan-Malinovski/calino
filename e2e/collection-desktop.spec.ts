@@ -87,6 +87,17 @@ async function desktopBridge(page: import('@playwright/test').Page, cold = false
         core: {
           invoke: async (cmd: string, args: { message?: unknown }) => {
             if (cmd === 'mini_active') return cold
+            if (cmd === 'startup_mode') return localStorage.getItem('test-startup') ?? 'off'
+            if (cmd === 'set_startup_mode') {
+              if (localStorage.getItem('test-failure')) throw new Error('Access denied')
+              const { mode } = args as { mode: string }
+              localStorage.setItem('test-startup', mode)
+              return mode
+            }
+            if (cmd === 'set_window_effects') {
+              sessionStorage.setItem('test-material', JSON.stringify(args))
+              return localStorage.getItem('test-support') ?? 'windows'
+            }
             if (cmd === 'shortcut_backend') return 'native'
             if (cmd === 'mini_corner') return localStorage.getItem('test-corner') ?? 'bottom-right'
             if (cmd === 'set_mini_corner')
@@ -110,6 +121,148 @@ async function desktopBridge(page: import('@playwright/test').Page, cold = false
   await popup.goto('/mini.html')
   return popup
 }
+
+test('desktop startup is opt-in and defaults to the tray', async ({ page }) => {
+  await desktopBridge(page)
+  await page.goto('/settings')
+  const section = page.locator('[data-component="desktop-startup"]')
+  const login = section.getByRole('checkbox', { name: 'Start Calino when I sign in' })
+  const tray = section.getByRole('checkbox', { name: 'Start in the system tray' })
+  const toggle = (id: string) =>
+    section.locator(`[data-component="toggle"][data-setting="${id}"]`).click()
+  await expect(login).not.toBeChecked()
+  await expect(tray).toHaveCount(0)
+  await toggle('login')
+  await expect(tray).toBeChecked()
+  await toggle('tray')
+  await expect(tray).not.toBeChecked()
+  await page.reload()
+  await expect(login).toBeChecked()
+  await expect(tray).not.toBeChecked()
+  await page.evaluate(() => localStorage.setItem('test-failure', '1'))
+  await toggle('login')
+  await expect(section.getByRole('alert')).toContainText('Try again')
+  await expect(login).toBeChecked()
+  await page.evaluate(() => localStorage.removeItem('test-failure'))
+  await toggle('login')
+  await expect(tray).toHaveCount(0)
+  for (const [mode, text] of [
+    ['blocked', 'Startup apps'],
+    ['stale', 'another location'],
+  ]) {
+    await page.evaluate((mode) => {
+      localStorage.setItem('test-startup', mode)
+      window.dispatchEvent(new Event('focus'))
+    }, mode)
+    await expect(section.getByRole('alert')).toContainText(text)
+  }
+  await toggle('login')
+  await expect(tray).toBeChecked()
+})
+
+test('desktop effects are independent for each window and leave the calendar solid', async ({
+  page,
+}) => {
+  const popup = await desktopBridge(page, true)
+  await page.goto('/settings')
+  const dialog = popup.getByRole('dialog', { name: 'Mini calendar' })
+  const root = page.locator('html')
+  const section = page.locator('[data-component="desktop-effects"]')
+  const main = section.getByRole('combobox', { name: 'Main window' })
+  const mini = section.getByRole('combobox', { name: 'Mini calendar' })
+  await expect(main).toHaveValue('solid')
+  await expect(mini).toHaveValue('solid')
+  const search = page.getByRole('combobox', { name: 'Search settings' })
+  await search.fill('Mica')
+  await page
+    .getByRole('listbox')
+    .getByRole('option', { name: /Window effects/ })
+    .click()
+  await main.selectOption('mica')
+  await expect(root).toHaveAttribute('data-window-material', 'mica')
+  await expect(dialog).toBeVisible()
+  await expect(dialog).not.toHaveAttribute('data-window-material')
+  await mini.selectOption('blur')
+  await expect(dialog).toHaveAttribute('data-window-material', 'blur')
+  await expect(dialog).toHaveAttribute('data-native-frame', 'true')
+  await page.goto('/')
+  await expect(root).toHaveAttribute('data-window-material', 'mica')
+  await expect(page.locator('[data-component="sidebar"]')).toHaveCSS(
+    'background-color',
+    'rgba(0, 0, 0, 0)'
+  )
+  await expect(page.locator('[data-component="header"]')).toHaveCSS(
+    'background-color',
+    'rgba(0, 0, 0, 0)'
+  )
+  await expect(page.locator('[data-component="calendar-grid"]').first()).toHaveCSS(
+    'background-color',
+    /^rgb\(/
+  )
+  await expect(page.locator('.app')).toHaveCSS('background-color', / \/ 0\.(38|46)\)/)
+  await page.setViewportSize({ width: 900, height: 720 })
+  await expect(page.locator('[data-component="header"]')).toHaveCSS(
+    'background-color',
+    'rgba(0, 0, 0, 0)'
+  )
+  await expect(page.locator('[data-component="sidebar"]')).toHaveCSS('background-color', /^rgb\(/)
+})
+
+test('desktop effects follow the platform and system policy without losing preferences', async ({
+  page,
+}) => {
+  const popup = await desktopBridge(page, true)
+  await page.addInitScript(() => {
+    localStorage.setItem('calino-window-effects', JSON.stringify({ main: 'mica', mini: 'blur' }))
+  })
+  await page.goto('/settings')
+  const dialog = popup.getByRole('dialog', { name: 'Mini calendar' })
+  const root = page.locator('html')
+  const section = page.locator('[data-component="desktop-effects"]')
+  const main = section.getByRole('combobox', { name: 'Main window' })
+  const mini = section.getByRole('combobox', { name: 'Mini calendar' })
+  const search = page.getByRole('combobox', { name: 'Search settings' })
+  await expect(root).toHaveAttribute('data-window-material', 'mica')
+  await expect(mini).toHaveValue('blur')
+  await page.emulateMedia({ forcedColors: 'active' })
+  await expect(root).not.toHaveAttribute('data-window-material')
+  expect(
+    await page.evaluate(() => JSON.parse(sessionStorage.getItem('test-material') ?? '{}'))
+  ).toMatchObject({ main: 'solid', mini: 'solid' })
+  await page.emulateMedia({ forcedColors: 'none' })
+  await expect(root).toHaveAttribute('data-window-material', 'mica')
+  const support = (value: string) =>
+    page.evaluate((value) => {
+      localStorage.setItem('test-support', value)
+      window.dispatchEvent(new Event('calino-effects-changed'))
+    }, value)
+  await support('disabled')
+  await expect(section).toContainText('disabled window effects')
+  await expect(root).not.toHaveAttribute('data-window-material')
+  await expect(dialog).not.toHaveAttribute('data-window-material')
+  await support('wayland')
+  await expect(main).toHaveValue('solid')
+  await expect(main.locator('option[value="mica"]')).toHaveCount(0)
+  await expect(dialog).toHaveAttribute('data-window-material', 'blur')
+  await expect(dialog).not.toHaveAttribute('data-native-frame')
+  await main.selectOption('blur')
+  await expect(root).toHaveAttribute('data-window-material', 'blur')
+  await mini.selectOption('solid')
+  await expect(dialog).not.toHaveAttribute('data-window-material')
+  await support('unsupported')
+  await expect(section).toHaveCount(0)
+  await expect(root).not.toHaveAttribute('data-window-material')
+  await search.fill('background blur')
+  await expect(page.getByRole('listbox')).toHaveCount(0)
+})
+
+test('desktop startup and effects are absent in the browser', async ({ page }) => {
+  await page.goto('/settings')
+  await expect(page.getByRole('button', { name: 'General', exact: true })).toBeVisible()
+  await expect(
+    page.locator('[data-component="desktop-startup"], [data-component="desktop-effects"]')
+  ).toHaveCount(0)
+})
 
 test('desktop shortcut recording and compact calendar quick entry', async ({ page }) => {
   await page.clock.setFixedTime(new Date(2027, 0, 4, 12))
@@ -344,6 +497,25 @@ for (const backend of ['portal', 'portal1', 'manual', 'x11']) {
     expect(await request()).toMatchObject({ enabled: false })
   })
 }
+
+test('a hidden desktop launch keeps the configured view until the first show', async ({ page }) => {
+  await desktopBridge(page)
+  await page.setViewportSize({ width: 380, height: 620 })
+  await page.addInitScript(() => {
+    Object.defineProperty(document, 'hidden', { value: true, configurable: true })
+    const settings = JSON.parse(localStorage.getItem('calino-settings') ?? '{"state":{}}')
+    settings.state.defaultView = 'month'
+    localStorage.setItem('calino-settings', JSON.stringify(settings))
+  })
+  await page.goto('/')
+  await expect(page).toHaveURL(/\/month$/)
+  await page.setViewportSize({ width: 1280, height: 840 })
+  await page.evaluate(() => {
+    Object.defineProperty(document, 'hidden', { value: false })
+    document.dispatchEvent(new Event('visibilitychange'))
+  })
+  await expect(page.locator('[data-component="calendar-grid"]').first()).toBeVisible()
+})
 
 test('cold desktop launch opens compact calendar without an event', async ({ page }) => {
   const popup = await desktopBridge(page, true)

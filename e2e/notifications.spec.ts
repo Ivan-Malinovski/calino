@@ -109,7 +109,7 @@ async function seedReminder(
       }
       class MockNotification {
         static permission = 'granted'
-        constructor() {}
+        constructor(title: string) { sessionStorage.setItem('notification', title) }
         close() {}
       }
       Object.defineProperty(window, 'Notification', { value: MockNotification, configurable: true })
@@ -117,6 +117,28 @@ async function seedReminder(
     { key: STORAGE_KEYS.calendar, event }
   )
 }
+
+test('Calino still shows reminders after the desktop window goes to the tray', async ({ page }) => {
+  await seedReminder(page, new Date('2026-09-23T12:00:00'), {
+    id: 'tray',
+    title: 'Tray reminder',
+    startOffsetMs: 18 * 60_000,
+    minutesBefore: 15,
+  })
+  await page.addInitScript(() => {
+    Object.assign(window, { __TAURI__: { core: { invoke: async () => undefined } } })
+  })
+  await page.goto('/')
+  await page.locator('.app').waitFor()
+  await page.evaluate(() => {
+    Object.defineProperty(document, 'hidden', { value: true })
+    document.dispatchEvent(new Event('visibilitychange'))
+  })
+  await page.clock.runFor(4 * 60_000)
+  await expect
+    .poll(() => page.evaluate(() => sessionStorage.getItem('notification')))
+    .toBe('Tray reminder')
+})
 
 test('a CalDAV re-parse that assigns a new reminder id does not re-announce it', async ({ page }) => {
   const { STORAGE_KEYS } = await import('./fixtures/localstorage')

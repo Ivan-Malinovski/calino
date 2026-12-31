@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef } from 'react'
 import { Capacitor } from '@capacitor/core'
 import { App as CapacitorApp } from '@capacitor/app'
+import { isDesktop } from '@/features/desktop/tauri'
 import { useCalendarStore } from '@/store/calendarStore'
 import { useSettingsStore } from '@/store/settingsStore'
 import { withBase } from '@/lib/basePath'
@@ -299,27 +300,23 @@ export function useNotifications(): void {
       })
     }
 
-    checkReminders()
-    checkSnoozed()
-    let intervalId = setInterval(() => {
+    const poll = (): void => {
       checkReminders()
       checkSnoozed()
-    }, CHECK_INTERVAL_MS)
-
-    // Pause polling when tab is hidden to save CPU
+    }
+    // The desktop owner can start hidden. Keep exactly one timer in the tray.
+    // A normal browser tab can suspend this work until it becomes visible.
+    let intervalId: ReturnType<typeof setInterval> | undefined
     const handleVisibilityChange = (): void => {
-      if (document.hidden) {
+      if (document.hidden && !isDesktop) {
         clearInterval(intervalId)
+        intervalId = undefined
       } else {
-        // Resume and check immediately when tab becomes visible
-        checkReminders()
-        checkSnoozed()
-        intervalId = setInterval(() => {
-          checkReminders()
-          checkSnoozed()
-        }, CHECK_INTERVAL_MS)
+        if (!document.hidden || intervalId === undefined) poll()
+        intervalId ??= setInterval(poll, CHECK_INTERVAL_MS)
       }
     }
+    handleVisibilityChange()
     document.addEventListener('visibilitychange', handleVisibilityChange)
 
     return () => {

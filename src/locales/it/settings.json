@@ -1,4 +1,23 @@
 {
+  "desktop": {
+    "startup": "Avvio",
+    "login": "Avvia Calino all’accesso",
+    "loginHint": "Solo su questo dispositivo.",
+    "tray": "Avvia nell’area di notifica",
+    "trayHint": "Apri Calino dall’area di notifica o avvialo di nuovo per mostrare la finestra.",
+    "blocked": "Windows ha disattivato questa voce. Attiva Calino nelle app di avvio.",
+    "stale": "La voce di avvio indica un altro percorso. Attiva l’avvio per usare questa copia di Calino.",
+    "failed": "Impossibile applicare l’impostazione. Riprova.",
+    "effects": "Effetti delle finestre",
+    "main": "Finestra principale",
+    "mainHint": "Applica l’effetto all’intestazione e alla barra laterale. La griglia del calendario rimane opaca.",
+    "mini": "Mini calendario",
+    "miniHint": "Applica l’effetto alla finestra del mini calendario. L’editor rimane opaco.",
+    "solid": "Opaco",
+    "mica": "Mica",
+    "blur": "Sfondo sfocato",
+    "disabled": "Il sistema ha disattivato gli effetti delle finestre."
+  },
   "nav": {
     "title": "Impostazioni",
     "general": "Generale",

@@ -16,6 +16,7 @@ import { parseNaturalLanguage } from '@/features/nlp'
 import { quickAddToItem } from '@/features/commandPalette/hooks/useCommandPalette'
 import { formatDisplayDate, formatEventTime, toEventInstant } from '@/lib/datetime'
 import { homeDayKey } from '@/lib/homeTimezone'
+import { useWindowEffects } from './windowEffects'
 
 const key = (date: Date): string => format(date, 'yyyy-MM-dd')
 // The owner computes the view; only display data crosses to the popup.
@@ -28,6 +29,7 @@ export default function MiniCalendar(): null {
   const [editing, setEditing] = useState<Editing>()
   const weekStartsOn = useSettingsStore((s) => s.firstDayOfWeek)
   const showWeekNumbers = useSettingsStore((s) => s.showWeekNumbersInSidebar)
+  const effect = useWindowEffects((s) => s.mini)
   const clock = useSettingsStore((s) => s.timeFormat)
   const calendars = useCalendarStore((s) => s.calendars)
   const stored = useCalendarStore((s) => s.events)
@@ -170,6 +172,7 @@ export default function MiniCalendar(): null {
   const publish = useEffectEvent(() => {
     const css = getComputedStyle(document.documentElement)
     const model: Model = {
+      effect,
       month: formatDisplayDate(date, 'MMMM yyyy'),
       date: key(date),
       heading: formatDisplayDate(date, 'PPPP'),

@@ -1,0 +1,36 @@
+/* The native window supplies the backdrop. Only the outer calendar canvas
+   lets it through. Theme tokens for cards, grids and overlays stay opaque. */
+html[data-window-material],
+html[data-window-material] body {
+  /* Override the inline startup background in index.html. */
+  background: transparent !important;
+}
+
+html[data-window-material] .app {
+  --window-tint: 74%;
+  background: color-mix(in srgb, var(--canvas, var(--color-bg)) var(--window-tint), transparent);
+}
+
+html[data-window-material][data-theme='dark'] .app {
+  --window-tint: 80%;
+}
+
+/* Mica already includes the system's light or dark tint. */
+html[data-window-material='mica'] .app {
+  --window-tint: 38%;
+}
+
+html[data-window-material='mica'][data-theme='dark'] .app {
+  --window-tint: 46%;
+}
+
+html[data-window-material] .app [data-component='header'] {
+  background: transparent !important;
+}
+
+/* A narrow sidebar slides over the calendar. Keep the drawer solid. */
+@media (min-width: 951px) {
+  html[data-window-material] .app [data-component='sidebar'] {
+    background: transparent !important;
+  }
+}

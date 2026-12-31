@@ -23,10 +23,11 @@
     if (style.backgroundColor === 'rgba(0, 0, 0, 0)') return // theme not applied yet
     const background = channels(style.backgroundColor)
     const text = channels(style.color)
-    const key = `${background}|${text}`
+    const material = !!document.documentElement.dataset.windowMaterial
+    const key = `${background}|${text}|${material}`
     if (key === last) return
     last = key
-    invoke('set_titlebar_colors', { background, text }).catch(() => {
+    invoke('set_titlebar_colors', { background, text, material }).catch(() => {
       last = ''
     })
   }

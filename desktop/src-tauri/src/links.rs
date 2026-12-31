@@ -13,7 +13,12 @@ pub fn create_main_window(app: &App, visible: bool) -> tauri::Result<()> {
         .then(|| app.config().build.dev_url.clone())
         .flatten();
 
-    WebviewWindowBuilder::from_config(app, &config)?
+    let builder = WebviewWindowBuilder::from_config(app, &config)?;
+    // The alpha channel must be available at creation. The page stays opaque
+    // until the user opts in and the compositor accepts the request.
+    #[cfg(any(windows, target_os = "linux"))]
+    let builder = builder.transparent(cfg!(windows) || !crate::shortcuts::direct());
+    builder
         .visible(visible)
         // `target="_blank"` and `window.open`.
         .on_new_window(|url, _features| {

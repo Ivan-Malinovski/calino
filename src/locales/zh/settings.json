@@ -1,4 +1,23 @@
 {
+  "desktop": {
+    "startup": "启动",
+    "login": "登录时启动 Calino",
+    "loginHint": "仅适用于此设备。",
+    "tray": "启动时最小化到系统托盘",
+    "trayHint": "从系统托盘打开 Calino 或再次启动 Calino，即可显示窗口。",
+    "blocked": "Windows 已禁用此项。请在“启动应用”中启用 Calino。",
+    "stale": "启动项指向其他位置。请启用自动启动以使用此处的 Calino。",
+    "failed": "无法应用此设置。请重试。",
+    "effects": "窗口效果",
+    "main": "主窗口",
+    "mainHint": "将效果应用于顶部栏和侧边栏。日历网格保持不透明。",
+    "mini": "迷你日历",
+    "miniHint": "将效果应用于弹出窗口。编辑器保持不透明。",
+    "solid": "不透明",
+    "mica": "云母",
+    "blur": "背景模糊",
+    "disabled": "系统已禁用窗口效果。"
+  },
   "nav": {
     "title": "设置",
     "general": "通用",

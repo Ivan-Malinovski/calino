@@ -28,11 +28,15 @@ tauri-plugin-opener = "2"
 tauri-plugin-single-instance = "2"
 
 [target.'cfg(windows)'.dependencies]
+windows-registry = "0.6"
 windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_Graphics_Dwm"] }
 
 [target.'cfg(target_os = "linux")'.dependencies]
 ashpd = { version = "0.12.3", default-features = false, features = ["async-std"] }
 futures-util = "0.3"
 gtk = "0.19"
+gdkwayland-sys = "0.19"
+wayland-client = { version = "0.31.15", features = ["system"] }
+wayland-protocols = { version = "0.32.13", features = ["client", "staging"] }
 libloading = "0.8"
 tokio = { version = "1", features = ["sync", "macros"] }
