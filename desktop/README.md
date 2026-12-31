@@ -242,7 +242,8 @@ The shell relies on three things in the web app:
 
 ### Icons
 
-The icons are generated from `public/calino-icon.svg` and are not committed
+The app and tray icons use the rounded outline in `public/calino-icon.svg`.
+The generated icons are not committed
 (`src-tauri/icons/` is gitignored). `scripts/icons.mjs` runs before every
 `tauri dev` and `tauri build` and regenerates them when they are missing or
 older than the logo, so a logo change reaches the desktop app on the next
