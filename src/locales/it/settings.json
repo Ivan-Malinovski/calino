@@ -180,11 +180,13 @@
     "overdueTaskBadge": {
       "label": "Badge attività scadute",
       "desc": "Mostra un badge sull'icona dell'app per le attività scadute"
-    },
-    "rollingTaskCompletion": {
-      "label": "Completamento a rotazione per la sincronizzazione mobile",
-      "desc": "Sposta un'attività ricorrente alla data successiva e salva ogni occorrenza completata come attività a sé stante. Necessario per la sincronizzazione bidirezionale con DAVx⁵/OpenTasks, Tasks.org e Apple Reminders."
     }
+  },
+  "rollingTaskCompletion": {
+    "label": "Completamento a rotazione per la sincronizzazione mobile",
+    "desc": "Sposta un'attività ricorrente alla data successiva e salva ogni occorrenza completata come attività a sé stante. Necessario per la sincronizzazione bidirezionale con DAVx⁵/OpenTasks, Tasks.org e Apple Reminders.",
+    "learnMore": "Scopri di più",
+    "location": "Nella barra laterale, fai clic con il tasto destro su un calendario collegato e scegli «{{settings}}»."
   },
   "calendar": {
     "title": "Calendario",

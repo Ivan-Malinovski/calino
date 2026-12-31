@@ -130,19 +130,20 @@ function normalizeSearchText(value: string): string {
     .toLocaleLowerCase()
 }
 
+function matchesSearchTerms(text: string, terms: string[]): boolean {
+  const searchableText = normalizeSearchText(text)
+  return terms.every((term) => searchableText.includes(term))
+}
+
 function findSettingsSearchResults(
   entries: SettingsSearchEntry[],
-  query: string
+  normalizedQuery: string,
+  terms: string[]
 ): SettingsSearchResult[] {
-  const normalizedQuery = normalizeSearchText(query.trim())
   if (!normalizedQuery) return []
-  const terms = normalizedQuery.split(/\s+/)
-  const matches = entries.filter((entry) => {
-    const searchableText = normalizeSearchText(
-      `${entry.title} ${entry.sectionTitle} ${entry.searchableText}`
-    )
-    return terms.every((term) => searchableText.includes(term))
-  })
+  const matches = entries.filter((entry) =>
+    matchesSearchTerms(`${entry.title} ${entry.sectionTitle} ${entry.searchableText}`, terms)
+  )
   const tabsWithSettingMatches = new Set(
     matches.filter((entry) => !entry.isSectionFallback).map((entry) => entry.tab)
   )
@@ -409,10 +410,20 @@ export function SettingsPage(): JSX.Element {
     }
     return entries
   }, [i18n, searchLanguage, isNative, t, support])
-  const searchResults = useMemo(
-    () => findSettingsSearchResults(searchIndex, searchQuery),
-    [searchIndex, searchQuery]
-  )
+  const { searchResults, showRollingHint } = useMemo(() => {
+    const query = normalizeSearchText(searchQuery.trim())
+    const terms = query.split(/\s+/)
+    const searchResults = findSettingsSearchResults(searchIndex, query, terms)
+    // Rolling completion belongs to a calendar's menu, so it has no tab to open.
+    const showRollingHint =
+      !!query &&
+      !searchResults.length &&
+      matchesSearchTerms(
+        `${t('rollingTaskCompletion.label')} ${t('rollingTaskCompletion.desc')}`,
+        terms
+      )
+    return { searchResults, showRollingHint }
+  }, [searchIndex, searchQuery, t])
 
   // Settings persist immediately on change (no explicit save), so flash a
   // transient "Saved" pill whenever any setting is updated to confirm it stuck.
@@ -612,6 +623,14 @@ export function SettingsPage(): JSX.Element {
                 <span className={styles.searchResultSection}>{result.sectionTitle}</span>
               </button>
             ))
+          ) : showRollingHint ? (
+            <p className={styles.searchEmpty}>
+              <strong>{t('rollingTaskCompletion.label')}</strong>
+              <br />
+              {t('rollingTaskCompletion.location', {
+                settings: t('calendar:views.sidebar.calendarSettings'),
+              })}
+            </p>
           ) : (
             <p className={styles.searchEmpty}>{t('nav.noSearchResults')}</p>
           )}

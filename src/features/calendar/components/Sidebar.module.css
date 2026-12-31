@@ -688,6 +688,11 @@
     border-color var(--dur-fast);
 }
 
+.checkbox:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}
+
 .checkbox:checked {
   background: var(--accent);
   border-color: var(--accent);

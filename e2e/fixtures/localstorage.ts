@@ -379,6 +379,7 @@ export async function seedStoreCalendars(
   calendars: Array<{
     id: string
     name: string
+    accountId?: string
     color?: string
     isDefault?: boolean
     /** Mark the calendar read-only (webcal-style) so writable-target UIs skip it. */
@@ -388,6 +389,7 @@ export async function seedStoreCalendars(
   const seeds = calendars.map((calendar, index) => ({
     id: calendar.id,
     name: calendar.name,
+    accountId: calendar.accountId,
     color: calendar.color ?? (index === 0 ? '#4285F4' : '#E8710A'),
     isVisible: true,
     isDefault: calendar.isDefault ?? index === 0,
