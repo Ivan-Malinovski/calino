@@ -25,11 +25,11 @@
   transition: padding 0.25s ease;
 }
 
-/* When sidebar collapsed: brand col shrinks, hamburger + navigator need extra column */
-[data-sidebar-collapsed] .header {
+/* The collapsed header has a separate column for the menu button. Keep
+   the flexible gap after the title so the switcher measures free space. */
+.header[data-sidebar-collapsed] {
   grid-template-columns:
-    var(--header-brand-col, 277px) auto minmax(max-content, max-content)
-    minmax(max-content, max-content) 1fr auto;
+    var(--header-brand-col, 40px) max-content max-content max-content 1fr max-content;
 }
 
 /* ---- Brand Mark ---- */
@@ -63,22 +63,6 @@
 /* Keep the space after the wordmark available for dragging the window. */
 :global(html[data-desktop-frame]) .brand {
   justify-self: start;
-}
-
-@media (min-width: 951px) {
-  /* Let the navigator move into the gap after the wordmark before losing
-     the view tabs to the compact dropdown. */
-  :global(html[data-desktop-frame]) .header:not([data-sidebar-collapsed]) {
-    grid-template-columns:
-      min(var(--header-brand-col, 277px), clamp(176px, 100vw - 1100px, 340px))
-      max-content max-content 1fr auto;
-  }
-}
-
-@media (min-width: 951px) and (max-width: 1399px) {
-  :global(html[data-desktop-frame]) .viewTab {
-    padding-inline: 9px;
-  }
 }
 
 .brand:focus-visible {
@@ -556,12 +540,13 @@
   display: flex;
   align-items: center;
   gap: 2px;
-  background: var(--view-switcher-bg, rgba(var(--ink-raw, 44, 40, 33), 0.045));
   padding: var(--space-1);
   border-radius: var(--view-switcher-radius, 12px);
   position: relative;
-  /* Grows with the Font Size setting so larger labels are not clipped. */
-  max-width: calc(600px * var(--font-scale, 1));
+  /* Measure every enabled tab and both insets before switching to the menu.
+     A fixed cap can clip the last tab even when the header has room. */
+  max-width: max-content;
+  interpolate-size: allow-keywords;
   /* Flex items don't shrink below their content's min-content size by
      default — without this, .viewTabsCollapsed's max-width: 0 can't
      actually reach 0 in the rightCluster flex row. */
@@ -840,7 +825,8 @@
     --modal-shadow,
     0 4px 12px rgba(var(--shadow-rgb, 0, 0, 0), calc(0.1 * var(--shadow-opacity, 1)))
   );
-  overflow: hidden;
+  overflow: hidden auto;
+  max-height: calc(100dvh - 130px);
   z-index: 100;
   min-width: 120px;
   max-width: calc(100vw - 32px);
@@ -971,8 +957,92 @@
    BREAKPOINTS
    ============================================================================ */
 
+@media (min-width: 951px) {
+  /* Match the sidebar until the gap after the title runs out. Keep enough
+     space for the wordmark when the date and view controls need more room. */
+  .header:not([data-sidebar-collapsed]) {
+    grid-template-columns:
+      minmax(152px, var(--header-brand-col, 277px))
+      max-content max-content 1fr max-content;
+  }
+
+  .brandName {
+    font-size: 22px;
+  }
+
+  .brandDiamond {
+    width: 9px;
+    height: 9px;
+  }
+
+  :is(.navigator, .navArrow, .navToday) {
+    height: 32px;
+  }
+
+  .navArrow {
+    width: 34px;
+  }
+
+  .navToday {
+    font-size: 13px;
+    padding-inline: 13px;
+  }
+
+  :is(.monthTitle, .viewTitle) {
+    font-size: 27px;
+  }
+
+  .yearTitle {
+    font-size: 19px;
+  }
+
+  .titleGroup {
+    padding-left: 18px;
+    top: 2px;
+  }
+
+  .header[data-view='week'] .titleGroup {
+    align-items: center;
+    top: 0;
+    gap: 2px;
+  }
+
+  .header[data-view='week'] .viewTitle {
+    order: -1;
+    position: relative;
+    top: 2px;
+    padding-right: 10px;
+  }
+
+  .weekTitleArrow {
+    border-radius: var(--radius-sm);
+    background: var(--surface-bg);
+  }
+
+  .weekTitleArrow:hover {
+    background: var(--surface-bg-strong);
+  }
+
+  /* Group the tabs against a variable desktop backdrop. Match the menu button. */
+  :global(html[data-window-material]) .viewTabs {
+    background: var(--view-switcher-bg, rgba(var(--ink-raw, 44, 40, 33), 0.045));
+  }
+}
+
+/* The arrows around Today page by week. Reveal the one-day adjustments
+   beside the range without shifting its text. Touch keeps both pairs. */
+@media (min-width: 951px) and (hover: hover) and (pointer: fine) {
+  .titleGroup:not(:hover, :focus-within) .weekTitleArrow {
+    opacity: 0;
+  }
+}
+
 /* ≤950px (compact): sidebar goes overlay */
 @media (max-width: 950px) {
+  .header[data-sidebar-collapsed] {
+    --sidebar-collapsed-width: 0px;
+  }
+
   .header {
     grid-template-columns:
       auto minmax(max-content, max-content) minmax(max-content, max-content)

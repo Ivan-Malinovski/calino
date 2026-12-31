@@ -235,6 +235,191 @@ test('desktop title bar clears the header and leaves the calendar in reach at na
   expect(await page.evaluate(() => sessionStorage.getItem('test-window-action'))).toBeNull()
 })
 
+for (const platform of ['web', 'desktop'] as const) {
+  // The web header can use the space occupied by native window controls.
+  const extraSpace = platform === 'web' ? 118 : 0
+
+  test(`${platform} week header keeps day and week navigation in the compact layout`, async ({
+    page,
+  }) => {
+    if (platform === 'desktop') await desktopBridge(page)
+    await page.clock.setFixedTime(new Date(2026, 11, 31, 12))
+    await page.addInitScript(() => {
+      const settings = JSON.parse(localStorage.getItem('calino-settings') ?? '{"state":{}}')
+      Object.assign(settings.state, { firstDayOfWeek: 1, sidebarWidth: 305, todayEnabled: true })
+      localStorage.setItem('calino-settings', JSON.stringify(settings))
+    })
+    await page.setViewportSize({ width: 1280 - extraSpace, height: 840 })
+    await page.goto('/week')
+    const header = page.locator('[data-component="header"]')
+    await expect(header).toBeVisible({ timeout: 20_000 })
+    const title = header.locator('h1')
+    const nextDay = header.locator('[data-component="week-title-next"]')
+    const previousDay = header.locator('[data-component="week-title-previous"]')
+    const trigger = header.locator('[data-component="view-dropdown-trigger"]')
+    const tabs = header.locator('[data-component="view-switcher"]')
+    const today = header.locator('[data-component="today-button"]')
+    if (platform === 'web') {
+      await expect(page.locator('[data-component="title-bar"]')).toHaveCount(0)
+      await expect(header).not.toHaveAttribute('data-window-drag')
+    }
+    await expect(title).toHaveText('Dec 28 – Jan 3')
+    await expect(today).toHaveCSS('height', '32px')
+    await expect(today).toHaveCSS('border-left-width', '1px')
+    await expect(today).toHaveCSS('border-right-width', '1px')
+    await expect(today).toHaveCSS('border-top-width', '0px')
+    await expect(trigger).toHaveText('Week')
+    await expect(tabs).toHaveAttribute('inert', '')
+    // Shrink the gap after the date before shifting the navigator over the sidebar.
+    await page.setViewportSize({ width: 1075, height: 840 })
+    const previous = header.getByRole('button', { name: 'Previous', exact: true })
+    const sidebar = page.locator('[data-component="sidebar"]')
+    await expect(sidebar).toBeVisible()
+    await expect
+      .poll(async () => {
+        const edge = (await sidebar.boundingBox())!
+        const arrow = (await previous.boundingBox())!
+        return Math.abs(arrow.x - (edge.x + edge.width))
+      })
+      .toBeLessThanOrEqual(2)
+    await expect(nextDay).toHaveCSS('opacity', '0')
+    await title.hover()
+    await expect(nextDay).toHaveCSS('opacity', '1')
+    await nextDay.click()
+    await expect(title).toHaveText('Dec 29 – Jan 4')
+    await header.getByRole('button', { name: 'Next', exact: true }).click()
+    await expect(title).toHaveText('Jan 5 – 11')
+    await today.click()
+    await expect(title).toHaveText('Dec 28 – Jan 3')
+    await page.setViewportSize({ width: 959, height: 840 })
+    await page.mouse.move(0, 0)
+    await previousDay.focus()
+    await expect(previousDay).toHaveCSS('opacity', '1')
+    const step = (await nextDay.boundingBox())!
+    const search = (await header.getByRole('button', { name: /search/i }).boundingBox())!
+    expect(step.x + step.width).toBeLessThanOrEqual(search.x)
+    await page.keyboard.press('Enter')
+    await expect(title).toHaveText('Dec 27 – Jan 2')
+    await trigger.click()
+    await header.getByRole('menuitem', { name: '3-day', exact: true }).click()
+    await expect(trigger).toHaveText('3-day')
+    await trigger.click()
+    await header.getByRole('menuitem', { name: 'Agenda', exact: true }).click()
+    await expect(trigger).toHaveText('Agenda')
+    await trigger.click()
+    await header.getByRole('menuitem', { name: /sidebar/i }).click()
+    await trigger.click()
+    await header.getByRole('menuitem', { name: 'Week', exact: true }).click()
+    await page.setViewportSize({ width: 1600, height: 840 })
+    await expect(tabs).not.toHaveAttribute('inert', '')
+    await expect(tabs.getByRole('button', { name: 'Week', exact: true })).toBeVisible()
+  })
+
+  test(`${platform} view tabs use the available width with the sidebar open or collapsed`, async ({
+    page,
+  }) => {
+    if (platform === 'desktop') await desktopBridge(page)
+    await page.clock.setFixedTime(new Date(2027, 3, 29, 12))
+    await page.addInitScript(() => {
+      const settings = JSON.parse(localStorage.getItem('calino-settings') ?? '{"state":{}}')
+      Object.assign(settings.state, {
+        firstDayOfWeek: 1,
+        sidebarWidth: 305,
+        sidebarCollapsed: true,
+        todayEnabled: true,
+      })
+      localStorage.setItem('calino-settings', JSON.stringify(settings))
+    })
+    await page.setViewportSize({ width: 1100 - extraSpace, height: 840 })
+    await page.goto('/month')
+    const header = page.locator('[data-component="header"]')
+    await expect(header).toBeVisible({ timeout: 20_000 })
+    const tabs = header.locator('[data-component="view-switcher"]')
+    const trigger = header.locator('[data-component="view-dropdown-trigger"]')
+    const previous = header.getByRole('button', { name: 'Previous', exact: true })
+    await expect(header.locator('h1')).toHaveText('April')
+    await expect(tabs).toBeVisible()
+    await header.getByRole('button', { name: 'Toggle menu' }).click()
+    await expect(tabs).toBeHidden()
+    await expect(trigger).toBeInViewport()
+    const aligned = (await previous.boundingBox())!.x
+    await page.setViewportSize({ width: 1360 - extraSpace, height: 840 })
+    await expect(tabs).toBeVisible()
+    await expect.poll(async () => (await previous.boundingBox())!.x).toBe(aligned)
+    await tabs.getByRole('button', { name: 'Week', exact: true }).click()
+    await expect(header.locator('[data-component="week-title-next"]')).toBeVisible()
+    await expect(tabs).toBeHidden()
+    await trigger.click()
+    await header.getByRole('menuitem', { name: 'Month', exact: true }).click()
+    await expect(tabs).toBeVisible()
+
+    // Tasks hides the navigator. The extra space becomes available as it closes.
+    await page.setViewportSize({ width: 1220 - extraSpace, height: 840 })
+    await expect(tabs).toBeHidden()
+    await trigger.click()
+    await header.getByRole('menuitem', { name: 'Tasks', exact: true }).click()
+    await expect(tabs).toBeVisible()
+    await tabs.getByRole('button', { name: 'Month', exact: true }).click()
+    await expect(tabs).toBeHidden()
+    await expect.poll(async () => (await previous.boundingBox())!.x).toBe(aligned)
+  })
+
+  test(`${platform} leaves equal space around the end tabs with all views enabled`, async ({
+    page,
+  }) => {
+    if (platform === 'desktop') await desktopBridge(page)
+    await page.addInitScript(() => {
+      const settings = JSON.parse(localStorage.getItem('calino-settings') ?? '{"state":{}}')
+      Object.assign(settings.state, {
+        language: 'de',
+        todayEnabled: true,
+        journalEnabled: true,
+        contactsEnabled: true,
+      })
+      localStorage.setItem('calino-settings', JSON.stringify(settings))
+    })
+    await page.setViewportSize({ width: 1920, height: 900 })
+    await page.goto('/month')
+    const tabs = page.locator('[data-component="view-switcher"]')
+    const contacts = tabs.locator('button[data-view="contacts"]')
+    await expect(tabs).toBeVisible()
+    await expect(contacts).toBeVisible()
+    const insetDifference = () =>
+      tabs.evaluate((strip) => {
+        const bounds = strip.getBoundingClientRect()
+        const buttons = strip.querySelectorAll('button[data-view]')
+        const left = buttons[0].getBoundingClientRect().left - bounds.left
+        const right = bounds.right - buttons[buttons.length - 1].getBoundingClientRect().right
+        return Math.abs(left - right)
+      })
+    await expect.poll(insetDifference).toBeLessThan(1)
+    await contacts.click()
+    await expect(page).toHaveURL(/\/contacts$/)
+    await page.setViewportSize({ width: 1060, height: 900 })
+    await expect(tabs).toBeHidden()
+    await page.setViewportSize({ width: 1920, height: 900 })
+    await expect(tabs).toBeVisible()
+    await expect.poll(insetDifference).toBeLessThan(1)
+  })
+
+  test.describe(`${platform} touch input`, () => {
+    test.use({ hasTouch: true })
+
+    test(`${platform} week header shows the day arrows without hover`, async ({ page }) => {
+      if (platform === 'desktop') await desktopBridge(page)
+      await page.setViewportSize({ width: 1280 - extraSpace, height: 840 })
+      await page.goto('/week')
+      const next = page.locator('[data-component="week-title-next"]')
+      await expect(next).toBeVisible({ timeout: 20_000 })
+      await expect(next).toHaveCSS('opacity', '1')
+      const title = page.locator('[data-component="header"] h1')
+      const initial = await title.innerText()
+      await next.tap()
+      await expect(title).not.toHaveText(initial)
+    })
+  })
+}
+
 test('desktop title bar leaves room for a long localized week title', async ({ page }) => {
   await desktopBridge(page)
   await page.clock.setFixedTime(new Date(2026, 11, 31, 12))
@@ -303,6 +488,23 @@ test('desktop startup is opt-in and defaults to the tray', async ({ page }) => {
   }
   await toggle('login')
   await expect(tray).toBeChecked()
+})
+
+test('desktop view tabs get a subtle background only on translucent windows', async ({ page }) => {
+  await desktopBridge(page)
+  await page.setViewportSize({ width: 1680, height: 900 })
+  await page.goto('/month')
+  const tabs = page.locator('[data-component="view-switcher"]')
+  await expect(tabs).toBeVisible()
+  await expect(tabs).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)')
+  for (const main of ['blur', 'mica']) {
+    await page.evaluate((main) => {
+      localStorage.setItem('calino-window-effects', JSON.stringify({ main, mini: 'solid' }))
+      window.dispatchEvent(new Event('calino-effects-changed'))
+    }, main)
+    await expect(page.locator('html')).toHaveAttribute('data-window-material', main)
+    await expect(tabs).toHaveCSS('background-color', /rgba\(.+, 0\.04\d*\)/)
+  }
 })
 
 test('desktop effects are independent for each window and leave the calendar solid', async ({

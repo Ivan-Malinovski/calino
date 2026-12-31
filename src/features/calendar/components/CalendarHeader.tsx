@@ -177,6 +177,7 @@ export function CalendarHeader({
   // feature toggle changes how many tabs there are). Defaults to the
   // dropdown (safest/most compact) until the first measurement lands.
   const headerRef = useRef<HTMLElement>(null)
+  const spacerRef = useRef<HTMLDivElement>(null)
   const [useDropdownSwitcher, setUseDropdownSwitcher] = useState(true)
   const lastSwitcherMode = useRef(true)
 
@@ -211,12 +212,9 @@ export function CalendarHeader({
     if (isDesktop) header.removeAttribute('data-separate-bar')
     tabsEl.classList.remove(styles.viewTabsCollapsed)
     dropdownEl.classList.add(styles.viewDropdownCollapsed)
-    // Tiny tolerance for sub-pixel rounding — not a safety margin against
-    // real overflow (an exact tie, scrollWidth === clientWidth, is a fit).
-    // The navigator/title grid columns are pinned to their content size (see
-    // .header), so any transient overflow during the reactive measure→decide
-    // gap lands on the switcher itself rather than squeezing them.
-    const fits = header.scrollWidth <= header.clientWidth + (isDesktop ? 0 : 2)
+    // The brand column starts shrinking once the spacer reaches zero.
+    // Collapse the tabs before they push Today out of alignment.
+    const fits = header.scrollWidth <= header.clientWidth && (spacerRef.current?.clientWidth ?? 0) > 0
 
     if (isDesktop && !fits) {
       tabsEl.classList.add(styles.viewTabsCollapsed)
@@ -261,6 +259,13 @@ export function CalendarHeader({
 
     const observer = new ResizeObserver(() => evaluateSwitcherMode())
     observer.observe(header)
+    // The menu and navigator change width during sidebar and view
+    // transitions even when the window stays the same size.
+    for (const control of header.querySelectorAll(
+      `.${styles.hamburger}, .${styles.navigationGroup}, .${styles.titleGroup}`
+    )) {
+      observer.observe(control)
+    }
 
     let cancelled = false
     if (typeof document !== 'undefined' && document.fonts?.ready) {
@@ -291,6 +296,7 @@ export function CalendarHeader({
     contactsEnabled,
     currentView,
     currentDate,
+    weekWindowStart,
     sidebarWidth,
     sidebarCollapsed,
   ])
@@ -430,6 +436,7 @@ export function CalendarHeader({
 
   const visibleViews = useVisibleViews()
   const switcherItems = useSwitcherItems()
+  const dropdownDivider = switcherItems.findIndex((item) => item.kind === 'divider')
   const localizedSwitcherItems = switcherItems.map((item) =>
     item.kind === 'view'
       ? { ...item, label: t(VIEW_LABEL_KEYS[item.view.value], { ns: 'calendar' }) }
@@ -511,8 +518,14 @@ export function CalendarHeader({
   )
 
   // Per-tab hover sub-menu items. Absent entries render as a plain tab.
-  const tabMenus: Partial<Record<ViewType, { label: string; onClick: () => void }[]>> = {
-    week: [{ label: t('views.header.threeDayTab'), onClick: () => handleViewChange('3day') }],
+  const tabMenus: Partial<Record<ViewType, { label: string; onClick: () => void; active?: boolean }[]>> = {
+    week: [
+      {
+        label: t('views.header.threeDayTab'),
+        onClick: () => handleViewChange('3day'),
+        active: currentView === '3day',
+      },
+    ],
     agenda: [
       {
         label: agendaSidebarOpen ? t('views.header.hideSidebar') : t('views.header.sidebarTab'),
@@ -675,7 +688,7 @@ export function CalendarHeader({
       </div>
 
       {/* Spacer. Also hosts the task filter — see #task-header-slot below. */}
-      <div className={styles.spacer} data-window-drag={isDesktop || undefined}>
+      <div ref={spacerRef} className={styles.spacer} data-window-drag={isDesktop || undefined}>
         {/* Portal target for TodoView's project filter — rendered here so it
             sits on the same line as the "Tasks" title instead of TodoView's
             own sub-bar, where it used to crowd the Add button.
@@ -728,6 +741,7 @@ export function CalendarHeader({
         <div
           className={`${styles.viewTabs} ${useDropdownSwitcher ? styles.viewTabsCollapsed : ''}`}
           ref={viewTabsRef}
+          inert={useDropdownSwitcher}
           data-component="view-switcher"
         >
           <div
@@ -856,6 +870,7 @@ export function CalendarHeader({
         <div
           className={`${styles.viewDropdown} ${useDropdownSwitcher ? '' : styles.viewDropdownCollapsed}`}
           ref={viewDropdownRef}
+          inert={!useDropdownSwitcher}
           onMouseEnter={() => {
             // Skip on touch devices — click handles toggle
             if ('ontouchstart' in window) return
@@ -892,7 +907,9 @@ export function CalendarHeader({
               aria-controls="view-dropdown-menu"
               data-component="view-dropdown-trigger"
             >
-              {t(VIEW_LABEL_KEYS[currentView], { ns: 'calendar' })}
+              {currentView === '3day'
+                ? t('views.header.threeDayTab')
+                : t(VIEW_LABEL_KEYS[currentView], { ns: 'calendar' })}
               <svg
                 aria-hidden="true"
                 width="12"
@@ -960,7 +977,9 @@ export function CalendarHeader({
             >
               {visibleViews.map((view, index) => (
                 <React.Fragment key={view.value}>
-                  {index === 4 && <div className={styles.viewDropdownDivider} role="separator" />}
+                  {index > 0 && index === dropdownDivider && (
+                    <div className={styles.viewDropdownDivider} role="separator" />
+                  )}
                   <button
                     className={`${styles.viewDropdownItem} ${currentView === view.value ? styles.viewDropdownItemActive : ''}`}
                     onClick={() => {
@@ -972,6 +991,22 @@ export function CalendarHeader({
                   >
                     {t(VIEW_LABEL_KEYS[view.value], { ns: 'calendar' })}{view.value === 'today' && <TodayBadge />}
                   </button>
+                  {(view.value !== 'agenda' || currentView === 'agenda') &&
+                    tabMenus[view.value]?.map((item) => (
+                      <button
+                        key={item.label}
+                        type="button"
+                        role="menuitem"
+                        className={`${styles.viewDropdownItem} ${item.active ? styles.viewDropdownItemActive : ''}`}
+                        tabIndex={isViewDropdownOpen ? 0 : -1}
+                        onClick={() => {
+                          item.onClick()
+                          setIsViewDropdownOpen(false)
+                        }}
+                      >
+                        {item.label}
+                      </button>
+                    ))}
                 </React.Fragment>
               ))}
             </div>

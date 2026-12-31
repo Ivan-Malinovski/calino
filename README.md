@@ -57,6 +57,8 @@ I have made it as close as possible, as to what I envision the perfect CalDAV no
 
 ### Views
 - **Month, Week, 3-day, Day, Agenda, Year**
+- If there is not enough space for the view tabs, select the current view name to open the view menu.
+- In **Week**, use the arrows next to **Today** to move one week. To move one day, put the pointer over the date range or press **Tab** to show the day arrows. On a touch screen, the day arrows stay visible.
 - Click week numbers to jump straight to that week
 - Click any date to see it in day view
 - Drag events to move them, drag edges to resize

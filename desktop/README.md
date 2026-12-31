@@ -71,6 +71,13 @@ On NVIDIA GPUs, if the window stays blank, start it with
 
 - The window controls are in the calendar header. In Settings or when there
   is too little space, the controls move to a separate title bar.
+- If the view tabs do not fit, select the current view name to open the
+  view menu. To show or hide the Agenda sidebar, first select **Agenda**.
+  Then open the view menu again.
+- In **Week**, use the arrows next to **Today** to move one week.
+  To move one day, put the pointer over the date range or press **Tab**
+  until a day arrow has focus. Select the left or right arrow.
+  On a touch screen, the day arrows stay visible.
 - To move the window, drag an empty part of the header or title bar.
   Double-click the same area to maximize or restore the window.
 - To minimize the window, select **Minimize**. To hide Calino in the system
