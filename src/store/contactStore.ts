@@ -1,4 +1,5 @@
 import { create } from 'zustand'
+import { isWriter } from '@/lib/tabSession'
 import { persist, createJSONStorage } from 'zustand/middleware'
 import { blockCache, cacheStorage, createHydrationGate } from '@/lib/cacheStorage'
 import type { Contact, AddressBook, PendingContactChange } from '@/features/carddav/types'
@@ -248,9 +249,7 @@ export const useContactStore = create<ContactStore>()(
           related: c.related ?? [],
           xmlData: c.xmlData ?? null,
         }))
-        return {
-          // Photos survive: initContactPhotos() copies any still-inline photo
-          // into IndexedDB before the first persist rewrites this blob.
+        const migrated = {
           contacts: migratedContacts,
           addressBooks: state?.addressBooks ?? [],
           pendingChanges: state?.pendingChanges ?? [],
@@ -258,6 +257,20 @@ export const useContactStore = create<ContactStore>()(
           filterAddressBookId: null,
           searchQuery: '',
         }
+        // Zustand immediately persists a migrated snapshot without its inline
+        // photos. Save them before that write, even on a reload or handover
+        // before the deferred integrations mount.
+        if (isWriter()) {
+          const photos = contacts.flatMap(({ id, photo }) =>
+            photo?.startsWith('data:') ? [{ contactId: id, photo }] : []
+          )
+          if (photos.length) {
+            return import('@/lib/contactPhotoStore')
+              .then(({ putPhotos }) => putPhotos(photos))
+              .then(() => migrated)
+          }
+        }
+        return migrated
       },
       partialize: (state) => ({
         // Contacts are the biggest thing we persist, and photos used to be in

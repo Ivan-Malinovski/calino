@@ -1,5 +1,7 @@
+import { findEventById } from '@/lib/events'
 import { visibleTaskRecords } from '@/lib/taskStatus'
 import { planRollingTaskCompletion } from '@/lib/rollingTaskCompletion'
+import { deferEdit, eventChanged, isWriter, requestEditing } from '@/lib/tabSession'
 import { create } from 'zustand'
 import { persist, createJSONStorage } from 'zustand/middleware'
 import {
@@ -528,12 +530,34 @@ const DEFAULT_CALENDAR: Calendar = {
  * let the next sync list everything.
  */
 function dropStaleCursors(): void {
+  if (!isWriter()) return
   if (!isCacheIncomplete('calino-storage')) return
   for (const calendar of getAllCalendars()) {
     if (calendar.syncToken || calendar.ctag) {
       updateCalendar(calendar.id, { syncToken: null, ctag: null })
     }
   }
+}
+
+// A drop or inline edit must still refer to the version the user saw.
+export async function editEventHere(event?: CalendarEvent): Promise<boolean> {
+  if (isWriter()) return true
+  if (!event) return false
+  // Task rows and recurring instances carry view-only fields. Compare the
+  // underlying record, not its presentation in the grid.
+  const id = event.occurrenceMasterId ?? event.id
+  const previous = findEventById(useCalendarStore.getState().events, id)
+  if (!(await requestEditing()) || !isWriter()) return false
+  const current = findEventById(useCalendarStore.getState().events, id)
+  if (
+    !current ||
+    JSON.stringify(current) !== JSON.stringify(previous) ||
+    (event.lastModified && event.lastModified !== current.lastModified)
+  ) {
+    eventChanged()
+    return false
+  }
+  return true
 }
 
 const hydrationGate = createHydrationGate()
@@ -576,6 +600,7 @@ export const useCalendarStore = create<CalendarStore>()(
       journalStartInCompose: false,
 
       addEvent: (rawEvent: CalendarEvent): void => {
+        if (!isWriter()) return
         // Phase 2 (C3) — the same TZID storage invariant `updateEvent`
         // enforces: a TZID item stores naive wall clocks in its own zone. An
         // insert can carry a Z instant just as an update can (the "this and
@@ -651,6 +676,7 @@ export const useCalendarStore = create<CalendarStore>()(
       },
 
       applyEventChanges: (changes: CalendarEventChanges): void => {
+        if (!isWriter()) return
         const upserts = changes.upserts ?? []
         const deleteIds = changes.deleteIds ?? []
         const incomingCategories = changes.categories ?? []
@@ -762,6 +788,7 @@ export const useCalendarStore = create<CalendarStore>()(
       },
 
       updateEvent: (id: string, updates: Partial<CalendarEvent>): void => {
+        if (!isWriter()) return
         const safeUpdates = { ...updates }
         // #112 — `created` is write-once. Sync hands whole parsed events to
         // this action, and a server copy carrying no CREATED parses to
@@ -1027,6 +1054,7 @@ export const useCalendarStore = create<CalendarStore>()(
       },
 
       deleteEvent: (id: string): void => {
+        if (!isWriter()) return
         // Clean up attachments from IndexedDB (fire and forget)
         deleteAttachments(id).catch(() => {})
         // The raw ICS is keyed by resource href, not event id — a local-only
@@ -1179,6 +1207,7 @@ export const useCalendarStore = create<CalendarStore>()(
       },
 
       reorderCalendar: (id: string, overId: string): void => {
+        if (deferEdit(() => get().reorderCalendar(id, overId))) return
         set((state) => {
           const from = state.calendars.findIndex((calendar) => calendar.id === id)
           const to = state.calendars.findIndex((calendar) => calendar.id === overId)
@@ -1197,6 +1226,7 @@ export const useCalendarStore = create<CalendarStore>()(
       },
 
       deleteCalendar: (id: string): void => {
+        if (!isWriter()) return
         // Raw ICS blobs carry the calendar id, so they go in one query rather
         // than per event — which also catches resources no local event maps to.
         deleteRawIcsForCalendar(id).catch(() => {})
@@ -1386,6 +1416,22 @@ export const useCalendarStore = create<CalendarStore>()(
         initialCalendarId?: string,
         initialTaskStartDate?: string
       ): void => {
+        if (
+          deferEdit(() => {
+            if (eventId && !findEventById(get().events, eventId)) return eventChanged()
+            get().openModal(
+              date,
+              endDate,
+              eventId,
+              mode,
+              initialTitle,
+              parentTaskId,
+              initialCalendarId,
+              initialTaskStartDate
+            )
+          })
+        )
+          return
         set({
           isModalOpen: true,
           selectedEventId: eventId ?? null,
@@ -1472,6 +1518,7 @@ export const useCalendarStore = create<CalendarStore>()(
       },
 
       setShowAddCalendar: (show: boolean): void => {
+        if (show && deferEdit(() => get().setShowAddCalendar(true))) return
         set({ showAddCalendar: show })
       },
 
@@ -1484,6 +1531,7 @@ export const useCalendarStore = create<CalendarStore>()(
       },
 
       openJournalModal: (date: string, startInCompose: boolean = false): void => {
+        if (deferEdit(() => get().openJournalModal(date, startInCompose))) return
         set({
           isJournalModalOpen: true,
           journalModalDate: date,

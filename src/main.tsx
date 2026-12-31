@@ -1,3 +1,4 @@
+import { startBrowserTabs } from './lib/tabSession'
 import { markActiveTab } from './lib/tabSignal'
 import { isDesktop } from './features/desktop/tauri'
 
@@ -5,8 +6,7 @@ import { isDesktop } from './features/desktop/tauri'
 // The mini calendar has its own entry point and controls.
 if (isDesktop) void import('./features/desktop/titleBarRoot').then((bar) => bar.mountTitleBar())
 
-// The stores hydrate and may migrate data at module evaluation time. Acquire
-// exclusive ownership BEFORE importing them, not in an effect after mounting.
+// Establish the writer lock or a read-only session before importing any store.
 let acquired = false
 let dismiss: (() => void) | undefined
 let sequence = 0
@@ -42,7 +42,7 @@ async function start(): Promise<void> {
   root.style.removeProperty('color')
   root.style.removeProperty('background')
   await import('./foreground')
-  window.addEventListener('pagehide', markActiveTab(), { once: true })
+  if (!multiTab) window.addEventListener('pagehide', markActiveTab(), { once: true })
 }
 
 // Plain HTTP origins have IndexedDB but no Web Locks. An upgrade cannot
@@ -82,7 +82,25 @@ function acquireDatabaseLock(version?: number): void {
 window.addEventListener('pageshow', (event) => {
   if (event.persisted) location.reload()
 })
-if (navigator.locks) {
+let multiTab = false
+if (
+  navigator.locks &&
+  !isDesktop &&
+  !('Capacitor' in window) &&
+  typeof BroadcastChannel !== 'undefined' &&
+  typeof crypto.randomUUID === 'function'
+) {
+  try {
+    multiTab = true
+    startBrowserTabs(start, () => void notice(true))
+    setTimeout(() => {
+      if (!acquired) void notice()
+    }, 1000)
+  } catch {
+    multiTab = false
+  }
+}
+if (!multiTab && navigator.locks) {
   const waiting = setTimeout(() => void notice(), 250)
   void navigator.locks
     .request('calino-writer', async () => {
@@ -96,7 +114,7 @@ if (navigator.locks) {
       console.error('Unable to start Calino', error)
       void notice(true)
     })
-} else {
+} else if (!multiTab) {
   try {
     acquireDatabaseLock()
   } catch {

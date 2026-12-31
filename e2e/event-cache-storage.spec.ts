@@ -20,15 +20,21 @@ test.describe('Event cache storage', () => {
     await clearState(page)
   })
 
-  for (const fallback of [false, true]) {
+  for (const fallback of ['legacy writer', 'plain HTTP']) {
     test(`a second tab waits and hydrates only after handoff (fallback: ${fallback})`, async ({
       page,
       context,
     }) => {
-      if (fallback)
+      if (fallback === 'plain HTTP')
         await context.addInitScript(() =>
           Object.defineProperty(navigator, 'locks', { value: undefined })
         )
+      else {
+        // A writer from before #375 does not announce a compatible reader protocol.
+        await page.addInitScript(() =>
+          Object.defineProperty(crypto, 'randomUUID', { value: undefined })
+        )
+      }
       await page.goto('/')
       await expect(page.locator('[data-component="calendar-grid"]').first()).toBeVisible()
       const waiting = await context.newPage()

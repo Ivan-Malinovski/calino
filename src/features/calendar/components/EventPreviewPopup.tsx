@@ -1,3 +1,4 @@
+import { isWriter } from '@/lib/tabSession'
 import { completionFeedback } from '../lib/taskFeedback'
 import { type JSX, useRef, useEffect, useState, useCallback, useMemo } from 'react'
 import { createPortal } from 'react-dom'
@@ -20,7 +21,7 @@ import { useReducedMotion } from '@/hooks/useReducedMotion'
 import { useIsMobile } from '@/hooks/useIsMobile'
 import { useSheetSwipeDismiss } from '@/hooks/useSheetSwipeDismiss'
 import { useSettingsStore } from '@/store/settingsStore'
-import { calendarMutesReminders, useCalendarStore } from '@/store/calendarStore'
+import { editEventHere, calendarMutesReminders, useCalendarStore } from '@/store/calendarStore'
 import { useCalDAV } from '@/features/caldav/hooks/useCalDAV'
 import { DeleteDialog } from './DeleteDialog'
 import { RecurrenceDialog } from './RecurrenceDialog'
@@ -258,6 +259,17 @@ export function EventPreviewPopup({
   }
 
   const startEditing = (field: string): void => {
+    if (!isWriter()) {
+      void editEventHere(event).then((ok) => {
+        if (ok) startEditing(field)
+      })
+      return
+    }
+    if (!editingField) {
+      setEditTitle(event.title)
+      setEditDescription(event.description || '')
+      setEditLocation(event.location || '')
+    }
     setEditingField(field)
     // Only initialise date/time if not already set (empty = not yet opened or cancelled).
     // title/location/description are pre-seeded from useState and kept across field switches.
@@ -445,6 +457,7 @@ export function EventPreviewPopup({
   }
 
   const handleDelete = async (): Promise<void> => {
+    if (!isWriter() && !(await editEventHere(event))) return
     if (event.recurrenceId) {
       await performDelete('this')
       return
@@ -771,6 +784,7 @@ export function EventPreviewPopup({
                 ref={popupRef}
                 className={styles.popup}
                 data-component="event-preview"
+                data-tab-busy={!!editingField}
                 data-sheet={isMobile ? '' : undefined}
                 style={
                   adjustedPosition

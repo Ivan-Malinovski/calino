@@ -9,6 +9,7 @@
  * stores have hydrated.
  */
 
+import { isWriter, cacheCommitted, cacheReset } from './tabSession'
 import Dexie, { type EntityTable } from 'dexie'
 import type { StateStorage } from 'zustand/middleware'
 import { reportStorageError, safeLocalStorage } from './storage'
@@ -46,6 +47,23 @@ const inFlight = new Set<Promise<void>>()
 const unsaved = new Set<string>()
 const incomplete = new Set<string>()
 let cleared = false
+let preparing = false
+const lastSaved = new Map<string, string>()
+
+/** The exclusive lock is held, but UI writes stay gated during the final read. */
+export async function prepareWriter(read: () => Promise<void>): Promise<void> {
+  preparing = true
+  try {
+    await read()
+  } finally {
+    preparing = false
+  }
+}
+
+export function cacheStatus(): 'failed' | 'saving' | undefined {
+  if (cleared || unsaved.size || cacheBlocked()) return 'failed'
+  if (queued.size || inFlight.size) return 'saving'
+}
 
 /** Records that IndexedDB has held an entry, so a later failed read is not mistaken for "empty". */
 const markerKey = (name: string): string => `calino-cache-saved:${name}`
@@ -77,6 +95,7 @@ async function put(name: string, value: string): Promise<void> {
   // No `await` once open: the write has to be issued in the caller's task.
   if (!db.isOpen()) await db.open()
   await write(name, value)
+  cacheCommitted(name)
   if (!name.endsWith(':replaced') && safeLocalStorage.getItem(markerKey(name)) === null) {
     safeLocalStorage.setItem(markerKey(name), '1')
   }
@@ -138,6 +157,7 @@ export function cacheBlocked(): boolean {
 function writeLocal(name: string, value: string): void {
   try {
     localStorage.setItem(name, value)
+    cacheCommitted(name)
     unsaved.delete(name)
   } catch (error) {
     unsaved.add(name)
@@ -152,6 +172,7 @@ function flush(): void {
         unsaved.delete(name)
       },
       (error: unknown) => {
+        lastSaved.delete(name)
         unsaved.add(name)
         reportStorageError(name, error)
       }
@@ -164,7 +185,15 @@ function flush(): void {
 
 export const cacheStorage: StateStorage = {
   getItem(name) {
+    lastSaved.delete(name)
+    if (!isWriter() && !preparing) return readCache(name)
     const local = safeLocalStorage.getItem(name)
+    // A previous writer that could not migrate kept using localStorage.
+    // Keep that target on handover. The next cold start can retry migration.
+    if (preparing && local !== null) {
+      targets.set(name, 'local')
+      return local
+    }
     // Stays synchronous without IndexedDB, so hydration does too.
     if (!hasIndexedDb()) {
       if (local === null) return unavailable(name, new Error('IndexedDB unavailable'))
@@ -176,6 +205,7 @@ export const cacheStorage: StateStorage = {
   },
 
   setItem(name, value) {
+    if (!isWriter()) return
     const target = targets.get(name)
     // No target yet means the entry has not been read, so the store still holds
     // its empty defaults.
@@ -184,12 +214,17 @@ export const cacheStorage: StateStorage = {
       writeLocal(name, value)
       return
     }
+    // Navigation and previews can trigger Zustand persistence with identical data.
+    if (lastSaved.get(name) === value) return
+    lastSaved.set(name, value)
     // Every value is a full snapshot, so only the latest of a burst matters.
     if (queued.size === 0) queueMicrotask(flush)
     queued.set(name, value)
   },
 
   removeItem(name) {
+    if (!isWriter()) return
+    lastSaved.delete(name)
     queued.delete(name)
     safeLocalStorage.removeItem(name)
     if (targets.get(name) === 'db') {
@@ -202,7 +237,7 @@ export const cacheStorage: StateStorage = {
 export async function isCacheSaved(name: string): Promise<boolean> {
   flush()
   await Promise.all(inFlight)
-  return !unsaved.has(name)
+  return isWriter() && !unsaved.has(name)
 }
 
 /**
@@ -230,6 +265,7 @@ export async function hasCachedData(): Promise<boolean> {
 
 /** Empties the cache and refuses further writes. The caller reloads the page. */
 export async function clearCacheStorage(): Promise<void> {
+  if (!isWriter()) throw new Error('Editing is active in another tab')
   if (!hasIndexedDb()) {
     if (
       ['calino-storage', 'calino-contacts'].some(
@@ -247,6 +283,7 @@ export async function clearCacheStorage(): Promise<void> {
   try {
     await Promise.all(inFlight)
     await db.entries.clear()
+    cacheReset()
   } catch (error) {
     cleared = false
     throw error

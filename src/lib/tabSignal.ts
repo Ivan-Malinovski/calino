@@ -1,5 +1,5 @@
 // A title marker is advisory only. Ownership always stays with Web Locks / IDB.
-// Never broadcast calendar data or accept a request to release the writer lock.
+// This channel handles the title marker only. Editing uses the separate tab session.
 export function tabSignal(): BroadcastChannel | null {
   try {
     return new BroadcastChannel('calino-writer-location')

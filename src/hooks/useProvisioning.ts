@@ -1,3 +1,4 @@
+import { isWriter, trackTabWork } from '@/lib/tabSession'
 import { useCallback, useRef, useState } from 'react'
 import { classifySyncError } from '@/features/caldav/client/errorMessages'
 import { CalDAVConnectionError } from '@/features/caldav/client/errors'
@@ -28,12 +29,12 @@ export function useProvisioning(apply: Apply) {
   const permanent = useRef(false)
   const run = useCallback(
     async (retry = false) => {
-      if (retry && !pending.current.size) return
+      if (!isWriter() || (retry && !pending.current.size)) return
       const entries = retry ? pending.current : undefined
       // Claim the batch before awaiting so a simultaneous online event cannot
       // start a second provisioning pass.
       pending.current = new Set()
-      const failures = await apply(entries)
+      const failures = await trackTabWork(apply(entries))
       for (const [index, error] of failures) {
         if (temporaryFailure(error)) {
           pending.current.add(index)

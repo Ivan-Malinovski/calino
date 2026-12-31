@@ -1,3 +1,4 @@
+import { deferEdit, eventChanged } from '@/lib/tabSession'
 import { useState, useMemo } from 'react'
 import type { JSX } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -214,6 +215,14 @@ export function ContactDetail({
 
   function startInlineEdit(field: string, currentValue: string) {
     if (readOnly) return
+    if (
+      deferEdit(() => {
+        const current = useContactStore.getState().getContactById(contact.id)
+        if (!current || current.lastModified !== contact.lastModified) return eventChanged()
+        startInlineEdit(field, currentValue)
+      })
+    )
+      return
     setInlineEditing({ field, original: currentValue, value: currentValue })
   }
 
@@ -268,7 +277,7 @@ export function ContactDetail({
     (contact.isGroup && contact.memberUids.length > 0)
 
   return (
-    <div className={styles.detailContent}>
+    <div className={styles.detailContent} data-tab-busy={!!inlineEditing}>
       {/* ─── Hero ─── */}
       <div className={styles.hero}>
         <div className={styles.heroAvatar} style={{ background: color }}>

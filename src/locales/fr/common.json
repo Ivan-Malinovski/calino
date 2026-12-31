@@ -22,6 +22,18 @@
       "restore": "Restaurer",
       "close": "Fermer dans la zone de notification"
     },
+    "tabs": {
+      "draft": "Un brouillon est ouvert dans un autre onglet. Si vous prenez la main, le brouillon reste dans cet onglet.",
+      "busy": "Terminez l’action dans l’autre onglet. Puis réessayez.",
+      "saving": "Calino enregistre ou synchronise les données dans un autre onglet. Réessayez dans un instant.",
+      "failed": "Calino n’a pas pu enregistrer ou charger vos modifications. Vérifiez l’autre onglet avant de continuer.",
+      "unavailable": "L’autre onglet ne répond pas. Ouvrez-le ou fermez-le, puis réessayez.",
+      "changed": "Cet élément a changé dans un autre onglet. Vérifiez la dernière version avant de le modifier.",
+      "take": "Prendre la main ici",
+      "paused": "Votre brouillon est ici. La modification est active dans un autre onglet.",
+      "resume": "Reprendre la modification",
+      "stale": "Cet élément a changé dans un autre onglet. Copiez vos modifications et rouvrez l’élément."
+    },
     "waitingForTab": "Calino est ouvert dans un autre onglet",
     "tabHandoff": "Pour préserver vos modifications, un seul onglet à la fois peut modifier le calendrier. Fermez l’autre onglet pour que le calendrier s’ouvre automatiquement ici.",
     "locateTab": "Repérer l’onglet actif",

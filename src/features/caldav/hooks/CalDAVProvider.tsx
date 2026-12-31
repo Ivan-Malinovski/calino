@@ -1,6 +1,7 @@
 import type { ReactNode, JSX } from 'react'
 import { CalDAVContext } from './calDAVContext'
 import { useCalDAVInstance } from './useCalDAV'
+import { useTabWriter } from '@/hooks/useTabWriter'
 import { useJmapPush } from './useJmapPush'
 
 /**
@@ -16,6 +17,7 @@ import { useJmapPush } from './useJmapPush'
  */
 export function CalDAVProvider({ children }: { children: ReactNode }): JSX.Element {
   const caldav = useCalDAVInstance()
-  useJmapPush(caldav.accounts, caldav.syncAccount)
+  const writer = useTabWriter()
+  useJmapPush(writer ? caldav.accounts : [], caldav.syncAccount)
   return <CalDAVContext.Provider value={caldav}>{children}</CalDAVContext.Provider>
 }

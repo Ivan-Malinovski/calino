@@ -1,3 +1,4 @@
+import { isWriter } from './tabSession'
 import { toast as sonner } from 'sonner'
 import i18n from './i18n'
 import { withBase } from './basePath'
@@ -39,7 +40,7 @@ export function showToast(message: string, options?: ShowToastOptions): void {
     opts.action = {
       label: i18n.t('common:actions.undo'),
       onClick: () => {
-        options.onUndo?.()
+        if (isWriter()) options.onUndo?.()
       },
     }
   } else if (options?.linkText && options.onLinkClick) {

@@ -1,6 +1,9 @@
 import { celebrateTask, completionFeedback } from '../lib/taskFeedback'
 import { statusOf, taskStatusPatch, type TaskStatus } from '@/lib/taskStatus'
 import type { JSX } from 'react'
+import { isWriter, requestEditing, subscribeTab } from '@/lib/tabSession'
+import { useTabWriter } from '@/hooks/useTabWriter'
+import tabStyles from '@/components/TabHandover.module.css'
 import { useState, useMemo, useEffect, useRef, useCallback, useId } from 'react'
 import { motion } from 'framer-motion'
 import { format, parseISO } from 'date-fns'
@@ -418,6 +421,7 @@ export function EventModal(): JSX.Element | null {
   // create drawer) leaves selectedEventId and selectedDate null, and closeModal
   // nulls them again — so on a second no-argument open neither ref changes and
   // the form below would keep the last event's values, including its reminders.
+  const [pausedVersion, setPausedVersion] = useState<string>()
   const wasModalOpen = useRef(false)
   const titleInputRef = useRef<HTMLInputElement>(null)
   // The title input sits in the modal header, above the <form>, so it has to
@@ -586,6 +590,7 @@ export function EventModal(): JSX.Element | null {
       selectedEventId !== lastSelectedEventId.current ||
       selectedDate !== lastSelectedDate.current
     ) {
+      setPausedVersion(undefined)
       lastSelectedEventId.current = selectedEventId
       lastSelectedDate.current = selectedDate
 
@@ -790,6 +795,21 @@ export function EventModal(): JSX.Element | null {
   // any occurrence silently converted the whole series into events, and the
   // due-date/all-day fields were dropped on the way out.
   const existingEventForMode = findEventById(events, selectedEventId)
+  const writer = useTabWriter()
+  // Keep the draft in its original form. Never transfer its contents or
+  // silently submit fields from an older version of the event.
+  useEffect(() => {
+    if (!isModalOpen) return
+    const original = JSON.stringify(
+      findEventById(useCalendarStore.getState().events, selectedEventId)
+    )
+    return subscribeTab(() => {
+      if (!isWriter() && selectedEventId) setPausedVersion(original)
+    })
+  }, [isModalOpen, selectedEventId])
+  const staleDraft =
+    pausedVersion !== undefined && pausedVersion !== JSON.stringify(existingEventForMode)
+
   const eventType = existingEventForMode?.type
 
   // Actions that operate on the event as a whole rather than on a form field.
@@ -1114,6 +1134,7 @@ export function EventModal(): JSX.Element | null {
 
   const handleSubmit = (e: React.FormEvent): void => {
     e.preventDefault()
+    if (!isWriter() || staleDraft) return
 
     // Synchronous re-entrancy guard. The ref is flipped true by `saveEvent`
     // itself, so a submit queued behind an accepted one is dropped rather than
@@ -1177,6 +1198,7 @@ export function EventModal(): JSX.Element | null {
    * close, and the only way to guarantee that is to have no `await` before it.
    */
   const saveEvent = (mode: RecurrenceEditMode): void => {
+    if (!isWriter() || staleDraft) return
     // Defensive guard: also called from `handleRecurrenceDialogConfirm`, which
     // a user can rapid-click just like the form's Save button.
     if (isSavingRef.current) return
@@ -1841,7 +1863,7 @@ export function EventModal(): JSX.Element | null {
   }
 
   const performDelete = async (mode: RecurrenceEditMode): Promise<void> => {
-    if (!selectedEventId) return
+    if (!isWriter() || staleDraft || !selectedEventId) return
     const ok = await deleteRecurringOccurrence({
       mode,
       clickedEventId: selectedEventId,
@@ -1863,6 +1885,8 @@ export function EventModal(): JSX.Element | null {
   }
 
   const canSave =
+    writer &&
+    !staleDraft &&
     !!title.trim() &&
     !isTimeRangeInvalid &&
     !isCurrentCalendarReadOnly &&
@@ -1896,7 +1920,21 @@ export function EventModal(): JSX.Element | null {
             framer's own initial/animate) all fought the drag system in some
             way. A plain CSS transform/opacity on a completely separate
             element can't conflict with anything. */}
-        <div className={styles.modalEntrance} data-component="modal-entrance">
+        {(!writer || staleDraft) && (
+          <div className={tabStyles.draft} data-component="tab-draft" role="status">
+            {t(staleDraft ? 'common:ui.tabs.stale' : 'common:ui.tabs.paused')}
+            {!staleDraft && (
+              <button type="button" onClick={() => void requestEditing()}>
+                {t('common:ui.tabs.resume')}
+              </button>
+            )}
+          </div>
+        )}
+        <div
+          className={styles.modalEntrance}
+          data-component="modal-entrance"
+          inert={!writer && !staleDraft}
+        >
           <div className={styles.modalBand} data-component="modal-band" />
           <div className={styles.sheetDragRegion}>
             <div className={styles.dragHandle} aria-hidden="true" />
@@ -2333,7 +2371,7 @@ export function EventModal(): JSX.Element | null {
             </div>
 
             <div className={styles.modalFooter} data-component="modal-footer">
-              {isEditing && !isCurrentCalendarReadOnly && (
+              {writer && !staleDraft && isEditing && !isCurrentCalendarReadOnly && (
                 <button
                   type="button"
                   className={`${styles.modalDelete} ${confirmDelete ? styles.modalDeleteConfirm : ''}`}
@@ -2349,7 +2387,7 @@ export function EventModal(): JSX.Element | null {
                   <button type="button" className={styles.modalCancel} onClick={animateClose}>
                     {t('common:actions.cancel')}
                   </button>
-                  {eventActions.length > 0 && (
+                  {writer && !staleDraft && eventActions.length > 0 && (
                     <div className={styles.actionsMenuWrap}>
                       <button
                         type="button"

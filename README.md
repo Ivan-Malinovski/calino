@@ -136,6 +136,38 @@ For notification reminders to actually fire reliably, some phone makers (Xiaomi/
 
 ---
 
+## Use Calino in several tabs
+
+Open the same Calino site in two or more tabs or windows. You can show a
+different date and view in each tab. Search for events or open a preview in
+any tab. When you save a change, the other tabs update automatically.
+
+**To edit an event**, open the event or drag it to a new time. Calino moves
+editing to that tab. Only one tab can save changes and sync at a time.
+
+If another tab has an open event or task form, select one of these options.
+
+- Select **Highlight active tab**. Look for **◆ Calino** in the tab bar.
+  Go to that tab to finish the edit.
+- Select **Take over here**. The first tab keeps the draft in memory.
+  Keep that tab open. To continue the draft, go back to it and select
+  **Resume editing**. If the item changed, copy your text before you close
+  the form. Open the latest version and apply your changes.
+- Select **Cancel** to keep browsing.
+
+If Calino is saving or syncing, wait for the operation to finish. Select
+**Try again**. If a tab does not respond, open it and check for unsaved
+changes before you close it.
+
+Use HTTPS or localhost. The browser must support Web Locks and
+BroadcastChannel. If the browser cannot coordinate the tabs, Calino shows
+the waiting screen. Finish your work in the first tab and close it. The next
+tab opens automatically.
+
+Thanks to [SteffeyDev](https://github.com/SteffeyDev) for
+[proposing automatic handover](https://github.com/Ivan-Malinovski/calino/issues/375#issuecomment-8253433352)
+and sharing the [working prototype for live updates](https://github.com/SteffeyDev/calino/commit/f659d1d48dc6c600ff0c0dd12457942e9fde6954).
+
 ## Self-hosting quick start
 
 ```bash

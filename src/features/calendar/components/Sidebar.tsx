@@ -46,6 +46,8 @@ import {
 import { useCalendarStore } from '@/store/calendarStore'
 import { useSettingsStore } from '@/store/settingsStore'
 import { getMonthNames, getNarrowWeekdayLabels } from './weekdayLabels'
+import { useTabWriter } from '@/hooks/useTabWriter'
+import { deferEdit, isWriter, requestEditing } from '@/lib/tabSession'
 import { useCalDAVSyncStore } from '@/store/caldavSyncStore'
 import { useCalDAV } from '@/features/caldav/hooks/useCalDAV'
 import { useUpdateCheck } from '@/hooks/useUpdateCheck'
@@ -163,6 +165,7 @@ export function Sidebar({
   )
   const showAddCalendar = useCalendarStore((state) => state.showAddCalendar)
   const setShowAddCalendar = useCalendarStore((state) => state.setShowAddCalendar)
+  const writer = useTabWriter()
   const globalSyncStatus = useCalDAVSyncStore((state) => state.status)
   const {
     accounts,
@@ -213,6 +216,7 @@ export function Sidebar({
 
   const handleSyncAll = async (): Promise<void> => {
     if (accountIds.length === 0 || isSyncingAll) return
+    if (!isWriter() && !(await requestEditing())) return
     if (globalSyncStatus === 'syncing') {
       showToast(t('views.sidebar.calendarsAlreadySyncing'))
       return
@@ -236,12 +240,12 @@ export function Sidebar({
   }
 
   useEffect(() => {
-    if (hasAutoSyncedCalendars || accountIds.length === 0) return
+    if (!writer || !isWriter() || hasAutoSyncedCalendars || accountIds.length === 0) return
     hasAutoSyncedCalendars = true
     runSyncAll().catch((error) => {
       console.warn('[CalDAV] Automatic calendar sync failed:', error)
     })
-  }, [accountIds.length, runSyncAll])
+  }, [accountIds.length, runSyncAll, writer])
 
   // Initialize miniDate from the store on first render
   useEffect(() => {
@@ -264,6 +268,7 @@ export function Sidebar({
   const effectiveMiniDate = miniDate ?? parseISO(currentDate)
 
   const handleSyncCalendar = async (calendarId: string, accountId?: string): Promise<void> => {
+    if (!isWriter() && !(await requestEditing())) return
     if (!accountId || syncingCalendarId) return
     // Same guard handleSyncAll applies: a per-calendar sync must not overlap a
     // sync-all already in flight for the same account.
@@ -300,7 +305,8 @@ export function Sidebar({
 
   const handleContextMenu = (e: React.MouseEvent, calendarId: string): void => {
     e.preventDefault()
-    setContextMenu({ x: e.clientX, y: e.clientY, calendarId })
+    const menu = { x: e.clientX, y: e.clientY, calendarId }
+    if (!deferEdit(() => setContextMenu(menu))) setContextMenu(menu)
   }
 
   const closeContextMenu = (): void => {
@@ -353,6 +359,7 @@ export function Sidebar({
   }, [])
 
   const handleStartRename = (id: string, name: string): void => {
+    if (deferEdit(() => handleStartRename(id, name))) return
     setEditingId(id)
     setEditName(name)
     setTimeout(() => inputRef.current?.select(), 0)
@@ -589,6 +596,15 @@ export function Sidebar({
                 : sidebarWidth,
         }}
         data-component="sidebar"
+        data-tab-busy={
+          !!(
+            editingId ||
+            showCreateCalendar ||
+            showDeleteCalendar ||
+            showSubscribeCalendar ||
+            settingsCalendarId
+          )
+        }
       >
         {/* Sidebar content — hidden when collapsed via CSS */}
         <div className={styles.sidebarContent}>
@@ -776,7 +792,8 @@ export function Sidebar({
                   className={styles.addCalendarButton}
                   onClick={(e) => {
                     const rect = e.currentTarget.getBoundingClientRect()
-                    setAddCalendarMenu({ x: rect.left, y: rect.bottom + 4 })
+                    const show = () => setAddCalendarMenu({ x: rect.left, y: rect.bottom + 4 })
+                    if (!deferEdit(show)) show()
                   }}
                   title={t('views.sidebar.addCalendar')}
                   aria-label={t('views.sidebar.addCalendar')}
@@ -859,6 +876,7 @@ export function Sidebar({
                               data-component="calendar-color-dot"
                               onClick={(event) => {
                                 event.preventDefault()
+                                if (deferEdit(() => setColorPickerCalendarId(calendar.id))) return
                                 setColorPickerCalendarId((current) =>
                                   current === calendar.id ? null : calendar.id
                                 )

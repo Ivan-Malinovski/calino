@@ -1,3 +1,4 @@
+import { isWriter } from '@/lib/tabSession'
 import { useTaskHolds } from '../hooks/useTaskRows'
 import { isClosed } from '@/lib/taskStatus'
 import type { CSSProperties, JSX } from 'react'
@@ -58,7 +59,7 @@ import {
 import { taskStartDayForDueDay } from '@/lib/taskScheduling'
 import { useTranslation } from 'react-i18next'
 import i18n from '@/lib/i18n'
-import { useCalendarStore } from '@/store/calendarStore'
+import { editEventHere, useCalendarStore } from '@/store/calendarStore'
 import { useSettingsStore } from '@/store/settingsStore'
 import { getWeekdayLabels } from './weekdayLabels'
 import { useCalDAV } from '@/features/caldav/hooks/useCalDAV'
@@ -471,6 +472,7 @@ export function CalendarGrid(): JSX.Element {
     setDraggingWeekPill(false)
 
     if (!over) return
+    if (!isWriter() && !(await editEventHere(draggedEventRef.current ?? undefined))) return
 
     const droppableId = String(over.id)
     const isWeekPill = String(active.id).endsWith('::weektask')

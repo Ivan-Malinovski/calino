@@ -1,3 +1,4 @@
+import { deferEdit } from '@/lib/tabSession'
 import type { JSX } from 'react'
 import { useNavigate } from 'react-router'
 import { useTranslation } from 'react-i18next'
@@ -34,7 +35,10 @@ export function QuickSettingsPanel({
   const hideCompletedTasksInMonthView = useSettingsStore(
     (state) => state.hideCompletedTasksInMonthView
   )
-  const updateSettings = useSettingsStore((state) => state.updateSettings)
+  const update = useSettingsStore((state) => state.updateSettings)
+  const updateSettings: typeof update = (changes) => {
+    if (!deferEdit(() => update(changes))) update(changes)
+  }
   const canLock = useConfigStore(
     (state) => state.hasPreconfiguredAccounts && state.config?.credentialMode !== 'plaintext'
   )
@@ -116,7 +120,9 @@ export function QuickSettingsPanel({
             {canLock && (
               <button
                 className={styles.quickSettingsLock}
-                onClick={() => lock()}
+                onClick={() => {
+                  if (!deferEdit(() => void lock())) void lock()
+                }}
                 aria-label={t('surface.lockCalino')}
                 title={t('surface.lock')}
               >

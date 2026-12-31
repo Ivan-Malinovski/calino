@@ -1,3 +1,4 @@
+import { isWriter } from '@/lib/tabSession'
 import { useEventContentHeights } from '../hooks/useEventContentHeights'
 import { type JSX } from 'react'
 import { useMemo, useState, useCallback, useRef, useLayoutEffect, useEffect } from 'react'
@@ -18,7 +19,7 @@ import {
   type DragStartEvent,
 } from '@dnd-kit/core'
 import { format, parseISO, addDays, addMinutes } from 'date-fns'
-import { useCalendarStore, getTasksForDay } from '@/store/calendarStore'
+import { editEventHere, useCalendarStore, getTasksForDay } from '@/store/calendarStore'
 import { useTranslation } from 'react-i18next'
 import i18n, { currentLanguage } from '@/lib/i18n'
 import { HomeZoneLabel } from './HomeZoneLabel'
@@ -580,6 +581,7 @@ export function DayView({
     setDropPreview(null)
 
     if (!over) return
+    if (!isWriter() && !(await editEventHere(events.find((e) => e.id === active.id)))) return
 
     const droppableId = String(over.id)
 

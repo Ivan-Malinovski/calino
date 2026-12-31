@@ -11,7 +11,8 @@ import { useTranslation } from 'react-i18next'
 import { formatEventTime, toEventInstant } from '@/lib/datetime'
 import { formatHome, formatMovedInstant, homeTimezone, useHomeTimezone } from '@/lib/homeTimezone'
 import { useDraggable } from '@dnd-kit/core'
-import { useCalendarStore } from '@/store/calendarStore'
+import { isWriter } from '@/lib/tabSession'
+import { editEventHere, useCalendarStore } from '@/store/calendarStore'
 import { useSettingsStore } from '@/store/settingsStore'
 import { useCalDAV } from '@/features/caldav/hooks/useCalDAV'
 import { ContextMenu } from '@/components/common/ContextMenu'
@@ -433,6 +434,7 @@ export const EventCard = React.memo(function EventCard({
     }
 
     const startEndTime = resizeStartEnd.current.getTime()
+    let pendingEnd: string | undefined
 
     const handleResizeMove = (moveEvent: PointerEvent): void => {
       if (resizeStartY.current === null || resizeStartEnd.current === null) return
@@ -451,11 +453,12 @@ export const EventCard = React.memo(function EventCard({
       if (newEnd > toEventInstant(event.start, event.timezone)) {
         // Keep the stored shape (floating, UTC or TZID) so DTEND is written
         // in the same form as DTSTART.
-        updateEvent(event.id, { end: formatMovedInstant(event.end, event.timezone, newEnd) })
+        pendingEnd = formatMovedInstant(event.end, event.timezone, newEnd)
+        if (isWriter()) updateEvent(event.id, { end: pendingEnd })
       }
     }
 
-    const handleResizeEnd = (): void => {
+    const handleResizeEnd = async (): Promise<void> => {
       setIsResizing(false)
       resizeStartY.current = null
       resizeStartEnd.current = null
@@ -464,6 +467,12 @@ export const EventCard = React.memo(function EventCard({
       document.removeEventListener('pointercancel', handleResizeEnd)
       handleResizeMoveRef.current = null
       handleResizeEndRef.current = null
+
+      // A browsing tab keeps the proposed end local until the gesture is complete.
+      if (!isWriter()) {
+        if (!pendingEnd || !(await editEventHere(event))) return
+        updateEvent(event.id, { end: pendingEnd })
+      }
 
       // The pointer moves only touched the store; send the result once.
       const saved = useCalendarStore.getState().events.find((item) => item.id === event.id)
@@ -560,6 +569,7 @@ export const EventCard = React.memo(function EventCard({
         data-category-sketch={!dotMode && categoryAppearance.sketch ? 'true' : undefined}
         data-event-card
         data-component="event-card"
+        data-tab-busy={isResizing || isCurrentDragging}
         role="button"
         tabIndex={0}
         aria-label={

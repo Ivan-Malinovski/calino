@@ -1,3 +1,5 @@
+import { isWriter } from '@/lib/tabSession'
+import { editEventHere } from '@/store/calendarStore'
 import type { CalendarEvent, TaskOccurrencePlan } from '@/types'
 import { safeCalDAVUpdate } from '@/lib/caldavHelpers'
 import { offerRollingCompletion } from '@/lib/rollingCompletionPrompt'
@@ -35,6 +37,7 @@ export async function completeTaskAndSync(
   completed: boolean,
   deps: TaskCompletionDeps
 ): Promise<void> {
+  if (!isWriter() && !(await editEventHere(task))) return
   if (task.taskStatus === 'CANCELLED') completed = false
   const occurrenceTarget = task.occurrenceStart
     ? { masterId: task.id, occurrenceStart: task.occurrenceStart }

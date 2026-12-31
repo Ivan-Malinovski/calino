@@ -1,3 +1,4 @@
+import { deferEdit } from '@/lib/tabSession'
 import type { JSX } from 'react'
 import { useEffect, useRef } from 'react'
 import { useContextMenuStore } from '@/store/contextMenuStore'
@@ -103,7 +104,15 @@ function ContextMenuInstance({ x, y, items, onClose, menuId }: ContextMenuProps)
           data-component={item.dataComponent}
           onClick={(e) => {
             e.stopPropagation()
-            item.onClick(e.currentTarget)
+            const button = e.currentTarget
+            if (
+              deferEdit(() => {
+                if (button.isConnected) item.onClick(button)
+                requestClose()
+              })
+            )
+              return
+            item.onClick(button)
             requestClose()
           }}
         >

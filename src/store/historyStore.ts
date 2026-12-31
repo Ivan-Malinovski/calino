@@ -1,3 +1,4 @@
+import { isWriter } from '@/lib/tabSession'
 import { create } from 'zustand'
 import type { CalendarEvent, Calendar } from '@/types'
 import { useCalendarStore } from './calendarStore'
@@ -96,7 +97,7 @@ export const useHistoryStore = create<HistoryState>((set, get) => ({
 // store (without a `subscribe`) don't blow up.
 if (typeof useCalendarStore.subscribe === 'function') {
   useCalendarStore.subscribe((state, prevState) => {
-    if (useHistoryStore.getState().isApplying) return
+    if (!isWriter() || useHistoryStore.getState().isApplying) return
     const eventsChanged = state.events !== prevState.events
     const calendarsChanged = state.calendars !== prevState.calendars
     if (!eventsChanged && !calendarsChanged) return

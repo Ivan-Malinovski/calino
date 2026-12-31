@@ -22,6 +22,18 @@
       "restore": "Restaurar",
       "close": "Cerrar en la bandeja del sistema"
     },
+    "tabs": {
+      "draft": "Hay un borrador abierto en otra pestaña. Si tomas el control, el borrador se quedará allí.",
+      "busy": "Termina la acción en la otra pestaña. Vuelve a intentarlo.",
+      "saving": "Calino está guardando o sincronizando en otra pestaña. Inténtalo de nuevo en un momento.",
+      "failed": "Calino no pudo guardar o cargar tus cambios. Revisa la otra pestaña antes de continuar.",
+      "unavailable": "La otra pestaña no responde. Ábrela o ciérrala y vuelve a intentarlo.",
+      "changed": "Este elemento cambió en otra pestaña. Comprueba la última versión antes de editarlo.",
+      "take": "Editar aquí",
+      "paused": "Tu borrador está aquí. La edición está activa en otra pestaña.",
+      "resume": "Reanudar edición",
+      "stale": "Este elemento cambió en otra pestaña. Copia tus cambios y vuelve a abrirlo."
+    },
     "waitingForTab": "Calino está abierto en otra pestaña",
     "tabHandoff": "Para proteger tus cambios, solo puedes editar el calendario en una pestaña a la vez. Cierra la otra y el calendario se abrirá aquí automáticamente.",
     "locateTab": "Resaltar pestaña activa",

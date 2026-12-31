@@ -2,6 +2,7 @@ import {
   contactSyncs as inFlightSyncs,
   selectedCollections,
 } from '@/features/caldav/sync/collectionSelection'
+import { isWriter, trackTabWork } from '@/lib/tabSession'
 import { useState, useCallback, useEffect } from 'react'
 import type { AddressBook, Contact, CardDAVSyncState, PendingContactChange } from '../types'
 import type { PendingDeleteSnapshot } from '@/lib/deleteContactWithUndo'
@@ -596,8 +597,9 @@ export function useCardDAV(): UseCardDAVReturn {
    */
   const syncAccount = useCallback(
     (accountId: string): Promise<void> => {
+      if (!isWriter()) return Promise.resolve()
       const start = (): Promise<void> => {
-        const run = runSync(accountId).finally(() => {
+        const run = trackTabWork(runSync(accountId)).finally(() => {
           inFlightSyncs.delete(accountId)
         })
         inFlightSyncs.set(accountId, run)
@@ -635,7 +637,7 @@ export function useCardDAV(): UseCardDAVReturn {
         }
       }
     }
-    syncAllAccounts()
+    if (isWriter()) void trackTabWork(syncAllAccounts())
   }, []) // eslint-disable-line react-hooks/exhaustive-deps
 
   return {

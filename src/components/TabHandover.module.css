@@ -1,0 +1,69 @@
+.card {
+  width: min(336px, calc(100vw - 24px));
+  max-height: calc(100dvh - 24px);
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  color: var(--ink);
+  background: var(--modal-bg, var(--panel));
+  box-shadow: 0 8px 36px rgba(0, 0, 0, 0.16);
+  font: inherit;
+  font-size: 14px;
+}
+
+.card::backdrop {
+  background: rgba(0, 0, 0, 0.08);
+}
+
+.card section {
+  padding: 16px;
+}
+.card p {
+  margin: 0 0 6px;
+}
+.card footer {
+  display: flex;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 12px;
+}
+.card button,
+.draft button {
+  padding: 8px 12px;
+  color: var(--ink);
+  background: transparent;
+  border-radius: 8px;
+  border: 1px solid var(--line);
+  cursor: pointer;
+  font: inherit;
+}
+.card .locate {
+  border: 0;
+  padding: 5px 0;
+  color: var(--ink-2);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  font-size: 13px;
+}
+.card .primary,
+.draft button {
+  background: color-mix(in srgb, var(--accent) 78%, black);
+  color: white;
+  font-weight: 500;
+}
+.card button:hover,
+.draft button:hover {
+  filter: brightness(0.9);
+}
+.draft {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 12px 16px;
+  font-size: 14px;
+  color: var(--ink);
+  background: color-mix(in srgb, var(--accent) 10%, var(--modal-bg, var(--panel)));
+}

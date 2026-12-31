@@ -1,3 +1,5 @@
+import { useTabWriter } from '@/hooks/useTabWriter'
+import { isWriter, trackTabWork } from '@/lib/tabSession'
 import { useProvisioning } from '@/hooks/useProvisioning'
 import { useState, useCallback, useEffect } from 'react'
 import { createUuid } from '@/lib/uuid'
@@ -66,6 +68,7 @@ function isDue(subscription: WebcalSubscription): boolean {
 }
 
 export function useWebcalSubscriptions(): UseWebcalSubscriptionsReturn {
+  const writer = useTabWriter()
   const [subscriptions, setSubscriptions] = useState<WebcalSubscription[]>([])
 
   const storeAddCalendar = useCalendarStore(selectAddCalendar)
@@ -79,7 +82,7 @@ export function useWebcalSubscriptions(): UseWebcalSubscriptionsReturn {
     // A CalDAV sync can add or remove server-held subscriptions on its own.
     window.addEventListener(WEBCAL_SUBSCRIPTIONS_CHANGED, reload)
     return () => window.removeEventListener(WEBCAL_SUBSCRIPTIONS_CHANGED, reload)
-  }, [])
+  }, [writer])
 
   const addSubscription = useCallback(
     async (options: AddWebcalSubscriptionOptions): Promise<WebcalSubscription> => {
@@ -287,11 +290,12 @@ export function useWebcalSubscriptions(): UseWebcalSubscriptionsReturn {
 
   // Background refresh — checks periodically which subscriptions are due.
   useEffect(() => {
+    if (!writer) return
     const interval = setInterval(() => {
-      syncAll({ silent: true })
+      if (isWriter()) void trackTabWork(syncAll({ silent: true }))
     }, DUE_CHECK_INTERVAL_MS)
     return () => clearInterval(interval)
-  }, [syncAll])
+  }, [syncAll, writer])
 
   // Auto-subscribe to preconfigured webcal feeds (calino.config.json) once
   // the master password unlocks them — mirrors useCalDAV.ts's CalDAV
@@ -336,10 +340,10 @@ export function useWebcalSubscriptions(): UseWebcalSubscriptionsReturn {
   } = useProvisioning(applyFeeds)
 
   useEffect(() => {
-    if (!isUnlocked || !hasPreconfiguredWebcal || webcalAutoConnectDone) return
+    if (!writer || !isUnlocked || !hasPreconfiguredWebcal || webcalAutoConnectDone) return
     webcalAutoConnectDone = true
     void start()
-  }, [start, isUnlocked, hasPreconfiguredWebcal])
+  }, [start, isUnlocked, hasPreconfiguredWebcal, writer])
 
   return {
     subscriptions,

@@ -8,6 +8,7 @@
  * plain field.
  */
 
+import { beginTabWork, cacheCommitted, isWriter, trackTabWork } from './tabSession'
 import { useContactStore } from '@/store/contactStore'
 import { getAllPhotos, putPhotos, deletePhotos } from '@/lib/contactPhotoStore'
 
@@ -27,6 +28,9 @@ function isInline(photo: string | null | undefined): photo is string {
  * Mirror the current contacts into IndexedDB, writing only what changed.
  */
 function persistChanges(): void {
+  // The subscription outlives the writer role. A freshly reloaded snapshot
+  // has null photos until restoreContactPhotos finishes.
+  if (!isWriter()) return
   const { contacts } = useContactStore.getState()
   // The store also holds search/selection state; those updates can't touch photos.
   if (contacts === lastContacts) return
@@ -48,8 +52,10 @@ function persistChanges(): void {
   const removed = [...known.keys()].filter((id) => !seen.has(id))
   for (const id of removed) known.delete(id)
 
-  if (changed.length > 0) putPhotos(changed).catch(() => {})
-  if (removed.length > 0) deletePhotos(removed).catch(() => {})
+  // A photo-only change does not change the serialized contact list.
+  const committed = () => cacheCommitted('calino-contacts')
+  if (changed.length > 0) void trackTabWork(putPhotos(changed)).then(committed, () => {})
+  if (removed.length > 0) void trackTabWork(deletePhotos(removed)).then(committed, () => {})
 }
 
 /**
@@ -57,8 +63,9 @@ function persistChanges(): void {
  * Safe to call more than once; only the first call does anything.
  */
 export async function initContactPhotos(): Promise<void> {
-  if (started) return
+  if (started || !isWriter()) return
   started = true
+  const finish = beginTabWork()
 
   try {
     // A blob written before photos moved to IndexedDB still carries them. Copy
@@ -68,27 +75,36 @@ export async function initContactPhotos(): Promise<void> {
       .contacts.flatMap((c) => (isInline(c.photo) ? [{ contactId: c.id, photo: c.photo }] : []))
     if (rescued.length > 0) await putPhotos(rescued)
 
-    const stored = await getAllPhotos()
-
-    useContactStore.setState((state) => ({
-      contacts: state.contacts.map((contact) => {
-        // Only fill gaps: a CardDAV sync may have landed a fresher photo while
-        // the read above was in flight, and that one wins.
-        if (contact.photo) return contact
-        const photo = stored.get(contact.id)
-        return photo ? { ...contact, photo } : contact
-      }),
-    }))
-
-    lastContacts = useContactStore.getState().contacts
-    for (const contact of useContactStore.getState().contacts) {
-      if (isInline(contact.photo)) known.set(contact.id, contact.photo)
-    }
+    await restoreContactPhotos()
   } catch {
     // A failed hydrate shouldn't stop us tracking changes from here on.
+  } finally {
+    finish()
   }
 
   // Subscribing only after hydration matters: run the diff against a store whose
   // photos are all still null and it would delete every stored photo.
   useContactStore.subscribe(persistChanges)
+}
+
+/** Rebuild the photo baseline on each refresh, including the final one under the lock. */
+export async function restoreContactPhotos(): Promise<void> {
+  known.clear()
+  if (!useContactStore.getState().contacts.length) return
+  const stored = await getAllPhotos()
+
+  useContactStore.setState((state) => ({
+    contacts: state.contacts.map((contact) => {
+      // Only fill gaps: a CardDAV sync may have landed a fresher photo while
+      // the read above was in flight, and that one wins.
+      if (contact.photo) return contact
+      const photo = stored.get(contact.id)
+      return photo ? { ...contact, photo } : contact
+    }),
+  }))
+
+  lastContacts = useContactStore.getState().contacts
+  for (const contact of useContactStore.getState().contacts) {
+    if (isInline(contact.photo)) known.set(contact.id, contact.photo)
+  }
 }

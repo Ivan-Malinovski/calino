@@ -5,9 +5,21 @@ recoverability, not how often a user will hit the problem.
 
 ## Remediation on this branch
 
-- Foreground tabs wait for exclusive ownership before importing either store.
-  Web Locks and the plain-HTTP IndexedDB fallback both have two-tab handoff
-  tests in `e2e/event-cache-storage.spec.ts`.
+- The original foreground lock now supports [multiple tabs](../README.md#use-calino-in-several-tabs)
+  on compatible browsers (#375). A reader loads the saved cache without
+  migrating it. A broadcast reports a committed change and contains no event
+  or contact data. A handover waits for the writer to finish its work and
+  release the Web Lock. The next writer reloads both caches under the lock
+  before it applies the edit. A timeout cannot grant write access. See
+  `e2e/tab-handover.spec.ts` and the delayed PUT in `e2e/all-day-drag.spec.ts`.
+  Plain HTTP and older writers retain the waiting screen. See
+  `e2e/event-cache-storage.spec.ts`.
+- Contact photos live in a separate IndexedDB database. A writer must save
+  inline photos before it replaces an older contact list. During a refresh,
+  the reader restores the photos before it can accept edits. Only the writer
+  can interpret a missing photo as a deletion. See the migration and handover
+  tests in `src/store/__tests__/contactStore.persist.test.ts` and
+  `e2e/tab-handover.spec.ts`.
 - Calendar replay identifies a specific queued edit, not just an event. A
   replacement inherits its predecessor’s confirmed resource version, not its
   content. `e2e/sync-queue.spec.ts` holds the first PUT open while editing.

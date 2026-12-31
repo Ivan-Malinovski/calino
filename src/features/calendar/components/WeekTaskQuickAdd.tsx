@@ -1,3 +1,4 @@
+import { deferEdit } from '@/lib/tabSession'
 import type { JSX, KeyboardEvent } from 'react'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -27,7 +28,10 @@ export function WeekTaskQuickAdd({ onAdd, onOpenForm }: WeekTaskQuickAddProps): 
   const onDraftKeyDown = (e: KeyboardEvent<HTMLInputElement>): void => {
     if (e.key === 'Enter' && !e.nativeEvent.isComposing) {
       e.preventDefault()
-      if (onAdd(draft)) setDraft('')
+      const submit = () => {
+        if (onAdd(draft)) setDraft('')
+      }
+      if (!deferEdit(submit)) submit()
     } else if (e.key === 'Escape') {
       e.stopPropagation()
       closeAdd()
@@ -69,8 +73,11 @@ export function WeekTaskQuickAdd({ onAdd, onOpenForm }: WeekTaskQuickAddProps): 
             // Keep focus in the field so its blur does not close it first.
             onMouseDown={(e) => e.preventDefault()}
             onClick={() => {
-              onOpenForm(draft.trim() || undefined)
-              closeAdd()
+              const show = () => {
+                onOpenForm(draft.trim() || undefined)
+                closeAdd()
+              }
+              if (!deferEdit(show)) show()
             }}
             aria-label={t('views.week.addWeekTaskDetails')}
             title={t('views.week.addWeekTaskDetails')}
