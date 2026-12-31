@@ -180,11 +180,13 @@
     "overdueTaskBadge": {
       "label": "기한 지난 할 일 배지",
       "desc": "기한이 지난 할 일이 있으면 앱 아이콘에 배지를 표시해요."
-    },
-    "rollingTaskCompletion": {
-      "label": "모바일 동기화용 순차 완료",
-      "desc": "반복되는 할 일을 완료하면 다음 날짜로 옮기고 완료된 회차는 별도의 할 일로 저장해요. DAVx⁵/OpenTasks, Tasks.org, Apple Reminders와 양방향 동기화할 때 필요해요."
     }
+  },
+  "rollingTaskCompletion": {
+    "label": "모바일 동기화용 순차 완료",
+    "desc": "반복되는 할 일을 완료하면 다음 날짜로 옮기고 완료된 회차는 별도의 할 일로 저장해요. DAVx⁵/OpenTasks, Tasks.org, Apple Reminders와 양방향 동기화할 때 필요해요.",
+    "learnMore": "자세히 보기",
+    "location": "사이드바에서 연결된 캘린더를 마우스 오른쪽 버튼으로 클릭한 다음 ‘{{settings}}’을 선택하세요."
   },
   "calendar": {
     "title": "캘린더",

@@ -126,6 +126,7 @@ export function Sidebar({
     x: number
     y: number
     calendarId: string
+    trigger: HTMLInputElement | null
   } | null>(null)
   const [showSubscribeCalendar, setShowSubscribeCalendar] = useState(false)
   const [addCalendarMenu, setAddCalendarMenu] = useState<{ x: number; y: number } | null>(null)
@@ -176,6 +177,12 @@ export function Sidebar({
   } = useCalDAV()
   const { addSubscription, updateSubscription } = useWebcalSubscriptions()
   const navigate = useNavigate()
+
+  const settingsCalendar = settingsCalendarId
+    ? calendars.find((calendar) => calendar.id === settingsCalendarId)
+    : undefined
+  // Sync can remove the open calendar. Forget its id so rediscovery won't reopen Settings.
+  if (settingsCalendarId && !settingsCalendar) setSettingsCalendarId(null)
 
   const accountIds = useMemo(
     () => [
@@ -303,9 +310,14 @@ export function Sidebar({
     }
   }
 
-  const handleContextMenu = (e: React.MouseEvent, calendarId: string): void => {
+  const handleContextMenu = (e: React.MouseEvent<HTMLLabelElement>, calendarId: string): void => {
     e.preventDefault()
-    setContextMenu({ x: e.clientX, y: e.clientY, calendarId })
+    setContextMenu({
+      x: e.clientX,
+      y: e.clientY,
+      calendarId,
+      trigger: e.currentTarget.querySelector('input[type="checkbox"]'),
+    })
   }
 
   const closeContextMenu = (): void => {
@@ -603,7 +615,7 @@ export function Sidebar({
             showCreateCalendar ||
             showDeleteCalendar ||
             showSubscribeCalendar ||
-            settingsCalendarId
+            settingsCalendar
           )
         }
       >
@@ -1134,8 +1146,8 @@ export function Sidebar({
               document.body
             )}
           <EditCalendarSettingsModal
-            isOpen={!!settingsCalendarId}
-            calendarId={settingsCalendarId || ''}
+            isOpen={!!settingsCalendar}
+            calendarId={settingsCalendar?.id ?? ''}
             onClose={() => setSettingsCalendarId(null)}
           />
           <CreateCalendarModal
@@ -1263,6 +1275,8 @@ export function Sidebar({
                           onClick: () => {
                             const calendar = calendars.find((c) => c.id === contextMenu.calendarId)
                             if (calendar) {
+                              // The menu unmounts. Let the dialog restore focus to the calendar.
+                              contextMenu.trigger?.focus({ preventScroll: true })
                               setSettingsCalendarId(calendar.id)
                             }
                             closeContextMenu()

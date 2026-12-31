@@ -86,6 +86,7 @@
   font-weight: 600;
   color: var(--color-text-primary, #202124);
   margin: 0;
+  overflow-wrap: anywhere;
 }
 
 .modalClose {
@@ -158,6 +159,10 @@
   color: var(--color-text-secondary, #5f6368);
 }
 
+.formHint a {
+  color: var(--accent-strong, var(--color-accent));
+}
+
 .muteRow {
   display: flex;
   align-items: center;
@@ -170,10 +175,16 @@
 }
 
 .muteRow input {
+  flex-shrink: 0;
   width: 16px;
   height: 16px;
   margin: 0;
   accent-color: var(--accent-strong, var(--color-accent));
+}
+
+.muteRow input:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
 }
 
 .formWarn {
@@ -244,7 +255,13 @@
   min-width: 130px;
 }
 
-.buttonPrimary:hover {
+.buttonDone {
+  background: var(--accent-strong, var(--color-accent));
+  color: var(--accent-contrast, var(--color-bg));
+}
+
+.buttonPrimary:hover,
+.buttonDone:hover {
   background: var(--color-accent-hover);
 }
 

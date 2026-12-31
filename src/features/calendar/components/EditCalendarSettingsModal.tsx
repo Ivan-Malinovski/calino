@@ -17,63 +17,77 @@ export function EditCalendarSettingsModal({
   onClose,
   calendarId,
 }: EditCalendarSettingsModalProps): JSX.Element | null {
-  const { t } = useTranslation(['calendar', 'settings'])
-  const calendars = useCalendarStore((state) => state.calendars)
+  const { t } = useTranslation(['calendar', 'settings', 'common'])
+  const calendar = useCalendarStore((state) => state.calendars.find((c) => c.id === calendarId))
   const updateCalendar = useCalendarStore((state) => state.updateCalendar)
   const dialogRef = useRef<HTMLDivElement>(null)
-  
-  const calendar = calendars.find((c) => c.id === calendarId)
-  useModalDismiss(dialogRef, isOpen, onClose)
+  useModalDismiss(dialogRef, isOpen && !!calendar, onClose)
 
   if (!isOpen || !calendar) return null
 
-  const isRolling = calendar.taskCompletionMode === 'rolling'
-
   return createPortal(
-    <div className={styles.overlay}>
+    <div
+      className={styles.modal}
+      onClick={(event) => {
+        if (event.target === event.currentTarget) onClose()
+      }}
+    >
       <div
-        className={styles.modal}
+        className={styles.modalContent}
         ref={dialogRef}
         role="dialog"
+        aria-modal="true"
         aria-labelledby="calendar-settings-title"
       >
-        <div className={styles.header}>
-          <h2 id="calendar-settings-title" className={styles.title}>
-            {t('views.sidebar.calendarSettings', { defaultValue: 'Calendar Settings' })}
+        <div className={styles.modalHeader}>
+          <h2 id="calendar-settings-title" className={styles.modalTitle}>
+            {t('views.sidebar.calendarSettings')} — {calendar.name}
           </h2>
-          <button className={styles.closeBtn} onClick={onClose} aria-label={t('common:actions.close')}>
-            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-              <path d="M6 18L18 6M6 6l12 12" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
-            </svg>
+          <button
+            type="button"
+            className={styles.modalClose}
+            onClick={onClose}
+            aria-label={t('common:actions.close')}
+          >
+            ✕
           </button>
         </div>
 
-        <div className={styles.content}>
-          <div className={styles.field}>
-            <label className={styles.label}>
-              {t('settings:tasks.rollingTaskCompletion.label', { defaultValue: 'Rolling completion for mobile sync' })}
-            </label>
-            <div className={styles.hint}>
-              {t('settings:tasks.rollingTaskCompletion.desc', { defaultValue: 'Move a recurring task to its next date and save each completed occurrence as its own task. Required for two-way sync with DAVx⁵/OpenTasks, Tasks.org, and Apple Reminders.' })}
-              {' '}
-              <a href="https://github.com/Ivan-Malinovski/calino/blob/main/docs/RECURRING_TASKS.md" target="_blank" rel="noreferrer" className={styles.link}>
-                {t('common:actions.learnMore', { defaultValue: 'Learn more' })}
-              </a>
-            </div>
-            <label className={styles.toggleRow}>
-              <input
-                type="checkbox"
-                checked={isRolling}
-                onChange={(e) => updateCalendar(calendar.id, { taskCompletionMode: e.target.checked ? 'rolling' : 'override' })}
-              />
-              <span>{t('settings:tasks.rollingTaskCompletion.label', { defaultValue: 'Enable rolling completion' })}</span>
-            </label>
+        <div className={styles.formGroup}>
+          <label className={styles.muteRow}>
+            <input
+              type="checkbox"
+              aria-describedby="rolling-completion-description"
+              checked={calendar.taskCompletionMode === 'rolling'}
+              onChange={(event) =>
+                updateCalendar(calendar.id, {
+                  taskCompletionMode: event.target.checked ? 'rolling' : 'override',
+                })
+              }
+            />
+            <span className={styles.formLabel}>{t('settings:rollingTaskCompletion.label')}</span>
+          </label>
+          <div className={styles.formHint}>
+            <span id="rolling-completion-description">
+              {t('settings:rollingTaskCompletion.desc')}
+            </span>{' '}
+            <a
+              href="https://github.com/Ivan-Malinovski/calino/blob/main/docs/RECURRING_TASKS.md"
+              target="_blank"
+              rel="noreferrer"
+            >
+              {t('settings:rollingTaskCompletion.learnMore')}
+            </a>
           </div>
         </div>
 
-        <div className={styles.footer}>
-          <button className={styles.submitBtn} onClick={onClose}>
-            {t('common:actions.done', { defaultValue: 'Done' })}
+        <div className={styles.modalFooter}>
+          <button
+            type="button"
+            className={`${styles.button} ${styles.buttonDone}`}
+            onClick={onClose}
+          >
+            {t('common:actions.done')}
           </button>
         </div>
       </div>
