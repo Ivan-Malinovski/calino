@@ -1,3 +1,4 @@
+import { isWriter, requestEditing } from '@/lib/tabSession'
 import type { JSX } from 'react'
 import { useEffect, useCallback, useState, useMemo, useRef } from 'react'
 import { createPortal } from 'react-dom'
@@ -262,6 +263,7 @@ export function CommandPalette({
     (item: CommandPaletteItem) => async () => {
       justSelectedRef.current = true
       try {
+        if (!isWriter() && item.group !== 'navigation' && !(await requestEditing())) return
         const result = await item.onSelect()
         if (result?.success && result.message) {
           showToast(result.message, {

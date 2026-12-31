@@ -1,3 +1,4 @@
+import { isWriter } from '@/lib/tabSession'
 import { create } from 'zustand'
 import { bindHostedProfile, getHostedProfile } from '../lib/hostedProfile'
 import { validateCustomHeaders } from '../features/caldav/client/customHeaders'
@@ -82,6 +83,7 @@ async function getStoredMasterPassword(): Promise<string | null> {
 }
 
 async function setStoredMasterPassword(password: string | null): Promise<void> {
+  if (!isWriter()) return
   try {
     if (password) {
       // SECURITY NOTE: encryptPassword uses the app-level fixed-key

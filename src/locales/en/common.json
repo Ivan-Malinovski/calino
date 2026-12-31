@@ -22,6 +22,23 @@
       "restore": "Restore",
       "close": "Close to system tray"
     },
+    "tabs": {
+      "help": "How editing in multiple tabs works",
+      "editHelp": "Only one tab can edit at a time. This prevents one tab from overwriting changes in another.",
+      "draftHelp": "Keep the other tab open. You can resume the draft there.",
+      "pausedHelp": "Keep this tab open. If you close or reload it, you lose this draft.",
+      "changedHelp": "This edit uses an older version. Saving it could undo the latest changes.",
+      "draft": "Another tab has an open draft. If you take over, the draft stays in that tab.",
+      "busy": "Finish the action in the other tab. Then try again.",
+      "saving": "Calino is saving or syncing in another tab. Try again in a moment.",
+      "failed": "Calino could not save or load your changes. Check the other tab before you continue.",
+      "unavailable": "The other tab did not respond. Open it or close it. Then try again.",
+      "changed": "This item changed in another tab. Check the latest version before you edit it.",
+      "take": "Take over here",
+      "paused": "Your draft is here. Editing is active in another tab.",
+      "resume": "Resume editing",
+      "stale": "This item changed in another tab. Copy your changes, then reopen the item."
+    },
     "waitingForTab": "Calino is open in another tab",
     "tabHandoff": "To keep your changes in sync, only one tab edits your calendar at a time. Close the other tab and this one will open automatically.",
     "locateTab": "Highlight active tab",

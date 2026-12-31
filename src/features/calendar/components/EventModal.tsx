@@ -1,7 +1,10 @@
 import { celebrateTask, completionFeedback } from '../lib/taskFeedback'
 import { statusOf, taskStatusPatch, type TaskStatus } from '@/lib/taskStatus'
 import type { JSX } from 'react'
-import { useState, useMemo, useEffect, useRef, useCallback, useId } from 'react'
+import { isWriter, subscribeTab, trackTabWork } from '@/lib/tabSession'
+import { useTabWriter } from '@/hooks/useTabWriter'
+import { TabDraft } from '@/components/TabHandover'
+import { useState, useMemo, useEffect, useEffectEvent, useRef, useCallback, useId } from 'react'
 import { motion } from 'framer-motion'
 import { format, parseISO } from 'date-fns'
 import { useTranslation } from 'react-i18next'
@@ -16,7 +19,7 @@ import {
 } from '@/lib/datetime'
 import { formatHome, homeDayKey, homeTimezone, useHomeTimezone } from '@/lib/homeTimezone'
 import { createUuid } from '@/lib/uuid'
-import { calendarMutesReminders, useCalendarStore } from '@/store/calendarStore'
+import { calendarMutesReminders, eventVersion, useCalendarStore } from '@/store/calendarStore'
 import { useCalDAV } from '@/features/caldav/hooks/useCalDAV'
 import { showToast } from '@/lib/toast'
 import { safeCalDAVUpdate } from '@/lib/caldavHelpers'
@@ -269,6 +272,12 @@ export function EventModal(): JSX.Element | null {
   const [confirmDelete, setConfirmDelete] = useState(false)
   const [showDescription, setShowDescription] = useState(!!initialState.description)
   const [attachments, setAttachments] = useState<CalendarAttachment[]>([])
+  const [attachmentsReady, setAttachmentsReady] = useState(true)
+  const [attachmentsEdited, setAttachmentsEdited] = useState(false)
+  const saveAttachments = (id: string): void => {
+    const write = attachments.length ? putAttachments(id, attachments) : deleteAttachments(id)
+    write.catch(() => showToast(t('errors:toast.attachments.saveLocal')))
+  }
   const [relatedTo, setRelatedTo] = useState<string[]>([])
   const [attendees, setAttendees] = useState<CalendarAttendee[]>([])
   const [organizer, setOrganizer] = useState<CalendarOrganizer | undefined>(undefined)
@@ -297,39 +306,42 @@ export function EventModal(): JSX.Element | null {
     setCalendarId(val)
   }, [])
 
-  // Load attachments from IndexedDB when modal opens with existing event.
-  //
-  // `fallback` is read into a local before the await so the async paths don't
-  // close over a stale `initialState`, and `cancelled` stops a slow IndexedDB
-  // read for event A from landing after the user has already switched to
-  // event B — which used to paint A's attachments onto B.
+  // Read once per draft. Rehydrating the shared cache must never replace
+  // files the user has added or removed in this form.
+  const initialAttachments = useEffectEvent(() => initialState.attachments)
+  const reportMissingFile = useEffectEvent(() =>
+    showToast(t('errors:toast.attachments.unavailable'))
+  )
   useEffect(() => {
-    const fallback = initialState.attachments
-    if (!isModalOpen || !fallback || fallback.length === 0) {
-      setAttachments([])
-      return
-    }
-    if (!selectedEventId) {
-      setAttachments(fallback)
-      return
-    }
-
+    const fallback = isModalOpen ? initialAttachments() : []
+    setAttachments(fallback)
+    setAttachmentsEdited(false)
+    // An empty href stands for a file whose bytes are only in IndexedDB.
+    // Never let an early save replace those bytes with the placeholder.
+    const needsFiles = fallback.some((file) => !file.href)
+    setAttachmentsReady(!needsFiles)
+    if (!needsFiles || !selectedEventId) return
+    const id =
+      findEventById(useCalendarStore.getState().events, selectedEventId)?.id ?? selectedEventId
     let cancelled = false
-    getAttachments(selectedEventId)
+    void trackTabWork(getAttachments(id))
       .then((loaded) => {
         if (cancelled) return
-        // No IndexedDB data yet (migrated from localStorage), use zustand metadata
-        setAttachments(loaded.length > 0 ? loaded : fallback)
+        const files = fallback.map((file, i) => (file.href ? file : (loaded[i] ?? file)))
+        if (files.some((file) => !file.href)) {
+          reportMissingFile()
+          return
+        }
+        setAttachments(files)
+        setAttachmentsReady(true)
       })
       .catch(() => {
-        if (cancelled) return
-        setAttachments(fallback)
+        if (!cancelled) reportMissingFile()
       })
-
     return () => {
       cancelled = true
     }
-  }, [isModalOpen, selectedEventId, initialState.attachments])
+  }, [isModalOpen, selectedEventId, selectedDate])
 
   // Declared before the Escape handler below so the compiler sees the ref
   // created and synced ahead of the effect that reads it.
@@ -351,9 +363,8 @@ export function EventModal(): JSX.Element | null {
   // Unsaved changes: every field the form can edit, compared with the values
   // the form was seeded with. The reset below clears `seededSnapshot` when it
   // reseeds the form, and the render that follows records the seeded values.
-  // Changing a field back makes the form clean again. Attachments count by
-  // number only: they arrive from IndexedDB after the open, and their data
-  // URIs are too large to serialise on every render.
+  // Track file edits separately. A replacement can have the same name and
+  // size, and serialising file data on every keystroke is expensive.
   const formSnapshot = JSON.stringify([
     title,
     description,
@@ -377,7 +388,7 @@ export function EventModal(): JSX.Element | null {
     travelDuration,
     transparency,
     reminders,
-    attachments.length,
+    attachmentsEdited,
     relatedTo,
     attendees,
     parentTaskId,
@@ -418,6 +429,7 @@ export function EventModal(): JSX.Element | null {
   // create drawer) leaves selectedEventId and selectedDate null, and closeModal
   // nulls them again — so on a second no-argument open neither ref changes and
   // the form below would keep the last event's values, including its reminders.
+  const [pausedVersion, setPausedVersion] = useState<string>()
   const wasModalOpen = useRef(false)
   const titleInputRef = useRef<HTMLInputElement>(null)
   // The title input sits in the modal header, above the <form>, so it has to
@@ -586,6 +598,7 @@ export function EventModal(): JSX.Element | null {
       selectedEventId !== lastSelectedEventId.current ||
       selectedDate !== lastSelectedDate.current
     ) {
+      setPausedVersion(undefined)
       lastSelectedEventId.current = selectedEventId
       lastSelectedDate.current = selectedDate
 
@@ -790,6 +803,21 @@ export function EventModal(): JSX.Element | null {
   // any occurrence silently converted the whole series into events, and the
   // due-date/all-day fields were dropped on the way out.
   const existingEventForMode = findEventById(events, selectedEventId)
+  const writer = useTabWriter()
+  // Keep the draft in its original form. Never transfer its contents or
+  // silently submit fields from an older version of the event.
+  useEffect(() => {
+    if (!isModalOpen) return
+    const original = eventVersion(
+      findEventById(useCalendarStore.getState().events, selectedEventId)
+    )
+    return subscribeTab(() => {
+      if (!isWriter() && selectedEventId) setPausedVersion(original)
+    })
+  }, [isModalOpen, selectedEventId])
+  const staleDraft =
+    pausedVersion !== undefined && pausedVersion !== eventVersion(existingEventForMode)
+
   const eventType = existingEventForMode?.type
 
   // Actions that operate on the event as a whole rather than on a form field.
@@ -951,8 +979,6 @@ export function EventModal(): JSX.Element | null {
   const hasChanges = useMemo(() => {
     if (!existingEventForMode) return true
 
-    const existingAttachments = existingEventForMode.attachments || []
-    const attachmentsChanged = JSON.stringify(attachments) !== JSON.stringify(existingAttachments)
     const attendeesChanged =
       JSON.stringify(attendees) !== JSON.stringify(existingEventForMode.attendees || [])
     const remindersChanged =
@@ -1001,7 +1027,7 @@ export function EventModal(): JSX.Element | null {
           JSON.stringify(existingEventForMode.categories || []) ||
         JSON.stringify(relatedTo) !== JSON.stringify(existingEventForMode.relatedTo || []) ||
         attendeesChanged ||
-        attachmentsChanged ||
+        attachmentsEdited ||
         remindersChanged
       )
     }
@@ -1034,7 +1060,7 @@ export function EventModal(): JSX.Element | null {
         JSON.stringify(existingEventForMode.categories || []) ||
       JSON.stringify(relatedTo) !== JSON.stringify(existingEventForMode.relatedTo || []) ||
       attendeesChanged ||
-      attachmentsChanged ||
+      attachmentsEdited ||
       remindersChanged
     )
   }, [
@@ -1073,7 +1099,7 @@ export function EventModal(): JSX.Element | null {
     selectedCategories,
     relatedTo,
     attendees,
-    attachments,
+    attachmentsEdited,
     reminders,
   ])
 
@@ -1114,6 +1140,7 @@ export function EventModal(): JSX.Element | null {
 
   const handleSubmit = (e: React.FormEvent): void => {
     e.preventDefault()
+    if (!isWriter() || staleDraft || !attachmentsReady) return
 
     // Synchronous re-entrancy guard. The ref is flipped true by `saveEvent`
     // itself, so a submit queued behind an accepted one is dropped rather than
@@ -1177,6 +1204,7 @@ export function EventModal(): JSX.Element | null {
    * close, and the only way to guarantee that is to have no `await` before it.
    */
   const saveEvent = (mode: RecurrenceEditMode): void => {
+    if (!isWriter() || staleDraft || !attachmentsReady) return
     // Defensive guard: also called from `handleRecurrenceDialogConfirm`, which
     // a user can rapid-click just like the form's Save button.
     if (isSavingRef.current) return
@@ -1465,9 +1493,7 @@ export function EventModal(): JSX.Element | null {
             excludedDates: masterWithoutLegacyExdate.excludedDates,
           })
           addEvent({ ...exceptionEvent, syncStatus: 'pending' })
-          if (attachments.length > 0) {
-            putAttachments(exceptionEvent.id, attachments).catch(() => {})
-          }
+          if (attachments.length) saveAttachments(exceptionEvent.id)
           const standalone =
             isTaskMode &&
             exceptionEvent.resourceHref &&
@@ -1563,9 +1589,7 @@ export function EventModal(): JSX.Element | null {
           }
 
           addEvent(newSeriesEvent)
-          if (attachments.length > 0) {
-            putAttachments(newSeriesEvent.id, attachments).catch(() => {})
-          }
+          if (attachments.length) saveAttachments(newSeriesEvent.id)
           networkWrites.push(async () => {
             try {
               await createCalDAVEvent(masterEvent.calendarId, newSeriesEvent)
@@ -1646,22 +1670,9 @@ export function EventModal(): JSX.Element | null {
             isTaskMode && completed && !events.find((event) => event.id === eventId)?.completed
               ? completeTask(eventId!, true)
               : []
-          // Sync IndexedDB with current attachments
-          if (attachments.length > 0) {
-            putAttachments(eventId!, attachments).catch(() => {})
-          } else {
-            deleteAttachments(eventId!).catch(() => {})
-          }
+          if (attachmentsEdited) saveAttachments(eventId!)
           const existingEvent = events.find((e) => e.id === eventId)
           if (existingEvent) {
-            console.log(
-              '[EventModal] Saving event. attachments state:',
-              JSON.stringify(attachments)
-            )
-            console.log(
-              '[EventModal] existingEvent.attachments:',
-              JSON.stringify(existingEvent.attachments)
-            )
             const pushEdit = (): Promise<boolean> =>
               safeCalDAVUpdate(
                 updateCalDAVEvent,
@@ -1786,11 +1797,7 @@ export function EventModal(): JSX.Element | null {
             .getState()
             .record(newEvent.title, newEvent.calendarId, durationMinutes)
         }
-        // Move attachments from temp 'new' key to actual event ID
-        if (attachments.length > 0) {
-          deleteAttachments('new').catch(() => {})
-          putAttachments(newEvent.id, attachments).catch(() => {})
-        }
+        if (attachments.length) saveAttachments(newEvent.id)
         networkWrites.push(() =>
           safeCalDAVUpdate(createCalDAVEvent, calendarId, newEvent, {}).then(() => {})
         )
@@ -1841,7 +1848,7 @@ export function EventModal(): JSX.Element | null {
   }
 
   const performDelete = async (mode: RecurrenceEditMode): Promise<void> => {
-    if (!selectedEventId) return
+    if (!isWriter() || staleDraft || !selectedEventId) return
     const ok = await deleteRecurringOccurrence({
       mode,
       clickedEventId: selectedEventId,
@@ -1863,6 +1870,9 @@ export function EventModal(): JSX.Element | null {
   }
 
   const canSave =
+    writer &&
+    !staleDraft &&
+    attachmentsReady &&
     !!title.trim() &&
     !isTimeRangeInvalid &&
     !isCurrentCalendarReadOnly &&
@@ -1896,7 +1906,12 @@ export function EventModal(): JSX.Element | null {
             framer's own initial/animate) all fought the drag system in some
             way. A plain CSS transform/opacity on a completely separate
             element can't conflict with anything. */}
-        <div className={styles.modalEntrance} data-component="modal-entrance">
+        {(!writer || staleDraft) && <TabDraft stale={staleDraft} />}
+        <div
+          className={styles.modalEntrance}
+          data-component="modal-entrance"
+          inert={!writer && !staleDraft}
+        >
           <div className={styles.modalBand} data-component="modal-band" />
           <div className={styles.sheetDragRegion}>
             <div className={styles.dragHandle} aria-hidden="true" />
@@ -2185,8 +2200,11 @@ export function EventModal(): JSX.Element | null {
                     onRelatedToChange={setRelatedTo}
                     candidateEvents={candidateEvents}
                     attachments={attachments}
-                    onAttachmentsChange={setAttachments}
-                    attachmentEventId={selectedEventId}
+                    onAttachmentsChange={(files) => {
+                      setAttachments(files)
+                      setAttachmentsEdited(true)
+                    }}
+                    attachmentsReadOnly={!writer || staleDraft || !attachmentsReady}
                     attendees={attendees}
                     onAttendeesChange={setAttendees}
                     organizer={organizer}
@@ -2333,7 +2351,7 @@ export function EventModal(): JSX.Element | null {
             </div>
 
             <div className={styles.modalFooter} data-component="modal-footer">
-              {isEditing && !isCurrentCalendarReadOnly && (
+              {writer && !staleDraft && isEditing && !isCurrentCalendarReadOnly && (
                 <button
                   type="button"
                   className={`${styles.modalDelete} ${confirmDelete ? styles.modalDeleteConfirm : ''}`}
@@ -2349,7 +2367,7 @@ export function EventModal(): JSX.Element | null {
                   <button type="button" className={styles.modalCancel} onClick={animateClose}>
                     {t('common:actions.cancel')}
                   </button>
-                  {eventActions.length > 0 && (
+                  {writer && !staleDraft && eventActions.length > 0 && (
                     <div className={styles.actionsMenuWrap}>
                       <button
                         type="button"

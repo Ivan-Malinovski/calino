@@ -1,3 +1,5 @@
+import { TabHandover, EditingRoute } from './components/TabHandover'
+import { useTabWriter } from './hooks/useTabWriter'
 import { DesktopIntegration } from './features/desktop/Desktop'
 import { isDesktop } from './features/desktop/tauri'
 import { ChunkRecovery, DeploymentUpdate } from './features/releases/DeploymentUpdate'
@@ -338,6 +340,7 @@ function CalendarApp(): JSX.Element {
   const journalModalDate = useCalendarStore((state) => state.journalModalDate)
   const journalStartInCompose = useCalendarStore((state) => state.journalStartInCompose)
   const closeJournalModal = useCalendarStore((state) => state.closeJournalModal)
+  const writer = useTabWriter()
   const { importFromCamera } = useAIPhotoImport()
   const [isCommandPaletteOpen, setIsCommandPaletteOpen] = useState(false)
   // The palette is a lazy chunk, so it can't be mounted from the start. Once
@@ -922,7 +925,7 @@ function CalendarApp(): JSX.Element {
       <ErrorBoundary fallback={null}>
         <EventModal />
       </ErrorBoundary>
-      {integrationsMounted && (
+      {writer && integrationsMounted && (
         <ErrorBoundary fallback={null}>
           <Suspense fallback={null}>
             <DeferredCalendarIntegrations />
@@ -957,7 +960,7 @@ function CalendarApp(): JSX.Element {
           </Suspense>
         </ErrorBoundary>
       )}
-      <OnboardingModal onAddCalendar={() => setShowAddCalendar(true)} />
+      {writer && <OnboardingModal onAddCalendar={() => setShowAddCalendar(true)} />}
       <ShortcutsHelp
         isOpen={isShortcutsHelpOpen}
         onClose={() => {
@@ -1110,6 +1113,7 @@ function App(): JSX.Element {
           <GitHubPagesRedirect />
           <DesktopIntegration />
           <ThemedToaster />
+          <TabHandover />
           <GlobalProgress />
           {overdueTaskBadge && (
             <ErrorBoundary fallback={null}>
@@ -1138,7 +1142,9 @@ function App(): JSX.Element {
               element={
                 <ErrorBoundary>
                   <Suspense fallback={null}>
-                    <SettingsPage />
+                    <EditingRoute>
+                      <SettingsPage />
+                    </EditingRoute>
                   </Suspense>
                 </ErrorBoundary>
               }
@@ -1153,7 +1159,14 @@ function App(): JSX.Element {
                 </ErrorBoundary>
               }
             />
-            <Route path="/setup" element={<SetupPage />} />
+            <Route
+              path="/setup"
+              element={
+                <EditingRoute>
+                  <SetupPage />
+                </EditingRoute>
+              }
+            />
           </Routes>
         </CalendarSurface>
       </ThemeProvider>

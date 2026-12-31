@@ -22,6 +22,23 @@
       "restore": "Gendan",
       "close": "Luk til meddelelsesområdet"
     },
+    "tabs": {
+      "help": "Sådan fungerer redigering i flere faner",
+      "editHelp": "Du kan kun redigere i én fane ad gangen. Det forhindrer, at en fane overskriver ændringer i en anden.",
+      "draftHelp": "Hold den anden fane åben. Du kan fortsætte med kladden der.",
+      "pausedHelp": "Hold denne fane åben. Hvis du lukker eller genindlæser den, mister du kladden.",
+      "changedHelp": "Du redigerer en ældre version. Hvis du gemmer den, kan de seneste ændringer gå tabt.",
+      "draft": "En anden fane har en åben kladde. Hvis du overtager, bliver kladden i den anden fane.",
+      "busy": "Afslut handlingen i den anden fane. Prøv derefter igen.",
+      "saving": "Calino gemmer eller synkroniserer i en anden fane. Prøv igen om lidt.",
+      "failed": "Calino kunne ikke gemme eller indlæse dine ændringer. Tjek den anden fane, før du fortsætter.",
+      "unavailable": "Den anden fane svarede ikke. Åbn eller luk den. Prøv derefter igen.",
+      "changed": "Dette element er ændret i en anden fane. Tjek den nyeste version, før du redigerer det.",
+      "take": "Overtag her",
+      "paused": "Din kladde er her. Redigering er aktiv i en anden fane.",
+      "resume": "Fortsæt redigering",
+      "stale": "Dette element er ændret i en anden fane. Kopiér dine ændringer, og åbn elementet igen."
+    },
     "waitingForTab": "Calino er åben i en anden fane",
     "tabHandoff": "Kun én fane ad gangen kan redigere kalenderen, så dine ændringer ikke går tabt. Luk den anden fane, så åbner kalenderen automatisk her.",
     "locateTab": "Markér aktiv fane",

@@ -22,6 +22,23 @@
       "restore": "Herstellen",
       "close": "Sluiten naar het systeemvak"
     },
+    "tabs": {
+      "help": "Zo werkt bewerken in meerdere tabbladen",
+      "editHelp": "Je kunt maar in één tabblad tegelijk bewerken. Zo kan een tabblad de wijzigingen in een ander tabblad niet overschrijven.",
+      "draftHelp": "Houd het andere tabblad open. Je kunt daar verder werken aan je concept.",
+      "pausedHelp": "Houd dit tabblad open. Als je het sluit of opnieuw laadt, gaat je concept verloren.",
+      "changedHelp": "Je bewerkt een oudere versie. Als je die opslaat, kunnen de laatste wijzigingen verloren gaan.",
+      "draft": "Er staat een concept open in een ander tabblad. Als je het bewerken overneemt, blijft het concept daar staan.",
+      "busy": "Rond de actie af in het andere tabblad. Probeer het daarna opnieuw.",
+      "saving": "Calino slaat gegevens op of synchroniseert in een ander tabblad. Probeer het zo opnieuw.",
+      "failed": "Calino kon je wijzigingen niet opslaan of laden. Controleer het andere tabblad voordat je doorgaat.",
+      "unavailable": "Het andere tabblad reageert niet. Open of sluit het en probeer het opnieuw.",
+      "changed": "Dit item is gewijzigd in een ander tabblad. Controleer de laatste versie voordat je het bewerkt.",
+      "take": "Hier overnemen",
+      "paused": "Je concept staat hier. Je bewerkt nu in een ander tabblad.",
+      "resume": "Verder bewerken",
+      "stale": "Dit item is gewijzigd in een ander tabblad. Kopieer je wijzigingen en open het item opnieuw."
+    },
     "waitingForTab": "Calino is geopend in een ander tabblad",
     "tabHandoff": "Om je wijzigingen te beschermen kun je de agenda in één tabblad tegelijk bewerken. Sluit het andere tabblad en de agenda opent hier automatisch.",
     "locateTab": "Actief tabblad markeren",

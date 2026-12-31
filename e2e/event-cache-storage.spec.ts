@@ -20,15 +20,79 @@ test.describe('Event cache storage', () => {
     await clearState(page)
   })
 
-  for (const fallback of [false, true]) {
+  for (const missed of [false, true]) {
+    test(`reset without IndexedDB clears a ${missed ? 'suspended' : 'live'} tab before it can write`, async ({
+      page,
+      context,
+    }) => {
+      await context.addInitScript(() =>
+        Object.defineProperty(window, 'indexedDB', { value: undefined })
+      )
+      await page.goto('/month')
+      const grid = '[data-component="calendar-grid"]'
+      const title = '[data-component="event-title-input"]'
+      // This source-only spec can be the first to load the unbundled app.
+      await expect(page.locator(grid).first()).toBeVisible({ timeout: 20_000 })
+      await page.keyboard.press('c')
+      await page.locator(title).fill('Before reset')
+      await page.locator(title).press('Enter')
+      await expect(page.locator(grid).getByText('Before reset').first()).toBeVisible()
+      await page.goto('/settings?tab=data')
+      const reset = page.locator('[data-action="reset-app"]')
+      await expect(reset).toBeVisible()
+      const other = await context.newPage()
+      if (missed) {
+        // A suspended document can acquire the writer lock before it sees reset.
+        await other.addInitScript(() => {
+          window.BroadcastChannel = class extends BroadcastChannel {
+            constructor(name: string) {
+              super(name)
+              this.addEventListener('message', (event) => {
+                if (event.data?.type === 'reset') event.stopImmediatePropagation()
+              })
+            }
+          }
+        })
+      }
+      await other.goto('/month')
+      const calendar = other.locator(grid).first()
+      await expect(calendar.getByText('Before reset').first()).toBeVisible()
+      page.on('dialog', (dialog) => dialog.accept())
+      const reload = other.waitForEvent('framenavigated')
+      await Promise.all([page.waitForEvent('framenavigated'), reset.click()])
+      if (missed) {
+        await page.waitForLoadState('domcontentloaded')
+        await page.close()
+      }
+      await reload
+      await expect(calendar).toBeVisible()
+      await expect(calendar.getByText('Before reset')).toHaveCount(0)
+      if (!missed) await page.close()
+      await other.keyboard.press('c')
+      await other.locator(title).fill('After reset')
+      await other.locator(title).press('Enter')
+      await expect(calendar.getByText('After reset').first()).toBeVisible()
+      await other.reload()
+      await expect(calendar.getByText('After reset').first()).toBeVisible()
+      await expect(calendar.getByText('Before reset')).toHaveCount(0)
+    })
+  }
+
+  for (const fallback of ['legacy writer', 'plain HTTP']) {
     test(`a second tab waits and hydrates only after handoff (fallback: ${fallback})`, async ({
       page,
       context,
     }) => {
-      if (fallback)
+      if (fallback === 'plain HTTP')
         await context.addInitScript(() =>
           Object.defineProperty(navigator, 'locks', { value: undefined })
         )
+      else {
+        // A writer from before #375 does not announce a compatible reader protocol.
+        await page.addInitScript(() =>
+          Object.defineProperty(crypto, 'randomUUID', { value: undefined })
+        )
+      }
       await page.goto('/')
       await expect(page.locator('[data-component="calendar-grid"]').first()).toBeVisible()
       const waiting = await context.newPage()

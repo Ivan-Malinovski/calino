@@ -1,3 +1,4 @@
+import { isWriter } from './tabSession'
 import { toast as sonnerToast } from 'sonner'
 import i18n from '@/lib/i18n'
 
@@ -45,6 +46,7 @@ export const safeLocalStorage: Storage = {
   },
 
   setItem(key: string, value: string): void {
+    if (!isWriter()) return
     const ls = getLocalStorage()
     if (!ls) return
     try {
@@ -55,6 +57,7 @@ export const safeLocalStorage: Storage = {
   },
 
   removeItem(key: string): void {
+    if (!isWriter()) return
     const ls = getLocalStorage()
     if (!ls) return
     try {
@@ -65,6 +68,7 @@ export const safeLocalStorage: Storage = {
   },
 
   clear(): void {
+    if (!isWriter()) return
     const ls = getLocalStorage()
     if (!ls) return
     try {

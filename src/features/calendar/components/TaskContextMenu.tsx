@@ -1,5 +1,6 @@
 import type { JSX } from 'react'
 import { createPortal } from 'react-dom'
+import { editEventHere } from '@/store/calendarStore'
 import { ContextMenu } from '@/components/common/ContextMenu'
 import { useTaskContextMenuItems, type TaskMenuTarget } from '../hooks/useTaskContextMenuItems'
 
@@ -31,7 +32,14 @@ export function TaskContextMenu({
   const { items } = useTaskContextMenuItems(task, { onEdit })
   if (items.length === 0) return null
   return createPortal(
-    <ContextMenu x={x} y={y} menuId={menuId} items={items} onClose={onClose} />,
+    <ContextMenu
+      x={x}
+      y={y}
+      menuId={menuId}
+      beforeEdit={() => editEventHere(task)}
+      items={items}
+      onClose={onClose}
+    />,
     document.body
   )
 }

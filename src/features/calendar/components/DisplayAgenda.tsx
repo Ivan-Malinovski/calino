@@ -1,4 +1,6 @@
 import { useEffect, useEffectEvent, useState, type JSX } from 'react'
+import { requestDisplaySync } from '@/lib/tabSession'
+import { useTabWriter } from '@/hooks/useTabWriter'
 import { useTranslation } from 'react-i18next'
 import { useCalDAV } from '@/features/caldav/hooks/useCalDAV'
 import { useWebcalSubscriptions } from '@/features/webcal/hooks/useWebcalSubscriptions'
@@ -17,11 +19,13 @@ import styles from './DisplayAgenda.module.css'
 // A wall display can remain open for days without any manual refresh.
 function useDisplaySync() {
   const { accounts, syncAll, syncState, provisioningFailed, retryProvisioning } = useCalDAV()
+  const writer = useTabWriter()
   const feeds = useWebcalSubscriptions()
   const [failed, setFailed] = useState(false)
   const loading = useProgressStore((s) => s.tasks.length > 0)
   const refresh = useEffectEvent(async (retry: boolean) => {
     if (document.hidden) return
+    if (!writer) return requestDisplaySync()
     if (retry) void feeds.retryProvisioning()
     // Connecting a new account already imports its events.
     if (syncState.status === 'syncing') return
@@ -35,7 +39,8 @@ function useDisplaySync() {
   })
   const connected = accounts.length > 0
   useEffect(() => {
-    const initial = connected ? window.setTimeout(() => void refresh(false), 0) : undefined
+    const initial =
+      !writer || connected ? window.setTimeout(() => void refresh(false), 0) : undefined
     // Keep the timer even before a first successful connection.
     const sync = () => void refresh(true)
     const timer = setInterval(sync, 5 * MINUTE)
@@ -47,7 +52,7 @@ function useDisplaySync() {
       document.removeEventListener('visibilitychange', sync)
       window.removeEventListener('online', sync)
     }
-  }, [connected])
+  }, [connected, writer])
 
   return {
     failed:

@@ -1,3 +1,4 @@
+import { deferEdit, isWriter } from '@/lib/tabSession'
 import type { JSX } from 'react'
 import React, {
   memo,
@@ -213,9 +214,6 @@ function JournalEditor({
   const handleAttachmentsChange = (next: CalendarAttachment[]): void => {
     setAttachments(next)
     onChange({ attachments: next.length ? next : undefined })
-    putAttachments(entry.id, next).catch(() =>
-      showToast(i18n.t('errors:toast.attachments.saveLocal'))
-    )
   }
   const statusLabel =
     status === 'unsaved'
@@ -232,6 +230,7 @@ function JournalEditor({
     <section
       className={`${styles.editorPane} ${overlayOpen ? styles.editorOpen : ''}`}
       data-component="journal-editor"
+      data-tab-busy={mode === 'write' || status === 'saving' || status === 'unsaved'}
     >
       <div className={styles.editorTopbar}>
         <button className={styles.backButton} type="button" onClick={onCloseNarrow}>
@@ -379,7 +378,6 @@ function JournalEditor({
               <AttachmentSection
                 attachments={attachments}
                 onAttachmentsChange={handleAttachmentsChange}
-                eventId={entry.id}
                 showLabel={false}
               />
               {relatedEvents.length > 0 && (
@@ -800,40 +798,45 @@ export function JournalView(): JSX.Element {
     },
     [flushEntry, listOnly, selectedId]
   )
-  const handleCreate = useCallback((): void => {
-    flushPendingRef.current()
-    const today = homeDayKey(new Date())
-    const date =
-      viewMode === 'month' && !today.startsWith(currentDate.slice(0, 7))
-        ? `${currentDate.slice(0, 7)}-01`
-        : today
-    const now = new Date().toISOString()
-    const id = createUuid()
-    addEvent({
-      id,
-      calendarId: defaultCalendarId,
-      title: '',
-      description: '',
-      start: date,
-      end: date,
-      isAllDay: true,
-      type: 'journal',
-      created: now,
-      lastModified: now,
-    })
-    draftIdsRef.current.add(id)
-    unsentDraftIdsRef.current.add(id)
-    protectDraft(id)
-    syncBaseRef.current.delete(id)
-    setSaveStatuses((current) => ({ ...current, [id]: 'unsaved' }))
-    setSelectedId(id)
-    setOverlayOpen(true)
-    setEditorMode('write')
-    setListOnly(false)
-    setFocusVersion((version) => version + 1)
-  }, [addEvent, currentDate, defaultCalendarId, viewMode])
+  const handleCreate = useCallback(
+    function createEntry(): void {
+      if (deferEdit(createEntry)) return
+      flushPendingRef.current()
+      const today = homeDayKey(new Date())
+      const date =
+        viewMode === 'month' && !today.startsWith(currentDate.slice(0, 7))
+          ? `${currentDate.slice(0, 7)}-01`
+          : today
+      const now = new Date().toISOString()
+      const id = createUuid()
+      addEvent({
+        id,
+        calendarId: defaultCalendarId,
+        title: '',
+        description: '',
+        start: date,
+        end: date,
+        isAllDay: true,
+        type: 'journal',
+        created: now,
+        lastModified: now,
+      })
+      draftIdsRef.current.add(id)
+      unsentDraftIdsRef.current.add(id)
+      protectDraft(id)
+      syncBaseRef.current.delete(id)
+      setSaveStatuses((current) => ({ ...current, [id]: 'unsaved' }))
+      setSelectedId(id)
+      setOverlayOpen(true)
+      setEditorMode('write')
+      setListOnly(false)
+      setFocusVersion((version) => version + 1)
+    },
+    [addEvent, currentDate, defaultCalendarId, viewMode]
+  )
   const handleChange = useCallback(
-    (updates: Partial<CalendarEvent>): void => {
+    function changeEntry(updates: Partial<CalendarEvent>): void {
+      if (deferEdit(() => changeEntry(updates))) return
       const activeId = selectedId || entries[0]?.id
       if (!activeId) return
       if (!draftIdsRef.current.has(activeId) && !syncBaseRef.current.has(activeId)) {
@@ -849,12 +852,18 @@ export function JournalView(): JSX.Element {
           ...new Set(safeUpdates.categories.map((tag) => tag.trim().toLowerCase()).filter(Boolean)),
         ]
       updateEvent(activeId, safeUpdates)
+      if ('attachments' in safeUpdates) {
+        putAttachments(activeId, safeUpdates.attachments ?? []).catch(() =>
+          showToast(i18n.t('errors:toast.attachments.saveLocal'))
+        )
+      }
       scheduleSync(activeId)
     },
     [entries, scheduleSync, selectedId, updateEvent]
   )
   const handleDeleteSelected = useCallback(
-    (entryId: string): void => {
+    function deleteEntry(entryId: string): void {
+      if (deferEdit(() => deleteEntry(entryId))) return
       if (removingIdsRef.current.has(entryId)) return
       removingIdsRef.current.add(entryId)
       setRemovingIds(new Set(removingIdsRef.current))
@@ -935,7 +944,7 @@ export function JournalView(): JSX.Element {
                   type="button"
                   onClick={() => {
                     setViewMode(mode)
-                    localStorage.setItem('calino-journal-view', mode)
+                    if (isWriter()) localStorage.setItem('calino-journal-view', mode)
                   }}
                 >
                   {mode === 'month' ? t('surface.journalMonth') : t('surface.journalAll')}
@@ -1002,7 +1011,10 @@ export function JournalView(): JSX.Element {
               focusVersion={focusVersion}
               overlayOpen={overlayOpen}
               onChange={handleChange}
-              onModeChange={setEditorMode}
+              onModeChange={(mode) => {
+                if (mode === 'write' && deferEdit(() => setEditorMode(mode))) return
+                setEditorMode(mode)
+              }}
               onNavigate={handleNavigate}
               onDelete={() => handleDeleteSelected(editorEntry.id)}
               onCloseNarrow={() => {

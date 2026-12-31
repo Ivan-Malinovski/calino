@@ -79,6 +79,32 @@ describe('cacheStorage', () => {
     vi.mocked(localStorage.removeItem).mockImplementation((key) => void local.delete(key))
   })
 
+  it('keeps a browsing tab read-only through the final refresh before handover', async () => {
+    const cache = await load()
+    const tabs = await import('@/lib/tabSession')
+    const writer = vi.spyOn(tabs, 'isWriter').mockReturnValue(false)
+    const name = 'calino-storage'
+    rows.set(name, 'old')
+    local.set(name, 'current')
+
+    expect(await cache.cacheStorage.getItem(name)).toBe('current')
+    await cache.prepareWriter(async () => {
+      expect(await cache.cacheStorage.getItem(name)).toBe('current')
+      cache.cacheStorage.setItem(name, 'stale')
+      cache.cacheStorage.removeItem(name)
+      await expect(cache.clearCacheStorage()).rejects.toThrow()
+    })
+    expect(await cache.isCacheSaved(name)).toBe(false)
+    expect(local.get(name)).toBe('current')
+    expect(rows.get(name)).toBe('old')
+    expect(rows.has(name + ':replaced')).toBe(false)
+
+    writer.mockReturnValue(true)
+    cache.cacheStorage.setItem(name, 'updated')
+    expect(local.get(name)).toBe('updated')
+    expect(await cache.isCacheSaved(name)).toBe(true)
+  })
+
   it('moves a localStorage entry to IndexedDB and reports it as possibly incomplete', async () => {
     local.set('calino-storage', 'old')
     const cache = await load()

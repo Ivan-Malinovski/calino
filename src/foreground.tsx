@@ -1,3 +1,5 @@
+import { connectTabStores } from './lib/tabStores'
+import { isWriter } from './lib/tabSession'
 import { saveDiscovery } from './features/releases/discovery'
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
@@ -29,7 +31,8 @@ if (config.enableServiceWorker && 'serviceWorker' in navigator) {
 }
 
 const renderApp = (): void => {
-  saveDiscovery()
+  if (!cacheBlocked()) connectTabStores()
+  if (isWriter()) saveDiscovery()
   createRoot(document.getElementById('root')!).render(
     cacheBlocked() ? (
       <main role="alert">

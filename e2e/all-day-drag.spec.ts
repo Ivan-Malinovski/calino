@@ -96,6 +96,62 @@ test.describe('dragging an all-day event in the month view', () => {
     expect(await stored(page, baseURL!, 'allday-one')).toContain('DTEND;VALUE=DATE:20261112')
   })
 
+  test('a browsing tab waits for a CalDAV write before it can edit', async ({
+    page,
+    context,
+    baseURL,
+  }) => {
+    await seed(page, baseURL!, 'allday-handover', '20261110', '20261111')
+    const card = (tab: Page) =>
+      tab.locator('[data-component="event-card"]').filter({ hasText: 'Training day' }).first()
+    await expect(card(page)).toBeVisible()
+    const other = await context.newPage()
+    await other.clock.setFixedTime(NOW)
+    const requests: string[] = []
+    other.on('request', (request) => {
+      if (request.url().includes('/mock-caldav/')) requests.push(request.method())
+    })
+    await other.goto('/month')
+    await expect(card(other)).toBeVisible()
+    await card(other).click()
+    await expect(other.locator('[data-component="event-preview"]')).toBeVisible()
+    await other.keyboard.press('Escape')
+
+    let release!: () => void
+    const blocked = new Promise<void>((resolve) => {
+      release = resolve
+    })
+    let writes = 0
+    await page.route('**/mock-caldav/**', async (route) => {
+      if (route.request().method() === 'PUT') {
+        writes++
+        await blocked
+      }
+      await route.continue()
+    })
+    try {
+      await dragTo(page, '2026-11-11')
+      await expect.poll(() => writes).toBe(1)
+      await other.keyboard.press('c')
+      const prompt = other.locator('[data-component="tab-handover"]')
+      await expect(prompt).toContainText('saving or syncing')
+      await expect(prompt.getByText('Take over here')).toHaveCount(0)
+      expect(requests).toEqual([])
+    } finally {
+      release()
+    }
+    await expect
+      .poll(() => stored(page, baseURL!, 'allday-handover'))
+      .toContain('DTSTART;VALUE=DATE:20261111')
+    await other
+      .locator('[data-component="tab-handover"]')
+      .getByRole('button', { name: 'Try again' })
+      .click()
+    await expect(other.locator('[data-component="event-title-input"]')).toBeVisible()
+    expect(writes).toBe(1)
+    expect(requests).not.toContain('PUT')
+  })
+
   test('a three-day event keeps its length when dropped two days later', async ({
     page,
     baseURL,

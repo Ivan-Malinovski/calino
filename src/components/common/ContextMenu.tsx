@@ -1,3 +1,4 @@
+import { isWriter, requestEditing } from '@/lib/tabSession'
 import type { JSX } from 'react'
 import { useEffect, useRef } from 'react'
 import { useContextMenuStore } from '@/store/contextMenuStore'
@@ -9,6 +10,8 @@ export interface ContextMenuItem {
   onClick: (button: HTMLButtonElement) => void
   icon?: JSX.Element
   danger?: boolean
+  /** View filters and exports do not need to interrupt another tab. */
+  needsEditing?: boolean
   /** Emitted as `data-component` so tests can target a specific item. */
   dataComponent?: string
 }
@@ -19,6 +22,8 @@ interface ContextMenuProps {
   items: ContextMenuItem[]
   onClose: () => void
   menuId: string
+  /** Recheck a specific event or task after the writer lock changes hands. */
+  beforeEdit?: () => Promise<boolean>
 }
 
 export function ContextMenu(props: ContextMenuProps): JSX.Element {
@@ -29,7 +34,15 @@ export function ContextMenu(props: ContextMenuProps): JSX.Element {
   return <ContextMenuInstance key={`${props.menuId}:${props.x}:${props.y}`} {...props} />
 }
 
-function ContextMenuInstance({ x, y, items, onClose, menuId }: ContextMenuProps): JSX.Element {
+function ContextMenuInstance({
+  x,
+  y,
+  items,
+  onClose,
+  menuId,
+  beforeEdit = requestEditing,
+}: ContextMenuProps): JSX.Element {
+  const pending = useRef(false)
   const menuRef = useRef<HTMLDivElement>(null)
   const openMenuId = useContextMenuStore((state) => state.openMenuId)
   // The parent mounts/unmounts this component; animate out before unmounting by
@@ -101,9 +114,21 @@ function ContextMenuInstance({ x, y, items, onClose, menuId }: ContextMenuProps)
           key={index}
           className={`${styles.item} ${item.danger ? styles.danger : ''}`}
           data-component={item.dataComponent}
-          onClick={(e) => {
+          onClick={async (e) => {
             e.stopPropagation()
-            item.onClick(e.currentTarget)
+            if (pending.current) return
+            const button = e.currentTarget
+            if (item.needsEditing !== false && !isWriter()) {
+              pending.current = true
+              const granted = await beforeEdit()
+              pending.current = false
+              if (!button.isConnected) return
+              if (!granted || !isWriter()) {
+                requestClose()
+                return
+              }
+            }
+            item.onClick(button)
             requestClose()
           }}
         >

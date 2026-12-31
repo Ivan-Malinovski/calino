@@ -1,6 +1,8 @@
-import type { ReactNode, JSX } from 'react'
+import { useEffect, useEffectEvent, type ReactNode, type JSX } from 'react'
+import { onDisplaySync, trackTabWork } from '@/lib/tabSession'
 import { CalDAVContext } from './calDAVContext'
 import { useCalDAVInstance } from './useCalDAV'
+import { useTabWriter } from '@/hooks/useTabWriter'
 import { useJmapPush } from './useJmapPush'
 
 /**
@@ -16,6 +18,17 @@ import { useJmapPush } from './useJmapPush'
  */
 export function CalDAVProvider({ children }: { children: ReactNode }): JSX.Element {
   const caldav = useCalDAVInstance()
-  useJmapPush(caldav.accounts, caldav.syncAccount)
+  const writer = useTabWriter()
+  const refresh = useEffectEvent(async () => {
+    if (caldav.syncState.status === 'syncing') return
+    try {
+      await caldav.retryProvisioning()
+      await caldav.syncAll()
+    } catch {
+      // The CalDAV hook reports failed requests in syncState.
+    }
+  })
+  useEffect(() => onDisplaySync(() => void trackTabWork(refresh())), [])
+  useJmapPush(writer ? caldav.accounts : [], caldav.syncAccount)
   return <CalDAVContext.Provider value={caldav}>{children}</CalDAVContext.Provider>
 }

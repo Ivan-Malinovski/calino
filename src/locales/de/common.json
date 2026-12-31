@@ -22,6 +22,23 @@
       "restore": "Wiederherstellen",
       "close": "In den Infobereich schließen"
     },
+    "tabs": {
+      "help": "So funktioniert das Bearbeiten in mehreren Tabs",
+      "editHelp": "Du kannst immer nur in einem Tab bearbeiten. So überschreibt kein Tab die Änderungen eines anderen Tabs.",
+      "draftHelp": "Lass den anderen Tab geöffnet. Dort kannst du den Entwurf weiter bearbeiten.",
+      "pausedHelp": "Lass diesen Tab geöffnet. Wenn du ihn schließt oder neu lädst, geht dein Entwurf verloren.",
+      "changedHelp": "Du bearbeitest eine ältere Version. Beim Speichern könnten die letzten Änderungen verloren gehen.",
+      "draft": "In einem anderen Tab ist ein Entwurf geöffnet. Wenn du übernimmst, bleibt der Entwurf dort.",
+      "busy": "Schließe den Vorgang im anderen Tab ab. Versuche es dann erneut.",
+      "saving": "Calino speichert oder synchronisiert in einem anderen Tab. Versuche es gleich noch einmal.",
+      "failed": "Calino konnte deine Änderungen nicht speichern oder laden. Prüfe den anderen Tab, bevor du fortfährst.",
+      "unavailable": "Der andere Tab antwortet nicht. Öffne oder schließe ihn. Versuche es dann erneut.",
+      "changed": "Dieser Eintrag wurde in einem anderen Tab geändert. Prüfe vor dem Bearbeiten die aktuelle Version.",
+      "take": "Hier übernehmen",
+      "paused": "Dein Entwurf ist hier. Die Bearbeitung ist in einem anderen Tab aktiv.",
+      "resume": "Weiter bearbeiten",
+      "stale": "Dieser Eintrag wurde in einem anderen Tab geändert. Kopiere deine Änderungen und öffne den Eintrag erneut."
+    },
     "waitingForTab": "Calino ist in einem anderen Tab geöffnet",
     "tabHandoff": "Damit deine Änderungen erhalten bleiben, ist die Bearbeitung nur in einem Tab möglich. Schließe den anderen Tab, dann öffnet sich dein Kalender hier automatisch.",
     "locateTab": "Aktiven Tab markieren",

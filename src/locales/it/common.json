@@ -22,6 +22,23 @@
       "restore": "Ripristina",
       "close": "Chiudi nell’area di notifica"
     },
+    "tabs": {
+      "help": "Come funziona la modifica in più schede",
+      "editHelp": "Puoi modificare il calendario in una sola scheda alla volta. In questo modo una scheda non sovrascrive le modifiche di un’altra.",
+      "draftHelp": "Lascia aperta l’altra scheda. Puoi riprendere la bozza da lì.",
+      "pausedHelp": "Lascia aperta questa scheda. Se la chiudi o la ricarichi, perderai la bozza.",
+      "changedHelp": "Stai modificando una versione precedente. Se la salvi, rischi di perdere le ultime modifiche.",
+      "draft": "Una bozza è aperta in un’altra scheda. Se passi qui, la bozza rimarrà in quella scheda.",
+      "busy": "Completa l’azione nell’altra scheda. Poi riprova.",
+      "saving": "Calino sta salvando o sincronizzando in un’altra scheda. Riprova tra poco.",
+      "failed": "Calino non ha potuto salvare o caricare le modifiche. Controlla l’altra scheda prima di continuare.",
+      "unavailable": "L’altra scheda non risponde. Aprila o chiudila e riprova.",
+      "changed": "Questo elemento è cambiato in un’altra scheda. Controlla l’ultima versione prima di modificarlo.",
+      "take": "Modifica qui",
+      "paused": "La tua bozza è qui. La modifica è attiva in un’altra scheda.",
+      "resume": "Riprendi la modifica",
+      "stale": "Questo elemento è cambiato in un’altra scheda. Copia le modifiche e riapri l’elemento."
+    },
     "waitingForTab": "Calino è aperto in un’altra scheda",
     "tabHandoff": "Per proteggere le modifiche, puoi modificare il calendario in una sola scheda alla volta. Chiudi l’altra scheda e il calendario si aprirà qui automaticamente.",
     "locateTab": "Evidenzia la scheda attiva",

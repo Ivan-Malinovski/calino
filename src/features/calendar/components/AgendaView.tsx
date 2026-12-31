@@ -1,3 +1,4 @@
+import { isWriter } from '@/lib/tabSession'
 import { categoryStyleProps } from '@/lib/categoryStylePresentation'
 import { useCategoryEventStyle } from '@/hooks/useCategoryEventStyle'
 import { CategoryEventTitle } from '@/components/common/CategoryEventStyle'
@@ -21,7 +22,7 @@ import {
   type DragMoveEvent,
   type DragStartEvent,
 } from '@dnd-kit/core'
-import { useCalendarStore } from '@/store/calendarStore'
+import { editEventHere, useCalendarStore } from '@/store/calendarStore'
 import { useSettingsStore } from '@/store/settingsStore'
 import { useContextMenuStore } from '@/store/contextMenuStore'
 import { useCalDAV } from '@/features/caldav/hooks/useCalDAV'
@@ -596,6 +597,7 @@ export function AgendaView({ embedded = false }: { embedded?: boolean } = {}): J
     setActiveDragEvent(null)
     setDropIntent(null)
     if (!originalEvent || !over) return
+    if (!isWriter() && !(await editEventHere(originalEvent))) return
 
     // The line the person saw is what they meant, whatever dnd-kit reports
     // as the release target a pixel later.
@@ -1443,6 +1445,7 @@ export function AgendaView({ embedded = false }: { embedded?: boolean } = {}): J
               x={eventContextMenu.x}
               y={eventContextMenu.y}
               menuId={`agenda-event-${eventContextMenu.event.id}`}
+              beforeEdit={() => editEventHere(eventContextMenu.event)}
               onClose={() => {
                 closeMenu()
                 setEventContextMenu(null)

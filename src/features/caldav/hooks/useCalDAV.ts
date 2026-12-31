@@ -5,6 +5,8 @@ import {
   type CollectionSelection,
 } from '../sync/collectionSelection'
 import { useContactStore } from '@/store/contactStore'
+import { isWriter, trackTabWork, beginTabWork } from '@/lib/tabSession'
+import { useTabWriter } from '@/hooks/useTabWriter'
 import { useState, useCallback, useContext, useEffect, useMemo } from 'react'
 import { Capacitor } from '@capacitor/core'
 import { addDays } from 'date-fns'
@@ -471,7 +473,10 @@ function tracked<A extends unknown[], R>(
   label: string,
   fn: (...args: A) => Promise<R>
 ): (...args: A) => Promise<R> {
-  return (...args: A) => (isProgressOwned() ? fn(...args) : withProgress(label, () => fn(...args)))
+  return (...args: A) => {
+    if (!isWriter()) return Promise.reject(new Error('Editing is active in another tab'))
+    return isProgressOwned() ? fn(...args) : withProgress(label, () => fn(...args))
+  }
 }
 
 export interface AddAccountOptions extends ConnectionOptions {
@@ -553,6 +558,7 @@ export function useCalDAV(): UseCalDAVReturn {
  * everything else goes through `useCalDAV`.
  */
 export function useCalDAVInstance(): UseCalDAVReturn {
+  const writer = useTabWriter()
   const [accounts, setAccounts] = useState<CalDAVAccount[]>([])
   const [calendars, setCalendars] = useState<CalDAVCalendar[]>([])
   const [syncState, setSyncState] = useState<SyncState>({
@@ -577,7 +583,8 @@ export function useCalDAVInstance(): UseCalDAVReturn {
   // Bug 23 fix: prevent concurrent execution of processPendingChanges
   // Process any pending changes that failed in previous sessions
   const processPendingChanges = useCallback(async () => {
-    if (isProcessingRef.current) return
+    if (!isWriter() || isProcessingRef.current) return
+    const finish = beginTabWork()
     isProcessingRef.current = true
 
     try {
@@ -986,6 +993,7 @@ export function useCalDAVInstance(): UseCalDAVReturn {
       )
       return { succeeded, failed }
     } finally {
+      finish()
       isProcessingRef.current = false
     }
   }, [storeUpdateEvent, storeDeleteEvent])
@@ -994,6 +1002,7 @@ export function useCalDAVInstance(): UseCalDAVReturn {
   // the browser says the network is back — waiting out the rest of the tick
   // after reconnecting is the one time the delay is both avoidable and obvious.
   useEffect(() => {
+    if (!writer) return
     processPendingChanges()
 
     const interval = setInterval(() => {
@@ -1007,7 +1016,7 @@ export function useCalDAVInstance(): UseCalDAVReturn {
       clearInterval(interval)
       window.removeEventListener('online', onOnline)
     }
-  }, [processPendingChanges])
+  }, [processPendingChanges, writer])
 
   useEffect(() => {
     const loadedAccounts = storage.getAllAccounts()
@@ -1015,6 +1024,7 @@ export function useCalDAVInstance(): UseCalDAVReturn {
     setAccounts(loadedAccounts)
     setCalendars(loadedCalendars)
 
+    if (!writer || !isWriter()) return
     const existingIds = storeCalendars.map((c) => c.id)
     for (const cal of loadedCalendars) {
       // Skip the Calino Settings calendar — it's hidden from the UI
@@ -1086,8 +1096,8 @@ export function useCalDAVInstance(): UseCalDAVReturn {
         }
       }
     }
-    checkCardDAV()
-  }, [])
+    void trackTabWork(checkCardDAV())
+  }, [writer])
 
   const addAccount = useCallback(
     async (
@@ -2223,9 +2233,10 @@ export function useCalDAVInstance(): UseCalDAVReturn {
 
   const syncAccount = useCallback(
     (accountId: string): Promise<void> => {
+      if (!isWriter()) return Promise.resolve()
       const existing = inFlightSyncs.get(accountId)
       if (existing) return existing
-      const run = runSyncAccount(accountId).finally(() => {
+      const run = trackTabWork(runSyncAccount(accountId)).finally(() => {
         inFlightSyncs.delete(accountId)
       })
       inFlightSyncs.set(accountId, run)
@@ -2574,10 +2585,11 @@ export function useCalDAVInstance(): UseCalDAVReturn {
   } = useProvisioning(applyAccounts)
 
   useEffect(() => {
-    if (!isUnlocked || !hasPreconfiguredAccounts || autoConnectDone) return
+    if (!writer || !isWriter() || !isUnlocked || !hasPreconfiguredAccounts || autoConnectDone)
+      return
     autoConnectDone = true
     void start()
-  }, [start, isUnlocked, hasPreconfiguredAccounts])
+  }, [start, isUnlocked, hasPreconfiguredAccounts, writer])
 
   const syncAll = useCallback(async (): Promise<void> => {
     // One account failing must not prevent the rest from syncing: runSyncAccount

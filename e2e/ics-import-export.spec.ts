@@ -200,6 +200,33 @@ test.describe('ICS drag-and-drop import', () => {
     ).toBeVisible()
   })
 
+  test('a file dropped in a browsing tab waits for takeover before import', async ({
+    page,
+    context,
+  }) => {
+    await page.goto('/week')
+    await page.locator('[data-date]').first().waitFor()
+    await page.keyboard.press('c')
+    await page.locator('[data-component="event-title-input"]').fill('Open draft')
+    const other = await context.newPage()
+    await other.goto('/week')
+    await other.locator('[data-date]').first().waitFor()
+    const modal = other.locator('[data-component="ics-import-modal"]')
+    const prompt = other.locator('[data-component="tab-handover"]')
+    await dropIcsFile(other, IMPORT_ICS, 'dropped.ics')
+    await prompt.getByRole('button', { name: 'Cancel' }).click()
+    await expect(prompt).toBeHidden()
+    await expect(modal).toHaveCount(0)
+    await dropIcsFile(other, IMPORT_ICS, 'dropped.ics')
+    await prompt.getByRole('button', { name: 'Take over here' }).click()
+    await expect(modal.getByText('Dropped Event')).toBeVisible()
+    await modal.locator('[data-testid="ics-import-confirm"]').click()
+    await expect(
+      page.locator('[data-component="event-card"]', { hasText: 'Dropped Event' }).first()
+    ).toBeVisible()
+    await expect(page.locator('[data-component="tab-draft"]')).toBeVisible()
+  })
+
   test('renders a recurring all-day event whose source year is below 1000', async ({ page }) => {
     await page.goto('/week')
     await page.locator('[data-date]').first().waitFor()

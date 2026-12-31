@@ -1,0 +1,122 @@
+.card {
+  width: min(312px, calc(100vw - 24px));
+  max-height: calc(100dvh - 24px);
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  color: var(--ink);
+  background: var(--modal-bg, var(--panel));
+  box-shadow: 0 5px 22px rgba(0, 0, 0, 0.13);
+  font: inherit;
+  font-size: 13px;
+  line-height: 1.4;
+}
+
+.card::backdrop {
+  background: rgba(0, 0, 0, 0.05);
+}
+
+.card section {
+  padding: 12px 14px;
+}
+.card p,
+.message p {
+  margin: 0;
+}
+.message {
+  display: grid;
+  grid-template-columns: 16px 1fr;
+  align-items: start;
+  column-gap: 7px;
+}
+.message .help {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  max-width: none;
+  padding: 0;
+  margin: -5px -6px;
+  border-radius: 50%;
+  outline-offset: -3px;
+  background: transparent;
+  color: var(--ink-2);
+  border: 0;
+}
+.message .help:hover,
+.message .help[aria-expanded='true'] {
+  color: var(--accent);
+}
+.message .explanation,
+.card p[role='status'] {
+  grid-column: 2 / -1;
+  margin-top: 5px;
+  color: var(--ink-2);
+  font-size: 12px;
+}
+.card footer,
+.actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.card footer {
+  margin-top: 8px;
+}
+.card button,
+.draft button {
+  min-height: 28px;
+  padding: 4px 9px;
+  color: var(--ink);
+  background: transparent;
+  border: 0;
+  border-radius: 6px;
+  cursor: pointer;
+  font: inherit;
+  font-size: 12px;
+}
+.card .locate {
+  margin-inline-end: auto;
+  padding-inline: 0;
+  color: var(--ink-2);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.card .primary {
+  background: color-mix(in srgb, var(--accent) 78%, black);
+  color: white;
+  font-weight: 500;
+}
+.card button:hover,
+.draft button:hover {
+  filter: brightness(0.9);
+}
+.draft {
+  flex-shrink: 0;
+  padding: 5px 16px;
+  font-size: 13px;
+  line-height: 1.35;
+  color: var(--ink);
+  background: color-mix(in srgb, var(--accent) 7%, var(--modal-bg, var(--panel)));
+}
+.draft .message {
+  grid-template-columns: 16px minmax(0, 1fr) fit-content(48%);
+  align-items: center;
+}
+.draft .resume {
+  border: 1px solid var(--line);
+  background: var(--modal-bg, var(--panel));
+  font-weight: 500;
+}
+@media (pointer: coarse) {
+  .card button,
+  .draft button {
+    min-height: 36px;
+  }
+  .message .help {
+    width: 36px;
+    margin: -9px -10px;
+    outline-offset: -7px;
+  }
+}

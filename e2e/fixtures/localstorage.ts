@@ -60,6 +60,7 @@ interface ContactSeed {
   /** vCard UID. `Contact.id` IS the UID, so this is what RELATED/MEMBER reference. */
   id: string
   displayName: string
+  photo?: string
   addressBookId: string
   /** ISO date (YYYY-MM-DD) for the birthday card's "Add to calendar" flow. */
   birthday?: string
@@ -333,7 +334,7 @@ export async function seedContacts(
             title: '',
             note: '',
             categories: c.categories ?? [],
-            photo: null,
+            photo: c.photo ?? null,
             birthday: c.birthday ?? '',
             anniversary: c.anniversary ?? '',
             emails: [],

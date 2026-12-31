@@ -11,6 +11,7 @@ import { useCalDAV } from '@/features/caldav/hooks/useCalDAV'
 import { useCardDAV } from '@/features/carddav/hooks/useCardDAV'
 import { exportAllEventsIcs, exportCalendarIcs } from '@/lib/icsExport'
 import { reportStorageError } from '@/lib/storage'
+import { cacheReset } from '@/lib/tabSession'
 import { clearCacheStorage } from '@/lib/cacheStorage'
 import { IcsImportModal } from '@/features/calendar/components/IcsImportModal'
 import {
@@ -293,6 +294,7 @@ export function DataSettings({ searchControl }: { searchControl?: JSX.Element })
       return
     }
     localStorage.clear()
+    cacheReset()
     sessionStorage.clear()
     window.location.reload()
   }

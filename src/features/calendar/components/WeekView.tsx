@@ -1,3 +1,4 @@
+import { isWriter } from '@/lib/tabSession'
 import type { JSX } from 'react'
 import React, { useMemo, useState, useCallback, useRef, useLayoutEffect, useEffect } from 'react'
 import {
@@ -46,7 +47,7 @@ import {
 } from '@/lib/homeTimezone'
 import { hasDueTime } from '@/lib/events'
 import type { CalendarEvent } from '@/types'
-import { useCalendarStore, getTasksForDay } from '@/store/calendarStore'
+import { editEventHere, useCalendarStore, getTasksForDay } from '@/store/calendarStore'
 import { useSettingsStore } from '@/store/settingsStore'
 import { useCalDAV } from '@/features/caldav/hooks/useCalDAV'
 import { isWeekScopedTask, weekRangeKeys, weekScopedTasksInRange } from '@/lib/weekTasks'
@@ -1026,6 +1027,7 @@ export function WeekView({ dayCount = 7 }: { dayCount?: number } = {}): JSX.Elem
     setDropPreview(null)
 
     if (!over) return
+    if (!isWriter() && !(await editEventHere(events.find((e) => e.id === activeId)))) return
 
     const droppableId = String(over.id)
 

@@ -1,3 +1,4 @@
+import { deferEdit, isWriter, requestEditing, eventChanged } from '@/lib/tabSession'
 import type { JSX } from 'react'
 import { useState, useCallback, useEffect, useMemo, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -127,6 +128,7 @@ export function ContactsView(): JSX.Element {
   }
 
   const openFormFor = (addressBookId: string, accountId: string): void => {
+    if (deferEdit(() => openFormFor(addressBookId, accountId))) return
     setEditingContact(null)
     setPendingAddressBookId(addressBookId)
     setPendingAccountId(accountId)
@@ -155,7 +157,15 @@ export function ContactsView(): JSX.Element {
     openFormFor(addressBookId, accountId)
   }
 
-  const handleEdit = useCallback((contact: Contact): void => {
+  const handleEdit = useCallback(function editContact(contact: Contact): void {
+    if (
+      deferEdit(() => {
+        const current = useContactStore.getState().getContactById(contact.id)
+        if (current) editContact(current)
+        else eventChanged()
+      })
+    )
+      return
     setEditingContact(contact)
     setPendingAddressBookId(contact.addressBookId)
     setPendingAccountId(contact.accountId)
@@ -185,6 +195,10 @@ export function ContactsView(): JSX.Element {
 
   const handleDelete = useCallback(
     async (contact: Contact): Promise<void> => {
+      if (!isWriter()) {
+        if (!(await requestEditing())) return
+        if (!useContactStore.getState().getContactById(contact.id)) return eventChanged()
+      }
       // Second click — actually delete
       if (confirmDeleteId === contact.id) {
         if (confirmDeleteTimerRef.current) {
@@ -329,6 +343,7 @@ export function ContactsView(): JSX.Element {
   // editor does, and undo has to retract it from the server too.
   const addContactEventToCalendar = useCallback(
     async (event: CalendarEvent, toastMessage: string): Promise<void> => {
+      if (!isWriter() && !(await requestEditing())) return
       addEvent(event)
       showToast(toastMessage, {
         duration: 8000,
@@ -413,7 +428,10 @@ export function ContactsView(): JSX.Element {
   }
 
   return (
-    <div className={`${styles.contactsPage} ${showDetail ? styles.showDetail : ''}`}>
+    <div
+      data-tab-busy={isFormOpen || !!confirmDeleteId}
+      className={`${styles.contactsPage} ${showDetail ? styles.showDetail : ''}`}
+    >
       {/* Left panel */}
       <div className={styles.clist}>
         <ContactList

@@ -1,3 +1,4 @@
+import { isWriter, deferEdit } from '@/lib/tabSession'
 import { useTaskRows } from '../hooks/useTaskRows'
 import { isClosed, visibleTaskRecords, statusOf } from '@/lib/taskStatus'
 import type { JSX } from 'react'
@@ -28,7 +29,7 @@ import { homeDayKey, storedDayKey, useHomeTimezone } from '@/lib/homeTimezone'
 import { useIsMobile } from '@/hooks/useIsMobile'
 import { useReducedMotion } from '@/hooks/useReducedMotion'
 import { DUR_FAST, EASE_POP } from '@/lib/motion'
-import { useCalendarStore, isCalendarReadOnly } from '@/store/calendarStore'
+import { editEventHere, useCalendarStore, isCalendarReadOnly } from '@/store/calendarStore'
 import { nextOpenOccurrence, materializeOccurrence } from '@/lib/occurrenceExpansion'
 import { indexTaskOverrides, taskOverridesFor } from '@/lib/openTasks'
 import { describeRecurrence } from '@/lib/recurrence'
@@ -689,6 +690,7 @@ export function TodoView(): JSX.Element {
   // Shared by the Enter keydown handler and the new checkmark submit button.
   // Only opens the task modal when there's typed text — same gating as before.
   const submitComposer = (): void => {
+    if (deferEdit(submitComposer)) return
     const value = composerRef.current?.value.trim()
     if (!value) return
     openModal(
@@ -783,6 +785,7 @@ export function TodoView(): JSX.Element {
     setDropIntent(null)
 
     const draggedId = String(active.id)
+    if (!isWriter() && !(await editEventHere(tasks.find((t) => t.id === draggedId)))) return
     // The line the person saw is what they meant, whatever dnd-kit reports
     // as the release target a pixel later.
     if (intent) {

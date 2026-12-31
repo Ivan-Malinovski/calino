@@ -128,6 +128,25 @@ describe('contactPhotoSync', () => {
     stored.clear()
   })
 
+  it('keeps the original snapshot if the writer cannot migrate an inline photo', async () => {
+    vi.resetModules()
+    const { useContactStore: store } = await import('@/store/contactStore')
+    const tabs = await import('@/lib/tabSession')
+    const writer = vi.spyOn(tabs, 'isWriter').mockReturnValue(false)
+    const migrate = store.persist.getOptions().migrate!
+    const snapshot = { contacts: [contact({ photo: INLINE_PHOTO })] }
+    try {
+      await migrate(snapshot, 2)
+      expect(putPhotos).not.toHaveBeenCalled()
+    } finally {
+      writer.mockRestore()
+    }
+
+    putPhotos.mockRejectedValueOnce(new Error('photo storage full'))
+    await expect(migrate(snapshot, 2)).rejects.toThrow('photo storage full')
+    expect(snapshot.contacts[0].photo).toBe(INLINE_PHOTO)
+  })
+
   it('rescues photos left inline by a pre-migration blob', async () => {
     await freshSync([contact({ photo: INLINE_PHOTO })])
 
@@ -155,6 +174,24 @@ describe('contactPhotoSync', () => {
     store.getState().updateContact('contact-1', { photo: INLINE_PHOTO })
     expect(putPhotos).toHaveBeenCalledWith([{ contactId: 'contact-1', photo: INLINE_PHOTO }])
 
+    store.getState().deleteContact('contact-1')
+    expect(deletePhotos).toHaveBeenCalledWith(['contact-1'])
+  })
+
+  it('keeps photos while a former writer refreshes the contact list', async () => {
+    stored.set('contact-1', INLINE_PHOTO)
+    const store = await freshSync([contact({ photo: null })])
+    const tabs = await import('@/lib/tabSession')
+    const writer = vi.spyOn(tabs, 'isWriter').mockReturnValue(false)
+    try {
+      store.setState({ contacts: [contact({ photo: null })] })
+      const { restoreContactPhotos } = await import('@/lib/contactPhotoSync')
+      await restoreContactPhotos()
+      expect(deletePhotos).not.toHaveBeenCalled()
+      expect(store.getState().contacts[0]!.photo).toBe(INLINE_PHOTO)
+    } finally {
+      writer.mockRestore()
+    }
     store.getState().deleteContact('contact-1')
     expect(deletePhotos).toHaveBeenCalledWith(['contact-1'])
   })

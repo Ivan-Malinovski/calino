@@ -87,7 +87,7 @@ interface EventFormFieldsProps {
   candidateEvents: CalendarEvent[]
   attachments: CalendarAttachment[]
   onAttachmentsChange: (attachments: CalendarAttachment[]) => void
-  attachmentEventId: string | null
+  attachmentsReadOnly: boolean
   attendees: CalendarAttendee[]
   onAttendeesChange: (attendees: CalendarAttendee[]) => void
   organizer: CalendarOrganizer | undefined
@@ -191,7 +191,7 @@ export function EventFormFields({
   candidateEvents,
   attachments,
   onAttachmentsChange,
-  attachmentEventId,
+  attachmentsReadOnly,
   attendees,
   onAttendeesChange,
   organizer,
@@ -711,7 +711,7 @@ export function EventFormFields({
             <AttachmentSection
               attachments={attachments}
               onAttachmentsChange={onAttachmentsChange}
-              eventId={attachmentEventId}
+              readOnly={attachmentsReadOnly}
               compact
               showLabel={false}
             />
