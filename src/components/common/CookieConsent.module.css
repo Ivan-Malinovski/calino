@@ -1,3 +1,17 @@
+.inline {
+  margin-top: 20px;
+}
+
+.inline .content {
+  box-shadow: none;
+  flex-wrap: wrap;
+}
+
+.inline .text {
+  flex: 1 1 140px;
+  flex-wrap: wrap;
+}
+
 .banner {
   position: fixed;
   bottom: 16px;

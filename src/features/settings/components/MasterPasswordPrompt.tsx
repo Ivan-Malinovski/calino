@@ -1,5 +1,5 @@
 import { useState, useRef, useEffect, useCallback } from 'react'
-import { useLocation } from 'react-router'
+import { useMatch } from 'react-router'
 import { useConfigStore } from '../../../store/configStore'
 import { useTranslation } from 'react-i18next'
 import { useFocusTrap } from '@/hooks/useFocusTrap'
@@ -44,7 +44,7 @@ function setBlockedUntil(ts: number): void {
 
 export function MasterPasswordPrompt() {
   const { t } = useTranslation('settings')
-  const location = useLocation()
+  const setup = useMatch('/setup')
   const {
     hasPreconfiguredAccounts,
     hasPreconfiguredWebcal,
@@ -138,7 +138,7 @@ export function MasterPasswordPrompt() {
     (hasPreconfiguredAccounts || hasPreconfiguredWebcal) &&
     !checkingMasterPassword &&
     !isUnlocked &&
-    location.pathname !== '/setup'
+    !setup
 
   // This gate is deliberately non-dismissable (Escape is a no-op above), so it
   // uses the focus trap directly rather than useModalDismiss. Without it, Tab

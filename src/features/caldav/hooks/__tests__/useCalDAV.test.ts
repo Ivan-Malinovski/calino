@@ -1448,6 +1448,20 @@ describe('useCalDAV', () => {
       )
     })
 
+    it('does not store a credential if the probe succeeds but listing calendars fails', async () => {
+      mockCalDAVClient.createCalDAVClient.mockResolvedValueOnce({
+        fetchCalendars: vi.fn().mockRejectedValue(new Error('503 Service Unavailable')),
+      } as unknown as CalDAVClient)
+      const { result } = renderHook(() => useCalDAV())
+      await act(async () => {
+        await expect(
+          result.current.addAccount('https://caldav.example.com', 'user', 'pw', 'Display')
+        ).rejects.toThrow('503')
+      })
+      expect(mockCredentials.saveCredentials).not.toHaveBeenCalled()
+      expect(mockAccountStorage.saveAccount).not.toHaveBeenCalled()
+    })
+
     it('throws a CalDAVConnectionError carrying the probe hint', async () => {
       mockDiscovery.probeConnection.mockResolvedValue({
         ok: false,

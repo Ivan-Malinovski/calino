@@ -6,7 +6,7 @@ import styles from './CookieConsent.module.css'
 
 const COOKIE_KEY = 'calino_cookie_notice'
 
-export function CookieConsent(): JSX.Element | null {
+export function CookieConsent({ inline = false }: { inline?: boolean }): JSX.Element | null {
   const { t } = useTranslation('common')
   // Read the stored dismissal synchronously so we don't flash-then-show via an
   // effect (which also avoids a set-state-in-effect render).
@@ -20,7 +20,7 @@ export function CookieConsent(): JSX.Element | null {
   if (!isVisible) return null
 
   return (
-    <div className={styles.banner} data-component="cookie-consent">
+    <div className={inline ? styles.inline : styles.banner} data-component="cookie-consent">
       <div className={styles.content}>
         <span className={styles.text}>
           {t('ui.cookie.notice')}{' '}

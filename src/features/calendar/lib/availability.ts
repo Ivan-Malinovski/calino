@@ -31,6 +31,12 @@ export function appointments(events: CalendarEvent[]): Appointment[] {
     .sort((a, b) => a.start - b.start || a.end - b.end)
 }
 
+export function appointmentsInDay(items: Appointment[], key: string) {
+  const start = +homeMidnight(key),
+    end = +homeMidnight(addDays(key, 1))
+  return items.filter((i) => i.start < end && (i.end > start || i.start >= start))
+}
+
 export function busyIntervals(items: Appointment[]) {
   return items
     .filter(({ event }) => event.transparency !== 'transparent')

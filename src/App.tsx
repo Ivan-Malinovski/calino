@@ -3,7 +3,7 @@ import { ChunkRecovery, DeploymentUpdate } from './features/releases/DeploymentU
 import { TodayAnnouncement } from './features/releases/TodayAnnouncement'
 import type { JSX, MouseEvent as ReactMouseEvent } from 'react'
 import { useCallback, useEffect, useState, useRef, lazy, Suspense } from 'react'
-import { BrowserRouter, Routes, Route, useNavigate, useLocation } from 'react-router'
+import { BrowserRouter, Routes, Route, useNavigate, useLocation, useMatch } from 'react-router'
 import { Toaster } from 'sonner'
 import { Capacitor } from '@capacitor/core'
 import type { PluginListenerHandle } from '@capacitor/core'
@@ -982,6 +982,39 @@ function GitHubPagesRedirect(): null {
   return null
 }
 
+const DisplayAgenda = lazy(() => import('./features/calendar/components/DisplayAgenda'))
+
+// Keep the interactive calendar (including its shortcuts, dialogs and integrations)
+// unmounted on a display. The URL changes presentation only.
+function CalendarSurface({ children }: { children: React.ReactNode }): JSX.Element | null {
+  const { search } = useLocation()
+  const agenda = useMatch(VIEW_ROUTES.agenda)
+  const setup = useMatch('/setup')
+  const locked = useConfigStore(
+    (s) =>
+      s.runtimeSignIn === 'required' ||
+      ((s.hasPreconfiguredAccounts || s.hasPreconfiguredWebcal) && !s.isUnlocked)
+  )
+  if (agenda && new URLSearchParams(search).get('display') === 'true') {
+    if (locked) return null
+    return (
+      <CalDAVProvider>
+        <ErrorBoundary>
+          <Suspense fallback={null}>
+            <DisplayAgenda />
+          </Suspense>
+        </ErrorBoundary>
+      </CalDAVProvider>
+    )
+  }
+  return (
+    <CalDAVProvider>
+      {children}
+      {!Capacitor.isNativePlatform() && !setup && <CookieConsent />}
+    </CalDAVProvider>
+  )
+}
+
 function App(): JSX.Element {
   const { t } = useTranslation()
   const loadConfigFile = useConfigStore((state) => state.loadConfigFile)
@@ -1061,7 +1094,9 @@ function App(): JSX.Element {
   return (
     <BrowserRouter basename={getBasePath() || '/'}>
       <ThemeProvider>
-        <CalDAVProvider>
+        <HostedConfigSignIn />
+        <MasterPasswordPrompt />
+        <CalendarSurface>
           {/* Skip link — the first tabbable element in the document. Visually
               hidden until focused, then appears top-left so keyboard users can
               jump past the header/sidebar straight to the app content. */}
@@ -1079,9 +1114,6 @@ function App(): JSX.Element {
               </Suspense>
             </ErrorBoundary>
           )}
-          {!Capacitor.isNativePlatform() && <CookieConsent />}
-          <HostedConfigSignIn />
-          <MasterPasswordPrompt />
           {__CALINO_RUNTIME_CONFIG__ && !Capacitor.isNativePlatform() && <DeploymentUpdate />}
           <Routes>
             <Route path="/month" element={<CalendarApp />} />
@@ -1119,7 +1151,7 @@ function App(): JSX.Element {
             />
             <Route path="/setup" element={<SetupPage />} />
           </Routes>
-        </CalDAVProvider>
+        </CalendarSurface>
       </ThemeProvider>
     </BrowserRouter>
   )

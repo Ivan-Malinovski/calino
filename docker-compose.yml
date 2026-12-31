@@ -19,6 +19,8 @@ services:
       CALINO_CONFIG_AUTH_ALGORITHM: ${CALINO_CONFIG_AUTH_ALGORITHM:-bcrypt}
       CALINO_CONFIG_QUICK_START: ${CALINO_CONFIG_QUICK_START:-false}
       CALINO_CONFIG_ALLOW_PUBLIC: ${CALINO_CONFIG_ALLOW_PUBLIC:-false}
+      # Only for isolated displays. Anyone with config access gets the actual passwords.
+      CALINO_ALLOW_PLAINTEXT_CREDENTIALS: ${CALINO_ALLOW_PLAINTEXT_CREDENTIALS:-false}
     # volumes:
     #   - ${CALINO_CONFIG_DIR:-./calino-config}:/calino:ro
     restart: unless-stopped

@@ -3,6 +3,7 @@ import {
   loadConfig,
   loadConfigDocument,
   resetConfigCache,
+  signInToRuntimeConfig,
   type CalinoConfig,
 } from '../configLoader'
 
@@ -272,6 +273,16 @@ describe('runtime config', () => {
   it('falls back to the bundle when the file is absent', async () => {
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(null, { status: 404 })))
     expect(await loadConfig()).toEqual(validConfig)
+    expect((await loadConfigDocument()).runtimeConfigFailed).toBeUndefined()
+  })
+
+  it('reports a network failure while preserving the bundled fallback', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined)
+    vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new TypeError('offline')))
+    expect(await loadConfigDocument()).toMatchObject({
+      config: validConfig,
+      runtimeConfigFailed: true,
+    })
   })
 
   it('reports an invalid mounted file without provisioning bundled accounts', async () => {
@@ -279,5 +290,122 @@ describe('runtime config', () => {
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue(Response.json({ version: 2 })))
     expect(await loadConfig()).toBeNull()
     expect(warn).toHaveBeenCalledWith('[configLoader] Invalid config, ignoring', expect.any(Array))
+  })
+
+  it('warns about skipped entries in a hosted file but keeps valid accounts', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined)
+    const invalid = { ...validConfig.accounts[0], name: ' ' }
+    const document = { ...validConfig, accounts: [...validConfig.accounts, invalid] }
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(Response.json(document)))
+    expect(await loadConfigDocument()).toMatchObject({
+      config: validConfig,
+      runtimeConfigFailed: true,
+    })
+  })
+})
+
+describe('plaintext opt-in', () => {
+  const account = {
+    name: 'Display',
+    url: 'https://dav.example.org/',
+    username: 'display',
+    password: 'fixture-password',
+    headers: { 'X-Gateway': 'fixture-header' },
+  }
+  const plaintext = {
+    version: 1,
+    credentialMode: 'plaintext',
+    accounts: [account],
+    webcalSubscriptions: [{ name: 'Home', url: 'webcal://example.org/feed.ics' }],
+  }
+  const allowed = { 'X-Calino-Allow-Plaintext-Credentials': 'true' }
+
+  beforeEach(() => {
+    vi.stubGlobal('__CALINO_RUNTIME_CONFIG__', true)
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined)
+  })
+
+  it('accepts both account types only from the opted-in response', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue(Response.json(plaintext, { headers: allowed }))
+    )
+    expect(await loadConfig()).toEqual(plaintext)
+    expect(JSON.stringify(vi.mocked(console.warn).mock.calls)).not.toContain('fixture-')
+  })
+
+  it('rejects a bundled plaintext document even on runtime download failure', async () => {
+    originalGlobal.__CALINO_CONFIG__ = plaintext
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(null, { status: 404 })))
+    expect(await loadConfig()).toBeNull()
+  })
+
+  it.each(['application/json', 'text/html; charset=utf-8'])(
+    'does not provision the bundle when the server refuses a configuration (%s)',
+    async (contentType) => {
+      originalGlobal.__CALINO_CONFIG__ = validConfig
+      const response = new Response(null, { status: 403, headers: { 'Content-Type': contentType } })
+      vi.stubGlobal('fetch', vi.fn().mockResolvedValue(response))
+      expect(await loadConfig()).toBeNull()
+      expect((await loadConfigDocument()).runtimeConfigFailed).toBe(true)
+    }
+  )
+
+  it('distinguishes a refused document from a failed sign-in', async () => {
+    vi.stubGlobal('isSecureContext', true)
+    vi.stubGlobal(
+      'fetch',
+      vi
+        .fn()
+        .mockResolvedValueOnce(new Response(null, { status: 401 }))
+        .mockResolvedValueOnce(new Response(null, { status: 403 }))
+    )
+    expect(await signInToRuntimeConfig('display', 'wrong')).toBe('unauthorized')
+    expect(await signInToRuntimeConfig('display', 'correct')).toBe('unavailable')
+  })
+
+  it.each([
+    { ...plaintext, credentialMode: undefined },
+    { ...plaintext, credentialMode: 'plain' },
+    { ...plaintext, unlockWithSignIn: true },
+    { ...plaintext, accounts: [account, validConfig.accounts[0]] },
+    { ...plaintext, webcalSubscriptions: [validWebcal] },
+    { ...plaintext, accounts: [{ ...account, headers: { Authorization: 'fixture-secret' } }] },
+    { ...plaintext, accounts: [{ ...account, headers: { 'X-Key': 'fixture-secret\n' } }] },
+    { ...plaintext, accounts: [{ ...account, proxyUrl: 'javascript:alert(1)' }] },
+    { ...plaintext, webcalSubscriptions: [{ name: 'Bad', url: 'file:///bad' }] },
+  ])('refuses incomplete, mixed or invalid plaintext config %#', async (config) => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(Response.json(config, { headers: allowed })))
+    expect(await loadConfig()).toBeNull()
+    expect(JSON.stringify(vi.mocked(console.warn).mock.calls)).not.toContain('fixture-')
+  })
+
+  it('requires both opt-ins after hosted sign-in and keeps per-user identity checks', async () => {
+    vi.stubGlobal('isSecureContext', true)
+    const perUser = { ...allowed, 'X-Calino-Config-Mode': 'per-user' }
+    vi.stubGlobal(
+      'fetch',
+      vi
+        .fn()
+        .mockResolvedValueOnce(Response.json(plaintext))
+        .mockResolvedValueOnce(
+          Response.json(plaintext, {
+            headers: { ...allowed, 'X-Calino-Config-Mode': 'quick-start' },
+          })
+        )
+        .mockResolvedValueOnce(Response.json(plaintext, { headers: perUser }))
+        .mockResolvedValueOnce(
+          Response.json(plaintext, { headers: { ...perUser, 'X-Calino-Config-User': 'display' } })
+        )
+    )
+    const signIn = () => signInToRuntimeConfig('display', 'download-password')
+    expect(await signIn()).toBe('unavailable')
+    expect(await signIn()).toBe('unavailable')
+    expect(await signIn()).toBe('unavailable')
+    expect(await signIn()).toMatchObject({
+      config: plaintext,
+      perUser: true,
+      verifiedUser: 'display',
+    })
   })
 })

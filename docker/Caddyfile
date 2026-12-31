@@ -1,3 +1,59 @@
+# Only this fixed response is a template. Read the mounted JSON once as data,
+# never as template source. Check before sending any bytes, even on direct GETs.
+(serve_config) {
+	vars config_path {args[0]}
+	header Content-Type application/json
+	templates {
+		root /calino
+		mime application/json
+		between "[[" "]]"
+	}
+	respond <<JSON
+		[[- define "checkCredential" -]]
+			[[- if .plaintext -]]
+				[[- if not (and (kindIs "string" .value) .value) -]][[httpError 403]][[- end -]]
+			[[- else -]]
+				[[- if not (kindIs "map" .value) -]][[httpError 403]][[- end -]]
+				[[- range $part := list .value.ciphertext .value.iv .value.salt -]]
+					[[- if not (and (kindIs "string" $part) $part) -]][[httpError 403]][[- end -]]
+				[[- end -]]
+			[[- end -]]
+		[[- end -]]
+
+		[[- $path := ph "http.vars.config_path" -]]
+		[[- if not (fileExists $path) -]][[httpError 404]][[- end -]]
+		[[- $cfg := readFile $path | fromJson -]]
+		[[- if not (kindIs "map" $cfg) -]][[httpError 403]][[- end -]]
+		[[- $plaintext := hasKey $cfg "credentialMode" -]]
+		[[- if $plaintext -]]
+			[[- if not (and (kindIs "string" $cfg.credentialMode) (eq $cfg.credentialMode "plaintext")) -]][[httpError 403]][[- end -]]
+			[[- if or (ne (env "CALINO_ALLOW_PLAINTEXT_CREDENTIALS") "true") (eq (env "CALINO_CONFIG_QUICK_START") "true") (hasKey $cfg "unlockWithSignIn") -]]
+				[[httpError 403]]
+			[[- end -]]
+		[[- end -]]
+
+		[[- range $key := list "accounts" "webcalSubscriptions" -]]
+			[[- if and (hasKey $cfg $key) (not (kindIs "slice" (get $cfg $key))) -]][[httpError 403]][[- end -]]
+		[[- end -]]
+		[[- range $account := $cfg.accounts -]]
+			[[- if not (kindIs "map" $account) -]][[httpError 403]][[- end -]]
+			[[- range $value := list $account.url $account.username $account.password -]]
+				[[- template "checkCredential" (dict "plaintext" $plaintext "value" $value) -]]
+			[[- end -]]
+			[[- if and (hasKey $account "headers") (not (kindIs "map" $account.headers)) -]][[httpError 403]][[- end -]]
+			[[- range $value := $account.headers -]]
+				[[- template "checkCredential" (dict "plaintext" $plaintext "value" $value) -]]
+			[[- end -]]
+		[[- end -]]
+		[[- range $feed := $cfg.webcalSubscriptions -]]
+			[[- if not (kindIs "map" $feed) -]][[httpError 403]][[- end -]]
+			[[- template "checkCredential" (dict "plaintext" $plaintext "value" $feed.url) -]]
+		[[- end -]]
+		[[- if $plaintext -]][[.RespHeader.Set "X-Calino-Allow-Plaintext-Credentials" "true"]][[- end -]]
+		[[- mustToJson $cfg -]]
+		JSON
+}
+
 :8080 {
 	request_body {
 		max_size 1mb
@@ -49,9 +105,7 @@
 				}
 				respond @invalidUser 403
 				header X-Calino-Config-User {http.auth.user.id}
-				root * /calino/users
-				rewrite /{http.auth.user.id}.json
-				file_server
+				import serve_config users/{http.auth.user.id}.json
 			}
 		}
 
@@ -67,13 +121,14 @@
 					# Caddy validates this block even when @protected is false.
 					{$CALINO_CONFIG_AUTH_USER:disabled} {$CALINO_CONFIG_AUTH_HASH:AA==}
 				}
-				file_server
+				import serve_config calino.config.json
 			}
 		}
 
 		handle @public {
-			root * /calino
-			file_server
+			route {
+				import serve_config calino.config.json
+			}
 		}
 
 		# Also deny access if only one authentication setting was supplied.

@@ -1,3 +1,4 @@
+import { useProvisioning } from '@/hooks/useProvisioning'
 import {
   contactSyncs,
   selectedCollections,
@@ -483,6 +484,8 @@ export interface UseCalDAVReturn {
   accounts: CalDAVAccount[]
   calendars: CalDAVCalendar[]
   syncState: SyncState
+  provisioningFailed: boolean
+  retryProvisioning: () => Promise<void>
   addAccount: (
     serverUrl: string,
     username: string,
@@ -1142,21 +1145,18 @@ export function useCalDAVInstance(): UseCalDAVReturn {
           return
         }
 
-        const credential = await saveCredentials({
-          serverUrl: discoveredUrl,
-          username,
-          password,
-          customHeaders,
-        })
-
+        // A server can answer the probe before its calendar list is available.
+        // Keep discovery in memory so retries cannot leave orphaned credentials.
+        const draft = { serverUrl: discoveredUrl, username, password, customHeaders }
         const detectedProtocol: CalendarProtocol = probe.protocol ?? 'caldav'
         options.onProtocolDetected?.(detectedProtocol)
         console.log('[CalDAV] addAccount: creating client...')
         const client = await createCalendarBackend(
           discoveredUrl,
-          credential,
+          { id: 'discovery', ...draft },
           proxyUrl,
-          detectedProtocol
+          detectedProtocol,
+          { fresh: true }
         )
         reportProgress({ label: i18n.t('caldav:progress.lookingForCalendars') })
         console.log('[CalDAV] addAccount: fetching calendars...')
@@ -1166,6 +1166,7 @@ export function useCalDAVInstance(): UseCalDAVReturn {
         )
         console.log('[CalDAV] addAccount: found', serverCalendars.length, 'calendars')
 
+        const credential = await saveCredentials(draft)
         const newAccount = storage.saveAccount({
           collections: options.collections,
           name,
@@ -2472,23 +2473,17 @@ export function useCalDAVInstance(): UseCalDAVReturn {
   const isUnlocked = useConfigStore((state) => state.isUnlocked)
   const hasPreconfiguredAccounts = useConfigStore((state) => state.hasPreconfiguredAccounts)
 
-  useEffect(() => {
-    if (!isUnlocked || !hasPreconfiguredAccounts || autoConnectDone) {
-      return
-    }
+  const applyAccounts = useCallback(
+    async (retry?: ReadonlySet<number>) => {
+      const failures = new Map<number, unknown>()
+      const { config, isUnlocked, getDecryptedCredentials } = useConfigStore.getState()
+      if (!config || !isUnlocked) return failures
+      const decrypted = getDecryptedCredentials()
 
-    const { config, getDecryptedCredentials } = useConfigStore.getState()
-    if (!config) return
-
-    // Mark immediately to prevent any re-runs across all hook instances
-    autoConnectDone = true
-
-    const decrypted = getDecryptedCredentials()
-
-    // Run sequentially to avoid localStorage race conditions in saveCredentials
-    const connectAccounts = async (): Promise<void> => {
+      // Run sequentially to avoid localStorage race conditions in saveCredentials
       let connected = 0
       for (let i = 0; i < decrypted.length; i++) {
+        if (retry && !retry.has(i)) continue
         const credential = decrypted[i]
         const accountName = config.accounts[i]?.name ?? credential.username
         const headers = credential.customHeaders ?? {}
@@ -2555,6 +2550,7 @@ export function useCalDAVInstance(): UseCalDAVReturn {
           )
           if (storage.getAllAccounts().length > accounts.length) connected++
         } catch (err) {
+          failures.set(i, err)
           console.error(`[CalDAV] Failed to apply preconfigured account ${accountName}:`, err)
         }
       }
@@ -2567,9 +2563,21 @@ export function useCalDAVInstance(): UseCalDAVReturn {
           deleteCalendar('default')
         }
       }
-    }
-    connectAccounts()
-  }, [addAccount, updateAccount, isUnlocked, hasPreconfiguredAccounts])
+      return failures
+    },
+    [addAccount, updateAccount]
+  )
+  const {
+    start,
+    failed: provisioningFailed,
+    retry: retryProvisioning,
+  } = useProvisioning(applyAccounts)
+
+  useEffect(() => {
+    if (!isUnlocked || !hasPreconfiguredAccounts || autoConnectDone) return
+    autoConnectDone = true
+    void start()
+  }, [start, isUnlocked, hasPreconfiguredAccounts])
 
   const syncAll = useCallback(async (): Promise<void> => {
     // One account failing must not prevent the rest from syncing: runSyncAccount
@@ -3761,6 +3769,8 @@ export function useCalDAVInstance(): UseCalDAVReturn {
     accounts,
     calendars,
     syncState,
+    provisioningFailed,
+    retryProvisioning,
     addAccount,
     removeAccount,
     updateAccount,

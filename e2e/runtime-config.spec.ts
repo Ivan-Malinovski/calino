@@ -1,8 +1,17 @@
-import { expect, test } from '@playwright/test'
+import { expect, test, type Page } from '@playwright/test'
 import { encryptWithMasterPassword } from '../src/lib/crypto'
 import { clearState } from './fixtures/localstorage'
 
 const masterPassword = 'test runtime config unlock'
+
+async function openQuickSettings(page: Page) {
+  await page.goto('/month')
+  await page
+    .locator('[data-component="header"]')
+    .getByRole('button', { name: 'Settings', exact: true })
+    .hover()
+  await expect(page.locator('[data-component="theme-mode-group"]')).toBeVisible()
+}
 
 async function configFor(url: string, name: string, password: string, gateway: string) {
   const encrypt = (value: string) => encryptWithMasterPassword(value, masterPassword)
@@ -66,6 +75,8 @@ test('a mounted config provisions and rotates a CalDAV account after reload', as
   await expect(unlock).toBeHidden()
   expect(await storedAccountIds()).toEqual(ids)
   expect(loads).toBe(2)
+  await openQuickSettings(page)
+  await expect(page.getByRole('button', { name: 'Lock Calino' })).toBeVisible()
 })
 
 test('a config containing only an encrypted webcal feed can be unlocked', async ({
@@ -166,6 +177,25 @@ test('hosted config sign-in downloads and unlocks the config without leaving Cal
   ).toBe(false)
 })
 
+test('a refused config after sign-in reports a load error', async ({ page }) => {
+  await clearState(page)
+  await page.route('**/calino.config.json', (route) =>
+    route.fulfill(
+      route.request().headers().authorization
+        ? { status: 403 }
+        : { status: 401, headers: { 'X-Calino-Config-Auth': 'basic' } }
+    )
+  )
+  await page.goto('/month')
+  const dialog = page.getByRole('dialog', { name: 'Connect to hosted configuration' })
+  await dialog.getByLabel('Username').fill('display')
+  await dialog.getByLabel('Sign-in password').fill('fixture-password')
+  await dialog.getByRole('button', { name: 'Sign in', exact: true }).click()
+  await expect(dialog.getByRole('alert')).toHaveText(
+    'Could not load the hosted configuration. Try again.'
+  )
+})
+
 test('one hosted instance provisions different calendars in separate browser profiles', async ({
   page,
   browser,
@@ -252,4 +282,92 @@ test('one hosted instance provisions different calendars in separate browser pro
   await signIn(page, 'alice')
   await expect(accounts(page).getByText('Alice calendar account')).toBeVisible()
   await expect(accounts(page).getByText('Bob calendar account')).toHaveCount(0)
+})
+
+test('an opted-in dashboard connects with no master password and shows the exposure in settings', async ({
+  page,
+  baseURL,
+}) => {
+  await clearState(page)
+  const url = `${baseURL}/mock-caldav/dav/`
+  const feed = `${baseURL}/dashboard.ics`
+  await page.route('**/calino.config.json', (route) =>
+    route.fulfill({
+      headers: { 'X-Calino-Allow-Plaintext-Credentials': 'true' },
+      json: {
+        version: 1,
+        credentialMode: 'plaintext',
+        accounts: [
+          {
+            name: 'Family',
+            url,
+            username: 'display',
+            password: 'fixture-pass',
+            headers: { 'X-Gateway': 'fixture-header' },
+          },
+        ],
+        webcalSubscriptions: [{ name: 'Household feed', url: feed }],
+      },
+    })
+  )
+  await page.route(feed, (route) =>
+    route.fulfill({
+      contentType: 'text/calendar',
+      body: 'BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//Calino//Test//EN\r\nEND:VCALENDAR\r\n',
+    })
+  )
+  const dav = page.waitForRequest(
+    async (request) =>
+      request.method() === 'PROPFIND' &&
+      request.url().startsWith(url) &&
+      request.headers()['x-gateway'] === 'fixture-header' &&
+      (await request.headerValue('authorization')) ===
+        `Basic ${Buffer.from('display:fixture-pass').toString('base64')}`
+  )
+  const subscribed = page.waitForResponse(feed)
+  await page.goto('/settings?tab=caldav')
+  const section = page.locator('[data-component="connected-accounts"]')
+  await expect(section.getByText('Family', { exact: true })).toBeVisible()
+  await dav
+  expect((await subscribed).ok()).toBe(true)
+  await expect(section.getByRole('note')).toContainText('plaintext credentials')
+  const stored = await page.evaluate(() => localStorage.getItem('calino_caldav_credentials'))
+  expect(stored).toBeTruthy()
+  expect(stored).not.toContain('fixture-pass')
+  expect(stored).not.toContain('fixture-header')
+  await expect(page.locator('#master-password')).toHaveCount(0)
+  expect(await page.evaluate(() => localStorage.getItem('calino.masterPassword'))).toBeNull()
+
+  await openQuickSettings(page)
+  await expect(page.getByRole('button', { name: 'Lock Calino' })).toHaveCount(0)
+  await expect(page.locator('#master-password')).toHaveCount(0)
+})
+
+test('the JSON flag alone cannot provision a plaintext account', async ({ page, baseURL }) => {
+  await clearState(page)
+  let attempted = false
+  page.on('request', (request) => {
+    if (request.url().includes('/mock-caldav/')) attempted = true
+  })
+  await page.route('**/calino.config.json', (route) =>
+    route.fulfill({
+      json: {
+        version: 1,
+        credentialMode: 'plaintext',
+        accounts: [
+          {
+            name: 'Disabled',
+            url: `${baseURL}/mock-caldav/dav/`,
+            username: 'display',
+            password: 'fixture',
+          },
+        ],
+      },
+    })
+  )
+  await page.goto('/settings?tab=caldav')
+  await expect(page.locator('[data-component="connected-accounts"]')).toBeVisible()
+  await expect(page.locator('[data-component="account-row"]')).toHaveCount(0)
+  await expect(page.locator('#master-password')).toHaveCount(0)
+  expect(attempted).toBe(false)
 })

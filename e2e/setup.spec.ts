@@ -85,3 +85,111 @@ test('Docker quick start exports one file and connects with just the sign-in pas
   await expect(page.locator('#master-password')).toBeHidden()
   expect(await page.evaluate(() => localStorage.getItem('calino.masterPassword'))).toBeNull()
 })
+
+test('plaintext JSON requires a fresh, explicit choice and works on a display', async ({
+  page,
+  baseURL,
+}) => {
+  const url = `${baseURL}/mock-caldav-b/dav/`
+  const feed = `${baseURL}/display-feed.ics?token=private-feed-token`
+  await page.goto('/setup')
+  await page.getByLabel('Display name').fill('Display')
+  await page.getByLabel('Server URL').fill(url)
+  await page.getByLabel('Username').fill('userb')
+  await page.getByLabel('Password', { exact: true }).fill('display-test-password')
+  await page.getByRole('button', { name: /Connection settings/ }).click()
+  await page.getByRole('button', { name: 'Add header' }).click()
+  await page.getByLabel('Header 1 name').fill('X-Gateway')
+  await page.getByLabel('Header 1 value').fill('display-token')
+  await page.getByRole('button', { name: 'Add Account' }).click()
+  await page.getByLabel('Name', { exact: true }).fill('Team')
+  await page.getByLabel('Calendar URL').fill(feed)
+  await page.getByRole('button', { name: 'Add Subscription' }).click()
+  await page.getByRole('button', { name: /Next/ }).click()
+  const advanced = page.getByRole('button', { name: /Advanced.*Plaintext credentials/ })
+  const save = page.getByRole('button', { name: 'Download plaintext JSON' })
+  const consent = page.getByRole('checkbox', { name: /without encryption/ })
+  await expect(save).toHaveCount(0)
+  await page.getByLabel('Master Password').fill('never-include-this')
+  await advanced.click()
+  await expect(page.getByText(/Anyone who can read this file/)).toBeVisible()
+  await expect(page.getByRole('listitem')).toHaveText(['Display', 'Team'])
+  await expect(page.getByRole('button', { name: 'Download Compose file' })).toHaveCount(0)
+  await expect(save).toBeDisabled()
+  await consent.check()
+  await page.getByRole('button', { name: /Back/ }).click()
+  await expect(page.getByLabel('Master Password')).toBeEmpty()
+  await advanced.click()
+  await expect(consent).not.toBeChecked()
+  await expect(save).toBeDisabled()
+  await consent.check()
+  const downloading = page.waitForEvent('download')
+  await save.click()
+  const download = await downloading
+  expect(download.suggestedFilename()).toBe('calino.config.json')
+  const chunks: Buffer[] = []
+  for await (const chunk of await download.createReadStream()) chunks.push(Buffer.from(chunk))
+  const config = JSON.parse(Buffer.concat(chunks).toString('utf8'))
+  expect(config).toEqual({
+    version: 1,
+    credentialMode: 'plaintext',
+    accounts: [
+      {
+        name: 'Display',
+        url,
+        username: 'userb',
+        password: 'display-test-password',
+        headers: { 'X-Gateway': 'display-token' },
+      },
+    ],
+    webcalSubscriptions: [{ name: 'Team', url: feed, refreshIntervalMinutes: 60 }],
+  })
+  await expect(page.getByText(/Downloads are disabled by default/)).toBeVisible()
+  await expect(page.getByText('CALINO_ALLOW_PLAINTEXT_CREDENTIALS=true')).toBeVisible()
+  await expect(page.getByText('/agenda?display=true')).toBeVisible()
+  await expect(page.getByText(/--build/)).toHaveCount(0)
+  await page.getByRole('button', { name: /Start Over/ }).click()
+  await expect(page.getByLabel('Server URL')).toBeEmpty()
+  await expect(page.getByRole('button', { name: /Next|Remove Display|Remove Team/ })).toHaveCount(0)
+  await page.route('**/calino.config.json', (route) =>
+    route.fulfill({ json: config, headers: { 'X-Calino-Allow-Plaintext-Credentials': 'true' } })
+  )
+  await page.route(feed, (route) =>
+    route.fulfill({
+      contentType: 'text/calendar',
+      body: 'BEGIN:VCALENDAR\r\nVERSION:2.0\r\nEND:VCALENDAR\r\n',
+    })
+  )
+  const dav = page.waitForRequest(
+    (req) =>
+      req.method() === 'PROPFIND' &&
+      req.url().startsWith(url) &&
+      req.headers()['x-gateway'] === 'display-token'
+  )
+  const subscribed = page.waitForResponse(feed)
+  await page.goto('/agenda?display=true')
+  await Promise.all([dav, subscribed])
+  await expect(page.locator('[data-component="display-agenda"]')).toBeVisible()
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+})
+
+test('setup rejects an invalid plaintext subscription without disclosing its URL in the error', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 375, height: 720 })
+  await page.goto('/setup/')
+  await page.getByLabel('Name', { exact: true }).fill('Team')
+  await page.getByLabel('Calendar URL').fill('ftp://example.org/private.ics')
+  await page.getByRole('button', { name: 'Add Subscription' }).click()
+  await page.getByRole('button', { name: /Next/ }).click()
+  await page.getByRole('button', { name: /Advanced.*Plaintext credentials/ }).click()
+  await expect(page.getByRole('alert')).toContainText('Check the names, URLs')
+  await expect(page.getByRole('main')).not.toContainText('private.ics')
+  const notice = page.locator('[data-component="cookie-consent"]')
+  await expect(notice).toHaveCount(1)
+  await expect(notice).toBeVisible()
+  const download = page.getByRole('button', { name: 'Download plaintext JSON' })
+  expect((await notice.boundingBox())!.y).toBeGreaterThan((await download.boundingBox())!.y)
+  await page.getByRole('checkbox', { name: /without encryption/ }).check()
+  await expect(page.getByRole('button', { name: 'Download plaintext JSON' })).toBeDisabled()
+})
