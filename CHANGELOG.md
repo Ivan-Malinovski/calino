@@ -4,11 +4,45 @@ All notable changes to Calino will be documented in this file.
 
 ## [Unreleased]
 
+## [0.47.0] - 2027-01-01
+
+Happy 2027! With Calino’s **New Year Release**, you can keep today open in one tab while you plan next month in another.
+
+### Added
+
+- **[Several browser tabs, one editor](https://github.com/Ivan-Malinovski/calino#use-calino-in-several-tabs).** On HTTPS or localhost, supported browsers let you choose a date, view and calendars in each tab. Start editing and that tab automatically takes over saving and syncing. The others show your saved changes. If your browser cannot coordinate tabs, additional tabs wait until you close the active one. Thanks to [@SteffeyDev](https://github.com/SteffeyDev) for proposing automatic handover ([#375](https://github.com/Ivan-Malinovski/calino/issues/375)) and [demonstrating live updates](https://github.com/SteffeyDev/calino/commit/f659d1d48dc6c600ff0c0dd12457942e9fde6954).
+
+- **Pause and resume drafts.** If another tab has an event or task draft, Calino asks before switching. **Take over here** pauses the draft, attachments included. Keep the original tab open to resume there. Reloading it discards the draft. An older draft can’t overwrite newer changes. Finish or close an inline preview edit before switching.
+
+- **[Start Calino at sign-in](https://github.com/Ivan-Malinovski/calino/blob/main/desktop/README.md#start-calino-at-sign-in).** On Windows or a Linux desktop with XDG Autostart, opt in under **Settings → General → Startup**. Start in the tray (default) or open the calendar. Reminders run either way. Use `--minimized` for a one-off tray launch.
+
+- **[Window effects](https://github.com/Ivan-Malinovski/calino/blob/main/desktop/README.md#window-effects).** Choose Mica or Acrylic on Windows 11 22H2 or later, or blur on compatible Wayland desktops. The main window and mini calendar have separate settings. Both default to solid and fall back to it on X11 or when effects are disabled. Thanks to [@enoversum](https://github.com/enoversum) for the startup and appearance suggestions ([#365](https://github.com/Ivan-Malinovski/calino/issues/365), [#369](https://github.com/Ivan-Malinovski/calino/issues/369)).
+
+- **A seven-day agenda for wall displays and [Glance](https://github.com/Ivan-Malinovski/calino/blob/main/docs/SELF_HOSTED_CONFIG.md#add-calino-to-glance).** `/agenda?display=true` shows ongoing and upcoming events without editing controls. While visible, it checks CalDAV every five minutes and retries temporary failures. Sign-in checks and server permissions still apply, and queued edits can still sync. Thanks to [@seanlowe](https://github.com/seanlowe) for the request ([#374](https://github.com/Ivan-Malinovski/calino/issues/374)).
+
+- **[Optional plaintext credentials for unattended displays](https://github.com/Ivan-Malinovski/calino/blob/main/docs/SELF_HOSTED_CONFIG.md#plaintext-credentials-for-unattended-displays).** Encryption remains the default. To skip the master password, confirm the plaintext export in `/setup`, mount `calino.config.json` with `"credentialMode": "plaintext"` and set `CALINO_ALLOW_PLAINTEXT_CREDENTIALS=true` in Docker. **Anyone with the file can use its passwords, authentication headers and private URLs.** Restrict downloads and use a dedicated read-only DAV account.
+
+- **Optional week numbers in the desktop mini calendar.** The mini calendar and sidebar share a toggle in **Settings → Calendar** and the command palette. Thanks to [@enoversum](https://github.com/enoversum) for the request ([#370](https://github.com/Ivan-Malinovski/calino/issues/370)).
+
+### Changed
+
+- Desktop window controls now sit in the draggable calendar header, with a separate bar in narrow windows. Close still sends Calino to the tray. The app and tray icons have rounded corners.
+
+- In Week view, hover over the date range or press **Tab** to reveal the one-day arrows. They stay visible on touchscreens. The arrows beside **Today** still move a week.
+
 ### Fixed
 
-- Repeating events from GNOME Calendar, Evolution or Outlook that showed only their first event now show all of them. If one still shows only once, use Resync From Server in Settings. Thanks to [@Claniel](https://github.com/Claniel) for the fix ([#368](https://github.com/Ivan-Malinovski/calino/pull/368)).
+- Repeating events from GNOME Calendar, Evolution or Outlook now show the whole series. If only the first occurrence appears, use **Settings → Data → Resync From Server**. Thanks to [@Claniel](https://github.com/Claniel) for the fix ([#368](https://github.com/Ivan-Malinovski/calino/pull/368)).
 
-- Changing the time of all events in such a series saves again. In 0.46.1 it failed.
+- You can again change the time of a whole series when its time zone is defined only in the calendar file. This failed in 0.46.1. Calino uses your device’s time zone when it cannot recognize the file’s time zone.
+
+- Full weeks use Thursday’s ISO week number. Even with a Saturday or Sunday start, the last week of 2026 now shows 53, followed by 1.
+
+- Dates stay under the right weekdays as you resize the sidebar.
+
+- The web and desktop header no longer clips the last view tab. The compact menu includes **3-day** and, in Agenda, the sidebar toggle.
+
+- A connected calendar’s **Settings** dialog now opens centered and restores keyboard focus when closed. Searching Settings for “rolling completion” points to the calendar’s right-click menu in the sidebar. Thanks to [@tmzhuang](https://github.com/tmzhuang) for the report ([#379](https://github.com/Ivan-Malinovski/calino/issues/379)).
 
 ## [0.46.1] - 2026-12-27
 
