@@ -1,4 +1,4 @@
-import { test, expect, type Page } from '@playwright/test'
+import { test, expect, type Locator, type Page } from '@playwright/test'
 import { clearState, seedContacts } from './fixtures/localstorage'
 
 // #375. SteffeyDev's two-tab example inspired the live-update case. Exercise
@@ -57,6 +57,14 @@ test('takeover keeps a new draft in its tab, including after the other tab close
   await other.keyboard.press('c')
   await expect(prompt(other)).toContainText('open draft')
   await expect(prompt(other)).not.toHaveCSS('background-color', 'rgba(0, 0, 0, 0)')
+  // Keep the three desktop actions on one row.
+  const rows = await prompt(other)
+    .getByRole('button')
+    .evaluateAll(
+      (buttons) =>
+        new Set(buttons.map((button) => Math.round(button.getBoundingClientRect().top))).size
+    )
+  expect(rows).toBe(1)
   await prompt(other).getByRole('button', { name: 'Highlight active tab' }).click()
   await expect(page).toHaveTitle(/^◆ Calino/)
   await prompt(other).getByRole('button', { name: 'Cancel' }).click()
@@ -65,6 +73,7 @@ test('takeover keeps a new draft in its tab, including after the other tab close
   await other.keyboard.press('c')
   await prompt(other).getByRole('button', { name: 'Take over here' }).click()
   await expect(draft(page)).toBeVisible()
+  expect(await draft(page).evaluate((banner) => banner.offsetHeight)).toBeLessThanOrEqual(44)
   await title(other).fill('Dinner with friends')
   await title(other).press('Enter')
   await expect(card(page, 'Dinner with friends')).toBeVisible()
@@ -76,6 +85,30 @@ test('takeover keeps a new draft in its tab, including after the other tab close
   await page.reload()
   await expect(card(page, 'Dentist appointment')).toBeVisible()
   await expect(card(page, 'Dinner with friends')).toBeVisible()
+})
+
+test.describe('narrow touch screens', () => {
+  test.use({ viewport: { width: 320, height: 640 }, hasTouch: true })
+
+  test('handover controls fit and keep their touch targets', async ({ page, context }) => {
+    const other = await context.newPage()
+    await open(other)
+    await page.keyboard.press('c')
+    await title(page).fill('Morning appointment')
+    await other.keyboard.press('c')
+    async function checkControls(surface: Locator) {
+      await expect(surface).toBeVisible()
+      expect(await surface.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true)
+      for (const button of await surface.getByRole('button').all()) {
+        await expect(button).toBeInViewport({ ratio: 1 })
+        expect(await button.evaluate((el) => el.offsetHeight)).toBeGreaterThanOrEqual(36)
+      }
+    }
+    await checkControls(prompt(other))
+    await prompt(other).getByRole('button', { name: 'Take over here' }).click()
+    await checkControls(draft(page))
+    await expect(title(page)).toHaveValue('Morning appointment')
+  })
 })
 
 test('a takeover confirmation does not pause a different tab’s draft', async ({

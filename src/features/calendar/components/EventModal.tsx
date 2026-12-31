@@ -1922,7 +1922,7 @@ export function EventModal(): JSX.Element | null {
             element can't conflict with anything. */}
         {(!writer || staleDraft) && (
           <div className={tabStyles.draft} data-component="tab-draft" role="status">
-            {t(staleDraft ? 'common:ui.tabs.stale' : 'common:ui.tabs.paused')}
+            <span>{t(staleDraft ? 'common:ui.tabs.stale' : 'common:ui.tabs.paused')}</span>
             {!staleDraft && (
               <button type="button" onClick={() => void requestEditing()}>
                 {t('common:ui.tabs.resume')}

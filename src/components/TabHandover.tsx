@@ -85,27 +85,29 @@ export function TabHandover() {
       <section>
         <p id="tab-reason">{t(`ui.tabs.${prompt.reason}`)}</p>
         {marked && <p role="status">{t('ui.tabMarked')}</p>}
-        {prompt.retry && (
-          <button
-            className={styles.locate}
-            onClick={() => {
-              const signal = tabSignal()
-              signal?.postMessage('locate')
-              signal?.close()
-            }}
-          >
-            {t('ui.locateTab')}
-          </button>
-        )}
         <footer>
-          <button onClick={dismissTabPrompt}>
-            {t(prompt.retry ? 'actions.cancel' : 'actions.close')}
-          </button>
           {prompt.retry && (
-            <button className={styles.primary} onClick={prompt.retry}>
-              {t(prompt.reason === 'draft' ? 'ui.tabs.take' : 'ui.errorBoundary.retry')}
+            <button
+              className={styles.locate}
+              onClick={() => {
+                const signal = tabSignal()
+                signal?.postMessage('locate')
+                signal?.close()
+              }}
+            >
+              {t('ui.locateTab')}
             </button>
           )}
+          <div className={styles.actions}>
+            <button onClick={dismissTabPrompt}>
+              {t(prompt.retry ? 'actions.cancel' : 'actions.close')}
+            </button>
+            {prompt.retry && (
+              <button className={styles.primary} onClick={prompt.retry}>
+                {t(prompt.reason === 'draft' ? 'ui.tabs.take' : 'ui.errorBoundary.retry')}
+              </button>
+            )}
+          </div>
         </footer>
       </section>
     </dialog>
