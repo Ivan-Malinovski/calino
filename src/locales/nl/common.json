@@ -23,6 +23,11 @@
       "close": "Sluiten naar het systeemvak"
     },
     "tabs": {
+      "help": "Zo werkt bewerken in meerdere tabbladen",
+      "editHelp": "Je kunt maar in één tabblad tegelijk bewerken. Zo kan een tabblad de wijzigingen in een ander tabblad niet overschrijven.",
+      "draftHelp": "Houd het andere tabblad open. Je kunt daar verder werken aan je concept.",
+      "pausedHelp": "Houd dit tabblad open. Als je het sluit of opnieuw laadt, gaat je concept verloren.",
+      "changedHelp": "Je bewerkt een oudere versie. Als je die opslaat, kunnen de laatste wijzigingen verloren gaan.",
       "draft": "Er staat een concept open in een ander tabblad. Als je het bewerken overneemt, blijft het concept daar staan.",
       "busy": "Rond de actie af in het andere tabblad. Probeer het daarna opnieuw.",
       "saving": "Calino slaat gegevens op of synchroniseert in een ander tabblad. Probeer het zo opnieuw.",

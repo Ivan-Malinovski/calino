@@ -145,6 +145,9 @@ any tab. When you save a change, the other tabs update automatically.
 **To edit an event**, open the event or drag it to a new time. Calino moves
 editing to that tab. Only one tab can save changes and sync at a time.
 
+Select **?** in the message or the draft banner to see why editing stopped.
+Select **?** again to hide the explanation.
+
 If another tab has an open event or task form, select one of these options.
 
 - Select **Highlight active tab**. Look for **◆ Calino** in the tab bar.

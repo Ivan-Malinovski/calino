@@ -1,9 +1,9 @@
 import { celebrateTask, completionFeedback } from '../lib/taskFeedback'
 import { statusOf, taskStatusPatch, type TaskStatus } from '@/lib/taskStatus'
 import type { JSX } from 'react'
-import { isWriter, requestEditing, subscribeTab } from '@/lib/tabSession'
+import { isWriter, subscribeTab } from '@/lib/tabSession'
 import { useTabWriter } from '@/hooks/useTabWriter'
-import tabStyles from '@/components/TabHandover.module.css'
+import { TabDraft } from '@/components/TabHandover'
 import { useState, useMemo, useEffect, useRef, useCallback, useId } from 'react'
 import { motion } from 'framer-motion'
 import { format, parseISO } from 'date-fns'
@@ -1920,16 +1920,7 @@ export function EventModal(): JSX.Element | null {
             framer's own initial/animate) all fought the drag system in some
             way. A plain CSS transform/opacity on a completely separate
             element can't conflict with anything. */}
-        {(!writer || staleDraft) && (
-          <div className={tabStyles.draft} data-component="tab-draft" role="status">
-            <span>{t(staleDraft ? 'common:ui.tabs.stale' : 'common:ui.tabs.paused')}</span>
-            {!staleDraft && (
-              <button type="button" onClick={() => void requestEditing()}>
-                {t('common:ui.tabs.resume')}
-              </button>
-            )}
-          </div>
-        )}
+        {(!writer || staleDraft) && <TabDraft stale={staleDraft} />}
         <div
           className={styles.modalEntrance}
           data-component="modal-entrance"

@@ -23,6 +23,11 @@
       "close": "Close to system tray"
     },
     "tabs": {
+      "help": "How editing in multiple tabs works",
+      "editHelp": "Only one tab can edit at a time. This prevents one tab from overwriting changes in another.",
+      "draftHelp": "Keep the other tab open. You can resume the draft there.",
+      "pausedHelp": "Keep this tab open. If you close or reload it, you lose this draft.",
+      "changedHelp": "This edit uses an older version. Saving it could undo the latest changes.",
       "draft": "Another tab has an open draft. If you take over, the draft stays in that tab.",
       "busy": "Finish the action in the other tab. Then try again.",
       "saving": "Calino is saving or syncing in another tab. Try again in a moment.",

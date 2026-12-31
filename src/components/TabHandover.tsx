@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
+import { CircleQuestionMark } from 'lucide-react'
+import { useEffect, useId, useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useNavigate } from 'react-router'
 import { useTabWriter } from '@/hooks/useTabWriter'
@@ -21,6 +22,66 @@ export function EditingRoute({ children }: { children: ReactNode }) {
     }
   }, [writer, navigate])
   return writer ? children : null
+}
+
+type TabReason = NonNullable<ReturnType<typeof tabPrompt>>['reason'] | 'paused' | 'stale'
+
+function TabMessage({
+  reason,
+  id,
+  children,
+}: {
+  reason: TabReason
+  id?: string
+  children?: ReactNode
+}) {
+  const { t } = useTranslation('common')
+  const [expanded, setExpanded] = useState(false)
+  const helpId = useId()
+  const changed = reason === 'stale' || reason === 'changed'
+  return (
+    <div className={styles.message}>
+      <button
+        type="button"
+        className={styles.help}
+        aria-label={t('ui.tabs.help')}
+        title={t('ui.tabs.help')}
+        aria-expanded={expanded}
+        aria-controls={helpId}
+        onClick={() => setExpanded(!expanded)}
+        onKeyDown={(event) => {
+          if (event.key !== 'Escape' || !expanded) return
+          event.preventDefault()
+          event.stopPropagation()
+          setExpanded(false)
+        }}
+      >
+        <CircleQuestionMark size={16} aria-hidden="true" />
+      </button>
+      <p id={id}>{t(`ui.tabs.${reason}`)}</p>
+      {children}
+      <p id={helpId} hidden={!expanded} className={styles.explanation}>
+        {t(changed ? 'ui.tabs.changedHelp' : 'ui.tabs.editHelp')}
+        {reason === 'draft' && ' ' + t('ui.tabs.draftHelp')}
+        {reason === 'paused' && ' ' + t('ui.tabs.pausedHelp')}
+      </p>
+    </div>
+  )
+}
+
+export function TabDraft({ stale }: { stale: boolean }) {
+  const { t } = useTranslation('common')
+  return (
+    <div className={styles.draft} data-component="tab-draft" role="status">
+      <TabMessage reason={stale ? 'stale' : 'paused'}>
+        {!stale && (
+          <button className={styles.resume} type="button" onClick={() => void requestEditing()}>
+            {t('ui.tabs.resume')}
+          </button>
+        )}
+      </TabMessage>
+    </div>
+  )
 }
 
 export function TabHandover() {
@@ -51,12 +112,20 @@ export function TabHandover() {
     setMarked(false)
     node.showModal()
     const anchor = point.current
-    if (anchor) {
+    // Keep the actions in reach when help expands near the edge of the window.
+    const place = () => {
+      if (!anchor) return
       node.style.left =
         Math.max(12, Math.min(anchor.x + 12, innerWidth - node.offsetWidth - 12)) + 'px'
       node.style.top =
-        Math.max(12, Math.min(anchor.y + 12, innerHeight - node.offsetHeight - 60)) + 'px'
+        Math.max(12, Math.min(anchor.y + 12, innerHeight - node.offsetHeight - 12)) + 'px'
       node.style.margin = '0'
+    }
+    const observer = new ResizeObserver(place)
+    if (anchor) {
+      place()
+      observer.observe(node)
+      window.addEventListener('resize', place)
     }
     const signal = tabSignal()
     if (signal)
@@ -64,6 +133,8 @@ export function TabHandover() {
         if (data === 'marked') setMarked(true)
       }
     return () => {
+      observer.disconnect()
+      window.removeEventListener('resize', place)
       signal?.close()
       node.close()
     }
@@ -83,7 +154,7 @@ export function TabHandover() {
       }}
     >
       <section>
-        <p id="tab-reason">{t(`ui.tabs.${prompt.reason}`)}</p>
+        <TabMessage key={prompt.reason} reason={prompt.reason} id="tab-reason" />
         {marked && <p role="status">{t('ui.tabMarked')}</p>}
         <footer>
           {prompt.retry && (

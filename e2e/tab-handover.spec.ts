@@ -7,6 +7,8 @@ const grid = (page: Page) => page.locator('[data-component="calendar-grid"]').fi
 const title = (page: Page) => page.locator('[data-component="event-title-input"]')
 const prompt = (page: Page) => page.locator('[data-component="tab-handover"]')
 const draft = (page: Page) => page.locator('[data-component="tab-draft"]')
+const help = (notice: Locator) =>
+  notice.getByRole('button', { name: 'How editing in multiple tabs works' })
 const card = (page: Page, name: string) => grid(page).getByText(name, { exact: true }).first()
 
 async function open(page: Page) {
@@ -59,6 +61,7 @@ test('takeover keeps a new draft in its tab, including after the other tab close
   await expect(prompt(other)).not.toHaveCSS('background-color', 'rgba(0, 0, 0, 0)')
   // Keep the three desktop actions on one row.
   const rows = await prompt(other)
+    .locator('footer')
     .getByRole('button')
     .evaluateAll(
       (buttons) =>
@@ -87,6 +90,38 @@ test('takeover keeps a new draft in its tab, including after the other tab close
   await expect(card(page, 'Dinner with friends')).toBeVisible()
 })
 
+test('tab help explains the draft without changing which tab can edit', async ({
+  page,
+  context,
+}) => {
+  const other = await context.newPage()
+  await open(other)
+  await page.keyboard.press('c')
+  await title(page).fill('Morning appointment')
+  // Open the prompt close to the bottom edge. Help must leave the actions in reach.
+  await grid(other).locator('[data-date]').last().click()
+  const notice = prompt(other)
+  const why = help(notice)
+  await expect(why).toHaveAttribute('aria-expanded', 'false')
+  await why.click()
+  await expect(why).toHaveAttribute('aria-expanded', 'true')
+  await expect(notice.getByText(/Only one tab can edit.*Keep the other tab open/)).toBeVisible()
+  const take = notice.getByRole('button', { name: 'Take over here' })
+  await expect(take).toBeInViewport({ ratio: 1 })
+  await expect(title(page)).toBeEditable()
+  await why.press('Escape')
+  await expect(why).toHaveAttribute('aria-expanded', 'false')
+  await take.click()
+
+  const paused = help(draft(page))
+  await paused.press('Enter')
+  await expect(draft(page).getByText(/Keep this tab open/)).toBeVisible()
+  await expect(title(other)).toBeEditable()
+  await paused.press('Escape')
+  await expect(paused).toHaveAttribute('aria-expanded', 'false')
+  await expect(title(page)).toHaveValue('Morning appointment')
+})
+
 test.describe('narrow touch screens', () => {
   test.use({ viewport: { width: 320, height: 640 }, hasTouch: true })
 
@@ -98,6 +133,8 @@ test.describe('narrow touch screens', () => {
     await other.keyboard.press('c')
     async function checkControls(surface: Locator) {
       await expect(surface).toBeVisible()
+      await help(surface).tap()
+      await expect(help(surface)).toHaveAttribute('aria-expanded', 'true')
       expect(await surface.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true)
       for (const button of await surface.getByRole('button').all()) {
         await expect(button).toBeInViewport({ ratio: 1 })
@@ -107,6 +144,8 @@ test.describe('narrow touch screens', () => {
     await checkControls(prompt(other))
     await prompt(other).getByRole('button', { name: 'Take over here' }).click()
     await checkControls(draft(page))
+    await help(draft(page)).tap()
+    await expect(help(draft(page))).toHaveAttribute('aria-expanded', 'false')
     await expect(title(page)).toHaveValue('Morning appointment')
   })
 })
@@ -148,6 +187,8 @@ test('a stale draft cannot restore the old title after a rename', async ({ page,
   await title(other).press('Enter')
   await expect(card(page, 'Budget review')).toBeVisible()
   await expect(draft(page)).toContainText('changed in another tab')
+  await help(draft(page)).click()
+  await expect(draft(page).getByText(/Saving it could undo the latest changes/)).toBeVisible()
   await expect(page.locator('[data-component="event-location-input"]')).toHaveValue('Room B')
   await expect(page.locator('[data-component="modal-save"]')).toBeDisabled()
   await other.reload()

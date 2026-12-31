@@ -23,6 +23,11 @@
       "close": "Fermer dans la zone de notification"
     },
     "tabs": {
+      "help": "Comment fonctionne la modification dans plusieurs onglets",
+      "editHelp": "Vous pouvez modifier le calendrier dans un seul onglet à la fois. Ainsi, un onglet ne peut pas écraser les modifications d’un autre.",
+      "draftHelp": "Gardez l’autre onglet ouvert. Vous pourrez y reprendre le brouillon.",
+      "pausedHelp": "Gardez cet onglet ouvert. Si vous le fermez ou le rechargez, vous perdrez le brouillon.",
+      "changedHelp": "Vous modifiez une ancienne version. Si vous l’enregistrez, vous risquez de perdre les dernières modifications.",
       "draft": "Un brouillon est ouvert dans un autre onglet. Si vous prenez la main, le brouillon reste dans cet onglet.",
       "busy": "Terminez l’action dans l’autre onglet. Puis réessayez.",
       "saving": "Calino enregistre ou synchronise les données dans un autre onglet. Réessayez dans un instant.",

@@ -23,6 +23,11 @@
       "close": "In den Infobereich schließen"
     },
     "tabs": {
+      "help": "So funktioniert das Bearbeiten in mehreren Tabs",
+      "editHelp": "Du kannst immer nur in einem Tab bearbeiten. So überschreibt kein Tab die Änderungen eines anderen Tabs.",
+      "draftHelp": "Lass den anderen Tab geöffnet. Dort kannst du den Entwurf weiter bearbeiten.",
+      "pausedHelp": "Lass diesen Tab geöffnet. Wenn du ihn schließt oder neu lädst, geht dein Entwurf verloren.",
+      "changedHelp": "Du bearbeitest eine ältere Version. Beim Speichern könnten die letzten Änderungen verloren gehen.",
       "draft": "In einem anderen Tab ist ein Entwurf geöffnet. Wenn du übernimmst, bleibt der Entwurf dort.",
       "busy": "Schließe den Vorgang im anderen Tab ab. Versuche es dann erneut.",
       "saving": "Calino speichert oder synchronisiert in einem anderen Tab. Versuche es gleich noch einmal.",

@@ -23,6 +23,11 @@
       "close": "Cerrar en la bandeja del sistema"
     },
     "tabs": {
+      "help": "Cómo funciona la edición en varias pestañas",
+      "editHelp": "Solo puedes editar en una pestaña a la vez. Así se evita que una pestaña sobrescriba los cambios de otra.",
+      "draftHelp": "Mantén abierta la otra pestaña. Allí puedes continuar con el borrador.",
+      "pausedHelp": "Mantén abierta esta pestaña. Si la cierras o la recargas, perderás el borrador.",
+      "changedHelp": "Estás editando una versión anterior. Si la guardas, podrías perder los cambios más recientes.",
       "draft": "Hay un borrador abierto en otra pestaña. Si tomas el control, el borrador se quedará allí.",
       "busy": "Termina la acción en la otra pestaña. Vuelve a intentarlo.",
       "saving": "Calino está guardando o sincronizando en otra pestaña. Inténtalo de nuevo en un momento.",

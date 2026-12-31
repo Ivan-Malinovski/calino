@@ -23,6 +23,11 @@
       "close": "Luk til meddelelsesområdet"
     },
     "tabs": {
+      "help": "Sådan fungerer redigering i flere faner",
+      "editHelp": "Du kan kun redigere i én fane ad gangen. Det forhindrer, at en fane overskriver ændringer i en anden.",
+      "draftHelp": "Hold den anden fane åben. Du kan fortsætte med kladden der.",
+      "pausedHelp": "Hold denne fane åben. Hvis du lukker eller genindlæser den, mister du kladden.",
+      "changedHelp": "Du redigerer en ældre version. Hvis du gemmer den, kan de seneste ændringer gå tabt.",
       "draft": "En anden fane har en åben kladde. Hvis du overtager, bliver kladden i den anden fane.",
       "busy": "Afslut handlingen i den anden fane. Prøv derefter igen.",
       "saving": "Calino gemmer eller synkroniserer i en anden fane. Prøv igen om lidt.",
