@@ -60,6 +60,27 @@
   color: var(--accent-strong, var(--accent));
 }
 
+/* Keep the space after the wordmark available for dragging the window. */
+:global(html[data-desktop-frame]) .brand {
+  justify-self: start;
+}
+
+@media (min-width: 951px) {
+  /* Let the navigator move into the gap after the wordmark before losing
+     the view tabs to the compact dropdown. */
+  :global(html[data-desktop-frame]) .header:not([data-sidebar-collapsed]) {
+    grid-template-columns:
+      min(var(--header-brand-col, 277px), clamp(176px, 100vw - 1100px, 340px))
+      max-content max-content 1fr auto;
+  }
+}
+
+@media (min-width: 951px) and (max-width: 1399px) {
+  :global(html[data-desktop-frame]) .viewTab {
+    padding-inline: 9px;
+  }
+}
+
 .brand:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 2px;

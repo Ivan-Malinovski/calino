@@ -47,7 +47,7 @@ This repository also builds a Capacitor-wrapped Android app with OS-level remind
 
 ## Desktop app
 
-Calino also runs as a standalone desktop app on Windows and Linux, built with [Tauri](https://tauri.app) from the same web app. It syncs with CalDAV servers without needing CORS headers or a proxy, keeps running in the system tray so reminders still arrive, and on Windows 11 matches its title bar to your theme. Installers, a portable Windows executable, an AppImage, `.deb` and `.rpm` packages are attached to each [GitHub Release](https://github.com/Ivan-Malinovski/calino/releases); NixOS users can use the flake in `desktop/`. See [`desktop/README.md`](./desktop/README.md) for installation and development.
+Calino also runs as a standalone desktop app on Windows and Linux, built with [Tauri](https://tauri.app) from the same web app. It syncs with CalDAV servers without needing CORS headers or a proxy and keeps running in the system tray so reminders still arrive. The calendar header includes the window controls and uses your theme and window effect. Each [GitHub Release](https://github.com/Ivan-Malinovski/calino/releases) includes installers, a portable Windows executable, an AppImage, `.deb` and `.rpm` packages. NixOS users can use the flake in `desktop/`. See [`desktop/README.md`](./desktop/README.md) for installation and development.
 
 ---
 

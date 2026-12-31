@@ -58,7 +58,7 @@ struct Host {
     content: gtk::Box,
     window: gtk::Window,
     effect: Option<Effect>,
-    region: Option<(i32, i32, i32, i32)>,
+    region: Option<(i32, i32, i32, i32, i32)>,
     enabled: bool,
 }
 
@@ -159,20 +159,25 @@ impl Blur {
             host.content.allocated_width(),
             host.content.allocated_height(),
         );
-        if host.region == Some((x, y, w, h)) {
+        // Match the webview corners. The mini calendar also has a 10px
+        // transparent margin. The maximized main window fills all four corners.
+        let (margin, radius) = if index == 1 {
+            (10, 18)
+        } else if host.window.is_maximized() {
+            (0, 0)
+        } else {
+            (0, 12)
+        };
+        let bounds = (x, y, w, h, radius);
+        if host.region == Some(bounds) {
             return Some(());
         }
         let region = self.compositor.create_region(&q, ());
-        if index == 1 {
-            // Match the popup's 10px transparent margin and 18px corner radius.
-            popup_region(w, h, |left, top, width, height| {
-                region.add(x + left, y + top, width, height)
-            });
-        } else {
-            region.add(x, y, w, h);
-        }
+        rounded_region(w, h, margin, radius, |left, top, width, height| {
+            region.add(x + left, y + top, width, height)
+        });
         host.effect.as_ref()?.set_blur_region(Some(&region));
-        host.region = Some((x, y, w, h));
+        host.region = Some(bounds);
         region.destroy();
         // GTK owns wl_surface.commit, including scale and buffer state.
         host.window.queue_draw();
@@ -187,16 +192,24 @@ impl Blur {
     }
 }
 
-fn popup_region(w: i32, h: i32, mut add: impl FnMut(i32, i32, i32, i32)) {
-    if w <= 56 || h <= 56 {
+fn rounded_region(
+    w: i32,
+    h: i32,
+    margin: i32,
+    radius: i32,
+    mut add: impl FnMut(i32, i32, i32, i32),
+) {
+    let inset = margin + radius;
+    if w <= 2 * inset || h <= 2 * inset {
         return;
     }
-    add(10, 28, w - 20, h - 56);
-    for row in 0..18 {
-        let dx = ((18 * 18 - (18 - row) * (18 - row)) as f64).sqrt() as i32;
-        let x = 28 - dx;
-        add(x, 10 + row, w - 2 * x, 1);
-        add(x, h - 11 - row, w - 2 * x, 1);
+    add(margin, inset, w - 2 * margin, h - 2 * inset);
+    for row in 0..radius {
+        let dy = radius - row;
+        let dx = ((radius * radius - dy * dy) as f64).sqrt() as i32;
+        let x = inset - dx;
+        add(x, margin + row, w - 2 * x, 1);
+        add(x, h - margin - 1 - row, w - 2 * x, 1);
     }
 }
 
@@ -286,7 +299,7 @@ mod tests {
     #[test]
     fn region_excludes_popup_shadow_and_corners() {
         let mut rects = Vec::new();
-        popup_region(400, 620, |x, y, w, h| rects.push((x, y, w, h)));
+        rounded_region(400, 620, 10, 18, |x, y, w, h| rects.push((x, y, w, h)));
         assert!(rects.contains(&(10, 28, 380, 564)));
         assert!(rects.contains(&(28, 10, 344, 1)));
         assert!(
@@ -294,5 +307,16 @@ mod tests {
                 .iter()
                 .all(|&(x, y, w, h)| x >= 10 && y >= 10 && x + w <= 390 && y + h <= 610)
         );
+    }
+
+    #[test]
+    fn maximized_region_fills_the_window() {
+        let mut rects = Vec::new();
+        rounded_region(1280, 840, 0, 0, |x, y, w, h| rects.push((x, y, w, h)));
+        assert_eq!(rects, [(0, 0, 1280, 840)]);
+        rects.clear();
+        rounded_region(1280, 840, 0, 12, |x, y, w, h| rects.push((x, y, w, h)));
+        assert!(rects.contains(&(12, 0, 1256, 1)));
+        assert!(rects.contains(&(0, 12, 1280, 816)));
     }
 }

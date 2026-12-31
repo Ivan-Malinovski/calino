@@ -59,6 +59,7 @@ export function applyEffects(edit?: Choices): void {
       if (edit && available) localStorage.setItem(storageKey, JSON.stringify(choices))
       if (main === 'solid') delete root.dataset.windowMaterial
       else root.dataset.windowMaterial = main
+      root.toggleAttribute('data-wayland-blur', support === 'wayland' && main === 'blur')
       useWindowEffects.setState({
         choices: edit && !available ? saved() : choices,
         support: available || support === 'disabled' ? support : 'unsupported',
@@ -68,6 +69,7 @@ export function applyEffects(edit?: Choices): void {
       })
     } catch {
       delete root.dataset.windowMaterial
+      root.removeAttribute('data-wayland-blur')
       useWindowEffects.setState({ mini: undefined, error: true })
     } finally {
       if (edit) useWindowEffects.setState({ busy: false })

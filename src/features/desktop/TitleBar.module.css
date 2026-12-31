@@ -1,0 +1,145 @@
+/* Keep the controls outside the app root. During a route change the calendar
+   header can disappear while the next page loads. */
+html[data-desktop-frame] {
+  --window-bar-height: 42px;
+  --window-controls-width: 108px;
+}
+
+html[data-desktop-frame] :global(#root) {
+  box-sizing: border-box;
+  padding-top: var(--window-bar-height);
+}
+
+html[data-desktop-frame]
+  :global(#root)
+  > :is(:global(.app), [data-component='settings-page'], :global(#main-content)) {
+  height: 100%;
+}
+
+/* The waiting screen fills the viewport before the global theme loads. */
+html[data-desktop-frame] [data-component='tab-notice'] {
+  padding-top: var(--window-bar-height);
+}
+
+html:has([data-component='tab-notice'][data-dark='true']) .bar {
+  color-scheme: dark;
+}
+
+.bar {
+  position: fixed;
+  inset: 0 0 auto;
+  /* Above the header (100), below dialogs such as the full-screen editor. */
+  z-index: 101;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: var(--window-bar-height);
+  padding: 0 10px 0 22px;
+  color: var(--ink, CanvasText);
+  font: 500 18px/1 var(--font-serif, Georgia, serif);
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.brand {
+  pointer-events: none;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding-top: 3px;
+}
+
+.brand::before {
+  content: '';
+  width: 8px;
+  height: 8px;
+  margin-bottom: 3px;
+  border-radius: 2px;
+  transform: rotate(45deg);
+  background: var(--accent, #b07d4f);
+  box-shadow: 0 0 0 3px var(--focus-ring, #b07d4f30);
+}
+
+.controls {
+  display: flex;
+  align-items: center;
+  width: var(--window-controls-width);
+}
+
+.controls button {
+  display: grid;
+  place-items: center;
+  flex: 1;
+  height: 32px;
+  background: transparent;
+  color: inherit;
+  border: none;
+  border-radius: var(--radius-sm, 8px);
+  padding: 0;
+  cursor: default;
+}
+
+.controls svg {
+  width: 16px;
+  height: 16px;
+  stroke-width: 1.8;
+  pointer-events: none;
+}
+
+.controls .close svg {
+  width: 19px;
+  height: 19px;
+}
+
+.controls button:hover {
+  background: color-mix(in srgb, currentColor 10%, transparent);
+}
+
+.controls .close:hover {
+  background: #c43638;
+  color: white;
+}
+
+.controls button:active {
+  opacity: 0.72;
+}
+
+/* The calendar's own header becomes the title bar on wide windows. */
+@media (min-width: 951px) {
+  html[data-desktop-frame]:has([data-component='header']:not([data-separate-bar])) {
+    --window-bar-height: 0px;
+  }
+
+  html[data-desktop-frame] [data-component='header'] {
+    transition: none;
+  }
+
+  html[data-desktop-frame] [data-component='header']:not([data-separate-bar]) {
+    /* Leave this outside the header's measured width. Padding would let
+       the switcher use the same space when it tests whether the tabs fit. */
+    margin-right: calc(var(--window-controls-width) + 20px);
+    padding-right: 6px;
+  }
+
+  html:has([data-component='header']:not([data-separate-bar])) .bar {
+    left: auto;
+    height: var(--header-height, 76px);
+    padding-left: 0;
+    gap: 8px;
+  }
+
+  html:has([data-component='header']:not([data-separate-bar])) .bar::before {
+    content: '';
+    height: 20px;
+    width: 1px;
+    background: color-mix(in srgb, currentColor 18%, transparent);
+  }
+
+  html:has([data-component='header']) .brand {
+    display: none;
+  }
+
+  html:has([data-separate-bar]) .bar {
+    justify-content: flex-end;
+  }
+}

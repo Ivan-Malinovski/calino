@@ -15,6 +15,13 @@
     "save": "Save"
   },
   "ui": {
+    "window": {
+      "controls": "Window controls",
+      "minimize": "Minimize",
+      "maximize": "Maximize",
+      "restore": "Restore",
+      "close": "Close to system tray"
+    },
     "waitingForTab": "Calino is open in another tab",
     "tabHandoff": "To keep your changes in sync, only one tab edits your calendar at a time. Close the other tab and this one will open automatically.",
     "locateTab": "Highlight active tab",

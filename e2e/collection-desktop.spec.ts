@@ -87,6 +87,18 @@ async function desktopBridge(page: import('@playwright/test').Page, cold = false
         core: {
           invoke: async (cmd: string, args: { message?: unknown }) => {
             if (cmd === 'mini_active') return cold
+            if (cmd === 'plugin:window|is_decorated') return false
+            if (cmd === 'plugin:window|is_maximized')
+              return sessionStorage.getItem('test-maximized') === 'yes'
+            if (cmd.startsWith('plugin:window|')) {
+              sessionStorage.setItem('test-window-action', cmd)
+              if (cmd === 'plugin:window|toggle_maximize') {
+                const maximized = sessionStorage.getItem('test-maximized') === 'yes'
+                sessionStorage.setItem('test-maximized', maximized ? 'no' : 'yes')
+                window.dispatchEvent(new Event('resize'))
+              }
+              return
+            }
             if (cmd === 'startup_mode') return localStorage.getItem('test-startup') ?? 'off'
             if (cmd === 'set_startup_mode') {
               if (localStorage.getItem('test-failure')) throw new Error('Access denied')
@@ -121,6 +133,131 @@ async function desktopBridge(page: import('@playwright/test').Page, cold = false
   await popup.goto('/mini.html')
   return popup
 }
+
+test('desktop title bar integrates with the calendar and the system window state', async ({
+  page,
+}) => {
+  const popup = await desktopBridge(page)
+  await page.setViewportSize({ width: 1280, height: 840 })
+  await page.goto('/month')
+  const bar = page.locator('[data-component="title-bar"]')
+  const header = page.locator('[data-component="header"]')
+  const settings = header.getByRole('button', { name: 'Settings', exact: true })
+  await expect(header).toHaveAttribute('data-window-drag', 'true')
+  await expect(popup.locator('[data-component="title-bar"]')).toHaveCount(0)
+  await expect(settings).toBeVisible()
+  await expect(bar.getByRole('button')).toHaveCount(3)
+  const action = () => page.evaluate(() => sessionStorage.getItem('test-window-action'))
+  const maximize = bar.getByRole('button', { name: 'Maximize' })
+  const restore = bar.getByRole('button', { name: 'Restore' })
+  await page.mouse.move(400, 12)
+  await page.mouse.down()
+  await page.mouse.move(425, 12)
+  await page.mouse.up()
+  expect(await action()).toBe('plugin:window|start_dragging')
+  await header.dblclick({ position: { x: 400, y: 12 } })
+  await expect(restore).toBeVisible()
+  await restore.click()
+  await maximize.click()
+  await expect(restore).toBeVisible()
+  await restore.click()
+  await expect(maximize).toBeVisible()
+  await page.evaluate(() => {
+    sessionStorage.setItem('test-maximized', 'yes')
+    window.dispatchEvent(new Event('resize'))
+  })
+  await expect(restore).toBeVisible()
+  await bar.getByRole('button', { name: 'Minimize' }).click()
+  expect(await action()).toBe('plugin:window|minimize')
+  await settings.click()
+  await expect(page.locator('[data-component="settings-page"]')).toBeVisible()
+  await expect(bar.getByText('Calino')).toBeVisible()
+  await bar.getByRole('button', { name: 'Close to system tray' }).click()
+  expect(await action()).toBe('plugin:window|close')
+})
+
+test('desktop title bar works before the calendar acquires the storage lock', async ({ page }) => {
+  await desktopBridge(page)
+  await page.goto('/month')
+  await expect(page.locator('[data-component="header"]')).toBeVisible()
+  const waiting = await page.context().newPage()
+  await waiting.goto('/month')
+  await expect(waiting.locator('[data-component="tab-notice"]')).toBeVisible()
+  const bar = waiting.locator('[data-component="title-bar"]')
+  await bar.getByRole('button', { name: 'Minimize' }).click()
+  expect(await waiting.evaluate(() => sessionStorage.getItem('test-window-action'))).toBe(
+    'plugin:window|minimize'
+  )
+  await page.close()
+  await expect(waiting.locator('[data-component="header"]')).toBeVisible()
+  await expect(bar).toHaveCount(1)
+  await expect(bar.getByRole('button', { name: 'Maximize' })).toBeVisible()
+})
+
+test('desktop title bar clears the header and leaves the calendar in reach at narrow widths', async ({
+  page,
+}) => {
+  await desktopBridge(page)
+  await page.goto('/month')
+  const bar = page.locator('[data-component="title-bar"]')
+  const header = page.locator('[data-component="header"]')
+  await expect(header).toBeVisible()
+  for (const width of [1440, 1280, 1024, 951, 950, 768, 380]) {
+    await page.setViewportSize({ width, height: 710 })
+    await expect(bar.getByText('Calino')).toBeVisible({ visible: width <= 950 })
+    await expect
+      .poll(async () => {
+        const frame = await bar.boundingBox()
+        const row = await header.boundingBox()
+        if (!frame || !row || frame.x + frame.width > width) return false
+        if (width <= 950) return row.y >= frame.y + frame.height
+        const settings = await header
+          .getByRole('button', { name: 'Settings', exact: true })
+          .boundingBox()
+        return row.y === 0 && !!settings && settings.x + settings.width <= frame.x
+      })
+      .toBe(true)
+    await expect(page.locator('[data-component="calendar-grid"]').first()).toBeInViewport()
+  }
+  await page.keyboard.press('c')
+  const editor = page.locator('[data-component="modal-card"]')
+  await expect(editor).toBeVisible()
+  await editor.getByRole('button', { name: 'Close', exact: true }).click()
+  await expect(editor).toBeHidden()
+  expect(await page.evaluate(() => sessionStorage.getItem('test-window-action'))).toBeNull()
+})
+
+test('desktop title bar leaves room for a long localized week title', async ({ page }) => {
+  await desktopBridge(page)
+  await page.clock.setFixedTime(new Date(2026, 11, 31, 12))
+  await page.setViewportSize({ width: 951, height: 720 })
+  await page.addInitScript(() => {
+    const settings = JSON.parse(localStorage.getItem('calino-settings') ?? '{"state":{}}')
+    settings.state.language = 'fr'
+    localStorage.setItem('calino-settings', JSON.stringify(settings))
+  })
+  await page.goto('/week')
+  const bar = page.locator('[data-component="title-bar"]')
+  const minimize = bar.getByRole('button', { name: 'Réduire' })
+  await expect(minimize).toBeVisible()
+  const settings = page
+    .locator('[data-component="header"]')
+    .getByRole('button', { name: 'Paramètres', exact: true })
+  await expect(settings).toBeVisible()
+  await expect
+    .poll(async () => {
+      const gear = await settings.boundingBox()
+      const button = await minimize.boundingBox()
+      return (
+        !!gear &&
+        !!button &&
+        (gear.x + gear.width <= button.x || gear.y >= button.y + button.height)
+      )
+    })
+    .toBe(true)
+  await settings.click()
+  await expect(page.locator('[data-component="settings-page"]')).toBeVisible()
+})
 
 test('desktop startup is opt-in and defaults to the tray', async ({ page }) => {
   await desktopBridge(page)
@@ -199,7 +336,7 @@ test('desktop effects are independent for each window and leave the calendar sol
     'background-color',
     /^rgb\(/
   )
-  await expect(page.locator('.app')).toHaveCSS('background-color', / \/ 0\.(38|46)\)/)
+  await expect(page.locator('#root')).toHaveCSS('background-color', / \/ 0\.(38|46)\)/)
   await page.setViewportSize({ width: 900, height: 720 })
   await expect(page.locator('[data-component="header"]')).toHaveCSS(
     'background-color',
@@ -247,6 +384,10 @@ test('desktop effects follow the platform and system policy without losing prefe
   await expect(dialog).not.toHaveAttribute('data-native-frame')
   await main.selectOption('blur')
   await expect(root).toHaveAttribute('data-window-material', 'blur')
+  await expect(page.locator('body')).toHaveCSS('clip-path', /round 12px/)
+  const bar = page.locator('[data-component="title-bar"]')
+  await bar.getByRole('button', { name: 'Maximize' }).click()
+  await expect(page.locator('body')).toHaveCSS('clip-path', 'none')
   await mini.selectOption('solid')
   await expect(dialog).not.toHaveAttribute('data-window-material')
   await support('unsupported')
@@ -258,6 +399,7 @@ test('desktop effects follow the platform and system policy without losing prefe
 
 test('desktop startup and effects are absent in the browser', async ({ page }) => {
   await page.goto('/settings')
+  await expect(page.locator('[data-component="title-bar"]')).toHaveCount(0)
   await expect(page.getByRole('button', { name: 'General', exact: true })).toBeVisible()
   await expect(
     page.locator('[data-component="desktop-startup"], [data-component="desktop-effects"]')

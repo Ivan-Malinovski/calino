@@ -70,11 +70,9 @@ mod windows {
             "blur" => DWMSBT_TRANSIENTWINDOW,
             _ => DWMSBT_NONE,
         };
-        if backdrop != DWMSBT_NONE {
-            attribute(DWMWA_USE_IMMERSIVE_DARK_MODE, i32::from(dark));
-            if window.label() == "mini" {
-                attribute(DWMWA_WINDOW_CORNER_PREFERENCE, DWMWCP_ROUND);
-            }
+        attribute(DWMWA_USE_IMMERSIVE_DARK_MODE, i32::from(dark));
+        if window.label() == "main" || backdrop != DWMSBT_NONE {
+            attribute(DWMWA_WINDOW_CORNER_PREFERENCE, DWMWCP_ROUND);
         }
         attribute(DWMWA_SYSTEMBACKDROP_TYPE, backdrop)
     }

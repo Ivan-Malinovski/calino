@@ -15,6 +15,13 @@
     "save": "Salva"
   },
   "ui": {
+    "window": {
+      "controls": "Controlli della finestra",
+      "minimize": "Riduci a icona",
+      "maximize": "Ingrandisci",
+      "restore": "Ripristina",
+      "close": "Chiudi nell’area di notifica"
+    },
     "waitingForTab": "Calino è aperto in un’altra scheda",
     "tabHandoff": "Per proteggere le modifiche, puoi modificare il calendario in una sola scheda alla volta. Chiudi l’altra scheda e il calendario si aprirà qui automaticamente.",
     "locateTab": "Evidenzia la scheda attiva",

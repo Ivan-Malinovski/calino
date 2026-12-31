@@ -1,4 +1,5 @@
 import { TodayBadge } from '@/features/releases/TodayAnnouncement'
+import { isDesktop } from '@/features/desktop/tauri'
 import type { JSX } from 'react'
 import React, { useState, useCallback, useEffect, useRef, useLayoutEffect } from 'react'
 import { format, parseISO, startOfWeek, addDays } from 'date-fns'
@@ -205,6 +206,9 @@ export function CalendarHeader({
     tabsEl.classList.add(styles.switcherNoAnimate)
     dropdownEl.classList.add(styles.switcherNoAnimate)
 
+    // Measure with room reserved for the window controls first. A long
+    // localized week title can outgrow even the compact switcher.
+    if (isDesktop) header.removeAttribute('data-separate-bar')
     tabsEl.classList.remove(styles.viewTabsCollapsed)
     dropdownEl.classList.add(styles.viewDropdownCollapsed)
     // Tiny tolerance for sub-pixel rounding — not a safety margin against
@@ -212,7 +216,13 @@ export function CalendarHeader({
     // The navigator/title grid columns are pinned to their content size (see
     // .header), so any transient overflow during the reactive measure→decide
     // gap lands on the switcher itself rather than squeezing them.
-    const fits = header.scrollWidth <= header.clientWidth + 2
+    const fits = header.scrollWidth <= header.clientWidth + (isDesktop ? 0 : 2)
+
+    if (isDesktop && !fits) {
+      tabsEl.classList.add(styles.viewTabsCollapsed)
+      dropdownEl.classList.remove(styles.viewDropdownCollapsed)
+      if (header.scrollWidth > header.clientWidth) header.setAttribute('data-separate-bar', '')
+    }
 
     if (tabsWasCollapsed) tabsEl.classList.add(styles.viewTabsCollapsed)
     else tabsEl.classList.remove(styles.viewTabsCollapsed)
@@ -547,6 +557,7 @@ export function CalendarHeader({
       data-view={currentView}
       {...bind}
       data-component="header"
+      data-window-drag={isDesktop || undefined}
     >
       {/* Brand — hidden by CSS when sidebar collapsed or at compact breakpoint */}
       <button
@@ -664,7 +675,7 @@ export function CalendarHeader({
       </div>
 
       {/* Spacer. Also hosts the task filter — see #task-header-slot below. */}
-      <div className={styles.spacer}>
+      <div className={styles.spacer} data-window-drag={isDesktop || undefined}>
         {/* Portal target for TodoView's project filter — rendered here so it
             sits on the same line as the "Tasks" title instead of TodoView's
             own sub-bar, where it used to crowd the Add button.
@@ -678,7 +689,7 @@ export function CalendarHeader({
       </div>
 
       {/* Right cluster */}
-      <div className={styles.rightCluster}>
+      <div className={styles.rightCluster} data-window-drag={isDesktop || undefined}>
         {/* Go to today - only shown when not already on today, so the title's
             own jump-to-today click gets a discoverable, visible counterpart */}
         <AnimatePresence initial={false}>

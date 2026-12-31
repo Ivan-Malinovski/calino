@@ -15,6 +15,13 @@
     "save": "Guardar"
   },
   "ui": {
+    "window": {
+      "controls": "Controles de la ventana",
+      "minimize": "Minimizar",
+      "maximize": "Maximizar",
+      "restore": "Restaurar",
+      "close": "Cerrar en la bandeja del sistema"
+    },
     "waitingForTab": "Calino está abierto en otra pestaña",
     "tabHandoff": "Para proteger tus cambios, solo puedes editar el calendario en una pestaña a la vez. Cierra la otra y el calendario se abrirá aquí automáticamente.",
     "locateTab": "Resaltar pestaña activa",

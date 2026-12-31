@@ -69,10 +69,15 @@ On NVIDIA GPUs, if the window stays blank, start it with
 
 ### Behaviour
 
-- Closing the window hides Calino to the system tray, so syncing and reminders
-  continue. Quit from the tray menu to exit. Starting Calino again while it
-  runs brings the existing window back.
-- On Windows 11 the title bar takes the colours of the active theme.
+- The window controls are in the calendar header. In Settings or when there
+  is too little space, the controls move to a separate title bar.
+- To move the window, drag an empty part of the header or title bar.
+  Double-click the same area to maximize or restore the window.
+- To minimize the window, select **Minimize**. To hide Calino in the system
+  tray, select **Close to system tray**. Sync and reminders continue.
+  To exit Calino, select **Quit** in the tray menu.
+- On Windows 11, press **Win+Z** to open [Snap layouts](https://learn.microsoft.com/en-us/windows/apps/desktop/modernize/ui/apply-snap-layout-menu).
+  The menu does not open when you move the pointer over **Maximize**.
 - Web, email and phone links open in your default browser, mail or phone app.
   Other kinds of link, including app links such as `obsidian://`, do nothing.
 
@@ -215,7 +220,7 @@ Windows the portable executable is `desktop/src-tauri/target/release/Calino.exe`
 | Path | Purpose |
 |---|---|
 | `shim/fetch-bridge.js` | Injected before the app loads. Routes the app's cross-origin `fetch` calls through Tauri's Rust HTTP client, so CalDAV/CardDAV work without CORS and with WebDAV methods (`PROPFIND`, `REPORT`, ...). |
-| `shim/titlebar.js` | Windows 11 only: sends the active theme's colours to `src-tauri/src/titlebar.rs`, which tints the native title bar. |
+| `../src/features/desktop/TitleBar.tsx` | The main window has no system title bar. Its controls mount before the calendar acquires the storage lock. Only the main window has permission to use the title bar commands. |
 | `src-tauri/src/links.rs` | Opens links in the browser, mail or phone app instead of the app window. |
 | `src-tauri/src/tray.rs` | Close-to-tray, the tray menu, and the one-time "still running" notice. |
 | `src-tauri/src/startup.rs` | Reads and updates the sign-in entry. Selects the initial window state. |
