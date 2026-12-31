@@ -1,3 +1,4 @@
+import { useProvisioning } from '@/hooks/useProvisioning'
 import { useState, useCallback, useEffect } from 'react'
 import { createUuid } from '@/lib/uuid'
 import i18n from '@/lib/i18n'
@@ -48,6 +49,8 @@ export interface UpdateWebcalSubscriptionOptions {
 
 interface UseWebcalSubscriptionsReturn {
   subscriptions: WebcalSubscription[]
+  provisioningFailed: boolean
+  retryProvisioning: () => Promise<void>
   addSubscription: (options: AddWebcalSubscriptionOptions) => Promise<WebcalSubscription>
   updateSubscription: (id: string, options: UpdateWebcalSubscriptionOptions) => Promise<void>
   removeSubscription: (id: string) => void
@@ -296,19 +299,15 @@ export function useWebcalSubscriptions(): UseWebcalSubscriptionsReturn {
   const isUnlocked = useConfigStore((state) => state.isUnlocked)
   const hasPreconfiguredWebcal = useConfigStore((state) => state.hasPreconfiguredWebcal)
 
-  useEffect(() => {
-    if (!isUnlocked || !hasPreconfiguredWebcal || webcalAutoConnectDone) {
-      return
-    }
-    webcalAutoConnectDone = true
-
-    const { decryptedWebcalSubscriptions } = useConfigStore.getState()
-    const existing = storage.getAllSubscriptions()
-
-    const connect = async (): Promise<void> => {
-      for (const entry of decryptedWebcalSubscriptions) {
+  const applyFeeds = useCallback(
+    async (retry?: ReadonlySet<number>) => {
+      const failures = new Map<number, unknown>()
+      const { isUnlocked, decryptedWebcalSubscriptions } = useConfigStore.getState()
+      if (!isUnlocked) return failures
+      for (const [index, entry] of decryptedWebcalSubscriptions.entries()) {
+        if (retry && !retry.has(index)) continue
         const normalizedUrl = normalizeWebcalUrl(entry.url)
-        const alreadySubscribed = existing.some((s) => s.url === normalizedUrl)
+        const alreadySubscribed = storage.getAllSubscriptions().some((s) => s.url === normalizedUrl)
         if (alreadySubscribed) continue
 
         console.log(`[Webcal] Auto-subscribing to preconfigured feed: ${entry.name}`)
@@ -322,16 +321,30 @@ export function useWebcalSubscriptions(): UseWebcalSubscriptionsReturn {
             isPreconfigured: true,
           })
         } catch (err) {
+          failures.set(index, err)
           console.error(`[Webcal] Failed to auto-subscribe ${entry.name}:`, err)
         }
       }
-    }
-    connect()
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isUnlocked, hasPreconfiguredWebcal])
+      return failures
+    },
+    [addSubscription]
+  )
+  const {
+    start,
+    failed: provisioningFailed,
+    retry: retryProvisioning,
+  } = useProvisioning(applyFeeds)
+
+  useEffect(() => {
+    if (!isUnlocked || !hasPreconfiguredWebcal || webcalAutoConnectDone) return
+    webcalAutoConnectDone = true
+    void start()
+  }, [start, isUnlocked, hasPreconfiguredWebcal])
 
   return {
     subscriptions,
+    provisioningFailed,
+    retryProvisioning,
     addSubscription,
     updateSubscription,
     removeSubscription,

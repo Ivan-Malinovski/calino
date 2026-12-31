@@ -29,7 +29,7 @@ import {
   MINUTE,
   openings,
   suggest,
-  type Appointment,
+  appointmentsInDay,
   type Interval,
 } from '../lib/availability'
 import { TodayCard } from './TodayCard'
@@ -127,12 +127,6 @@ function openSlot(slot: Interval, title?: string) {
   useCalendarStore.getState().openModal(wall(slot.start), wall(slot.end), undefined, 'event', title)
 }
 
-function inDay(items: Appointment[], key: string) {
-  const start = +homeMidnight(key),
-    end = +homeMidnight(addDays(key, 1))
-  return items.filter((i) => i.start < end && (i.end > start || i.start >= start))
-}
-
 export function TodayView(): JSX.Element {
   useEffect(() => finishDiscovery('today', 'explored'), [])
   const { t } = useTranslation('calendar')
@@ -151,8 +145,8 @@ export function TodayView(): JSX.Element {
   const open = useCalendarStore((s) => s.openModal)
   const items = useAppointments(day, addDays(day, 7))
   const busy = useMemo(() => busyIntervals(items), [items])
-  const today = inDay(items, day)
-  const tomorrowItems = inDay(items, tomorrow).filter(
+  const today = appointmentsInDay(items, day)
+  const tomorrowItems = appointmentsInDay(items, tomorrow).filter(
     (i) => !i.event.isAllDay || !hidden.includes('allDay')
   )
   const allDay = hidden.includes('allDay') ? [] : today.filter((i) => i.event.isAllDay)

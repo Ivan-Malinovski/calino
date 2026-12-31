@@ -12,6 +12,17 @@ Calino is now running at http://localhost:8080.
 
 To start with calendars already configured, use the [single-user Compose export](SELF_HOSTED_CONFIG.md#single-user-docker-quick-start) in `/setup`.
 
+For a dashboard, open `/agenda?display=true`. The [Glance example](SELF_HOSTED_CONFIG.md#add-calino-to-glance)
+uses a [subpath](#serve-calino-under-a-url-subpath) to keep both applications on the same origin.
+Keep the frame protection in place. Display mode works with encrypted credentials.
+
+**CAUTION**
+
+Anyone with access to a plaintext configuration file can use its credentials.
+The [advanced JSON export](SELF_HOSTED_CONFIG.md#plaintext-credentials-for-unattended-displays)
+requires a read-only directory mount and an explicit runtime setting.
+Do not use a plaintext file in a Docker build or in the Compose export.
+
 ## ⚠️ Build-Time vs Runtime Variables
 
 The site URL, service-worker flag, and other build settings in the table below are baked into the JavaScript. To change a build setting, pass it as a build argument and rebuild the image:
@@ -80,7 +91,7 @@ the same origin.
 | `CALINO_ENABLE_SW` | Enable service worker for offline support. The worker is scoped to the Calino deployment path. | `false` | ✅ |
 | `CALINO_SELF_HOSTED` | Marks the build as self-hosted and permits direct connections to plain-HTTP DAV servers. | `true` | ✅ |
 
-The `CALINO_CONFIG_*` access settings are read by Caddy at runtime. Pass these
+Caddy reads these access settings at runtime. Pass these
 to the container with Compose's `environment:` section. Run `docker compose up -d`
 after changing them so Compose can recreate the container. No image rebuild is needed.
 
@@ -91,6 +102,7 @@ after changing them so Compose can recreate the container. No image rebuild is n
 | `CALINO_CONFIG_QUICK_START` | Enables password-only sign-in for the single-user Compose export. The wizard sets it automatically. | `false` |
 | `CALINO_CONFIG_PER_USER` | Uses separate config files and authentication entries for each user. | `false` |
 | `CALINO_CONFIG_ALLOW_PUBLIC` | Explicitly allows the shared config to be downloaded without built-in authentication. | `false` |
+| `CALINO_ALLOW_PLAINTEXT_CREDENTIALS` | Allows [plaintext runtime credentials](SELF_HOSTED_CONFIG.md#plaintext-credentials-for-unattended-displays) only with `"credentialMode": "plaintext"` in the file. Anyone with download access can read the credentials. | `false` |
 
 `CALINO_CONFIG_DIR` is a host-side Compose variable for deployments using a
 directory mount. The single-user export uses inline Compose config instead.

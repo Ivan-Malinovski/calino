@@ -26,6 +26,7 @@ interface TestState {
 
 export function CalDAVSettings({ searchControl }: { searchControl?: JSX.Element }): JSX.Element {
   const { t } = useTranslation('settings')
+  const plaintext = useConfigStore((state) => state.config?.credentialMode === 'plaintext')
   const runtimeSignIn = useConfigStore((state) => state.runtimeSignIn)
   const setRuntimeSignInOpen = useConfigStore((state) => state.setRuntimeSignInOpen)
   const [isAddingAccount, setIsAddingAccount] = useState(false)
@@ -186,6 +187,11 @@ export function CalDAVSettings({ searchControl }: { searchControl?: JSX.Element 
 
       <div className={styles.group} data-component="connected-accounts">
         <div className={styles.groupLabel}>{t('caldav.connectedAccounts')}</div>
+        {plaintext && (
+          <div className={styles.accountHint} role="note">
+            {t('plaintextConfigWarning')}
+          </div>
+        )}
         {runtimeSignIn === 'dismissed' && (
           <button
             type="button"

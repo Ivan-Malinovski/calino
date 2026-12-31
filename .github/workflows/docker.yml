@@ -146,6 +146,53 @@ jobs:
             exit 1
           fi
 
+      - name: Verify plaintext needs both opt-ins before download
+        run: |
+          config_dir="$RUNNER_TEMP/calino-dashboard"
+          mkdir -p "$config_dir"
+          config="$config_dir/calino.config.json"
+          expect_config_refused() {
+            test "$(curl -sS -o body -w '%{http_code}' "$endpoint")" = 403
+            test ! -s body
+          }
+          for flag in false true; do
+            printf '%s\n' '{"version":1,"credentialMode":"plaintext","accounts":[{"name":"Display","url":"https://dav.example.org","username":"display","password":"fixture-[[add 2 2]]"}]}' > "$config"
+            docker run -d --name "calino-dashboard-$flag" -p 127.0.0.1::8080 \
+              --mount "type=bind,source=$config_dir,target=/calino,readonly" \
+              -e CALINO_CONFIG_ALLOW_PUBLIC=true -e CALINO_ALLOW_PLAINTEXT_CREDENTIALS="$flag" calino:test
+            site="http://$(docker port "calino-dashboard-$flag" 8080/tcp)"
+            curl --retry 10 --retry-all-errors --retry-delay 1 -fsS "$site/" > /dev/null
+            endpoint="$site/calino.config.json"
+            if [ "$flag" = true ]; then
+              curl -fsS -D headers "$endpoint" | jq -e '.accounts[0].password == "fixture-[[add 2 2]]"'
+              grep -qi '^X-Calino-Allow-Plaintext-Credentials: true' headers
+              grep -qi '^Cache-Control: no-store' headers
+              # Changing the file in place must take effect on the next request.
+              jq 'del(.credentialMode)' "$config" > "$config.new"
+              mv "$config.new" "$config"
+            fi
+            expect_config_refused
+
+            # A malformed field must never expose the rest of the document.
+            for change in \
+              '.accounts[0].password = 123456' \
+              '.accounts[0].username = null' \
+              '.accounts[0].url.iv = false' \
+              'del(.accounts[0].password.salt)' \
+              '.accounts[0].headers = {"X-Key": 123456}' \
+              '.accounts[0].headers = "invalid"' \
+              '.credentialMode = true' \
+              '.accounts = {}' \
+              '.accounts = [null]' \
+              '.webcalSubscriptions = "invalid"' \
+              '.webcalSubscriptions[0].url = 123456'; do
+              jq "$change" calino.config.example.json > "$config"
+              expect_config_refused
+            done
+            cp calino.config.example.json "$config"
+            curl -fsS "$endpoint" | jq -e --slurpfile expected "$config" '. == $expected[0]'
+          done
+
       - name: Verify config selection in per-user mode
         run: |
           config_dir="$RUNNER_TEMP/calino-per-user"
@@ -170,6 +217,7 @@ jobs:
       - name: Cleanup
         if: always()
         run: |
+          docker rm -f calino-dashboard-false calino-dashboard-true || true
           docker rm -f calino-test-per-user || true
           docker rm -f calino-test
 

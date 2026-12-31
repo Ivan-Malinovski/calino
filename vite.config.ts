@@ -6,6 +6,7 @@ import { nodePolyfills } from 'vite-plugin-node-polyfills'
 import { configDefaults } from 'vitest/config'
 import { caldavMockPlugin } from './e2e/fixtures/vite-caldav-mock'
 import { carddavMockPlugin } from './e2e/fixtures/vite-carddav-mock'
+import { assertBundledConfig } from './src/config/bundledConfig.ts'
 import { normalizeBasePath } from './src/config/basePath.ts'
 import { contentSecurityPolicy } from './src/config/contentSecurityPolicy.ts'
 import { fontScalePostcss } from './src/config/fontScale.ts'
@@ -13,16 +14,21 @@ import { fontScalePostcss } from './src/config/fontScale.ts'
 const pkg = JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf-8'))
 
 // Load self-hosted config at build time (baked into bundle, not served as separate file)
+if (existsSync(new URL('./public/calino.config.json', import.meta.url))) {
+  throw new Error('Move calino.config.json out of public/. Vite copies public files verbatim.')
+}
 const configPath = new URL('./calino.config.json', import.meta.url)
 let calinoConfig: Record<string, unknown> | null = null
 if (process.env.CALINO_E2E_MOCK !== '1' && existsSync(configPath)) {
   try {
     calinoConfig = JSON.parse(readFileSync(configPath, 'utf-8'))
-    const accountCount = Array.isArray(calinoConfig?.accounts) ? calinoConfig.accounts.length : 0
-    console.log('[build] Loaded calino.config.json —', accountCount, 'account(s)')
-  } catch (e) {
-    console.warn('[build] Failed to parse calino.config.json:', e)
+  } catch {
+    // JSON parser diagnostics may include a fragment of the source file.
+    throw new Error('Unable to read calino.config.json as JSON')
   }
+  assertBundledConfig(calinoConfig)
+  const accountCount = Array.isArray(calinoConfig?.accounts) ? calinoConfig.accounts.length : 0
+  console.log('[build] Loaded calino.config.json —', accountCount, 'account(s)')
 }
 
 // A config counts as self-hosted when it preconfigures accounts or webcal

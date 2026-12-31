@@ -2,7 +2,11 @@ import type { JSX } from 'react'
 import { useState, useCallback } from 'react'
 import { useNavigate } from 'react-router'
 import { Trans, useTranslation } from 'react-i18next'
+import { Capacitor } from '@capacitor/core'
+import { CookieConsent } from '@/components/common/CookieConsent'
 import i18n from '@/lib/i18n'
+import { withBase } from '@/lib/basePath'
+import { PlaintextConfigSchema } from '@/lib/configLoader'
 import { encryptWithMasterPassword } from '@/lib/crypto'
 import { probeConnection } from '@/features/caldav/client/discovery'
 import { CustomHeadersEditor } from '@/features/caldav/components/CustomHeadersEditor'
@@ -37,8 +41,86 @@ interface WebcalEntry {
   proxyUrl?: string
 }
 
-type Step = 'accounts' | 'password' | 'done'
-type Download = { filename: 'calino.config.json' | 'compose.yaml'; content: string }
+type Step = 'accounts' | 'password' | 'plaintext' | 'done'
+type Download = {
+  filename: 'calino.config.json' | 'compose.yaml'
+  content: string
+  plaintext?: true
+}
+
+function PlaintextExport({
+  accounts,
+  feeds,
+  back,
+  download,
+}: {
+  accounts: AccountEntry[]
+  feeds: WebcalEntry[]
+  back: () => void
+  download: (file: Download) => void
+}): JSX.Element {
+  const { t } = useTranslation('settings', { keyPrefix: 'ui.setup' })
+  // Keep consent local to this step. Leaving it always clears the checkbox.
+  const [accepted, setAccepted] = useState(false)
+  const config = PlaintextConfigSchema.safeParse({
+    version: 1,
+    credentialMode: 'plaintext',
+    accounts: accounts.map(({ customHeaders, ...account }) => ({
+      ...account,
+      headers: Object.keys(customHeaders).length ? customHeaders : undefined,
+    })),
+    webcalSubscriptions: feeds,
+  })
+
+  return (
+    <>
+      <div className={styles.instructions}>
+        <h2>{t('plaintext')}</h2>
+        <div className={styles.warn}>{t('plaintextWarning')}</div>
+        <p>{t('plaintextUse')}</p>
+        <ul>
+          {[...accounts, ...feeds].map((entry, index) => (
+            <li key={index}>{entry.name}</li>
+          ))}
+        </ul>
+        <label className={styles.consent}>
+          <input
+            type="checkbox"
+            checked={accepted}
+            autoComplete="off"
+            onChange={(e) => setAccepted(e.target.checked)}
+          />
+          {t('plaintextConsent')}
+        </label>
+      </div>
+      {!config.success && (
+        <div role="alert" className={styles.error}>
+          {t('plaintextInvalid')}
+        </div>
+      )}
+      <div className={styles.actions}>
+        <button type="button" className={styles.btn} onClick={back}>
+          {t('back')}
+        </button>
+        <button
+          type="button"
+          className={styles.btn}
+          disabled={!accepted || !config.success}
+          onClick={() => {
+            if (!accepted || !config.success) return
+            download({
+              filename: 'calino.config.json',
+              content: JSON.stringify(config.data, null, 2),
+              plaintext: true,
+            })
+          }}
+        >
+          {t('plaintextDownload')}
+        </button>
+      </div>
+    </>
+  )
+}
 
 /** What the diagnostics panel needs; it supplies the rest of its options. */
 type DiagnosticsTarget = Omit<DiagnosticsOptions, 'includeWriteTest' | 'onProgress'>
@@ -61,6 +143,12 @@ function getPasswordStrength(password: string): 'weak' | 'medium' | 'strong' {
 // ─── Component ───────────────────────────────────────────────────────────────
 
 export function SetupPage(): JSX.Element {
+  const [session, setSession] = useState(0)
+  // Start Over must also discard unfinished forms, diagnostics and the last download.
+  return <SetupWizard key={session} startOver={() => setSession((value) => value + 1)} />
+}
+
+function SetupWizard({ startOver }: { startOver: () => void }): JSX.Element {
   const navigate = useNavigate()
   const { t } = useTranslation('settings')
 
@@ -330,7 +418,7 @@ export function SetupPage(): JSX.Element {
   // ── Render ────────────────────────────────────────────────────────────────
 
   return (
-    <main className={styles.page} id="main-content" tabIndex={-1}>
+    <main key={step} className={styles.page} id="main-content" tabIndex={-1}>
       <div className={styles.card}>
         <div className={styles.header}>
           <div className={styles.logo}>📅</div>
@@ -348,10 +436,10 @@ export function SetupPage(): JSX.Element {
           </div>
           <div className={`${styles.stepSep} ${step !== 'accounts' ? styles.stepDone : ''}`} />
           <div
-            className={`${styles.step} ${step === 'password' ? styles.stepActive : step === 'done' ? styles.stepDone : ''}`}
+            className={`${styles.step} ${step === 'password' || step === 'plaintext' ? styles.stepActive : step === 'done' ? styles.stepDone : ''}`}
           >
             <span className={styles.stepDot}>{step === 'done' ? '✓' : '2'}</span>
-            <span>{t('ui.setup.stepPassword')}</span>
+            <span>{t('ui.setup.stepProtection')}</span>
           </div>
           <div className={`${styles.stepSep} ${step === 'done' ? styles.stepDone : ''}`} />
           <div className={`${styles.step} ${step === 'done' ? styles.stepActive : ''}`}>
@@ -769,7 +857,33 @@ export function SetupPage(): JSX.Element {
                   : t('ui.setup.quickStartDownload')}
               </button>
             </div>
+            <button
+              type="button"
+              className={styles.advanced}
+              disabled={generating !== null}
+              onClick={() => {
+                setMasterPassword('')
+                setMasterConfirm('')
+                setPasswordError('')
+                setStep('plaintext')
+              }}
+            >
+              {t('ui.setup.advanced')} · {t('ui.setup.plaintext')}
+            </button>
           </>
+        )}
+
+        {step === 'plaintext' && (
+          <PlaintextExport
+            accounts={accounts}
+            feeds={webcalSubscriptions}
+            back={() => setStep('password')}
+            download={(file) => {
+              setDownload(file)
+              setStep('done')
+              downloadFile(file)
+            }}
+          />
         )}
 
         {/* ── Step 3: Download ────────────────────────────────────────── */}
@@ -777,7 +891,45 @@ export function SetupPage(): JSX.Element {
           <>
             <div className={styles.instructions}>
               <h2>{t('ui.setup.nextSteps')}</h2>
-              {download?.filename === 'compose.yaml' ? (
+              {download?.plaintext ? (
+                <>
+                  <div className={styles.warn}>{t('ui.setup.plaintextWarning')}</div>
+                  <ol>
+                    <li>{t('ui.setup.plaintextRestrict')}</li>
+                    <li>
+                      <Trans
+                        t={t}
+                        i18nKey="ui.setup.plaintextMount"
+                        components={{ code: <code /> }}
+                      />
+                    </li>
+                    <li>
+                      <Trans
+                        t={t}
+                        i18nKey="ui.setup.plaintextFlag"
+                        components={{ code: <code /> }}
+                      />
+                    </li>
+                    <li>{t('ui.setup.plaintextRestart')}</li>
+                    <li>
+                      <Trans
+                        t={t}
+                        i18nKey="ui.setup.displayPath"
+                        values={{ path: withBase('/agenda?display=true') }}
+                        components={{ code: <code /> }}
+                      />
+                    </li>
+                  </ol>
+                  <a
+                    className={styles.linkBtn}
+                    href="https://github.com/Ivan-Malinovski/calino/blob/main/docs/SELF_HOSTED_CONFIG.md#plaintext-credentials-for-unattended-displays"
+                    target="_blank"
+                    rel="noreferrer"
+                  >
+                    {t('ui.setup.displayGuide')}
+                  </a>
+                </>
+              ) : download?.filename === 'compose.yaml' ? (
                 <>
                   <p>
                     <Trans t={t} i18nKey="ui.setup.quickStartRun" components={{ code: <code /> }} />
@@ -807,14 +959,7 @@ export function SetupPage(): JSX.Element {
             </div>
 
             <div className={styles.actions}>
-              <button
-                type="button"
-                className={styles.btn}
-                onClick={() => {
-                  setStep('accounts')
-                  setDownload(null)
-                }}
-              >
+              <button type="button" className={styles.btn} onClick={startOver}>
                 {t('ui.setup.startOver')}
               </button>
               <button
@@ -822,7 +967,7 @@ export function SetupPage(): JSX.Element {
                 className={styles.btn}
                 onClick={() => download && downloadFile(download)}
               >
-                {t('ui.setup.downloadAgain')}
+                {t(download?.plaintext ? 'ui.setup.plaintextDownload' : 'ui.setup.downloadAgain')}
               </button>
               <button
                 type="button"
@@ -834,6 +979,7 @@ export function SetupPage(): JSX.Element {
             </div>
           </>
         )}
+        {!Capacitor.isNativePlatform() && <CookieConsent inline />}
       </div>
     </main>
   )

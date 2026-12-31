@@ -1,6 +1,6 @@
 import { useRef, useState, type FormEvent } from 'react'
 import { useTranslation } from 'react-i18next'
-import { useLocation } from 'react-router'
+import { useMatch } from 'react-router'
 import { useFocusTrap } from '@/hooks/useFocusTrap'
 import { QUICK_START_USERNAME } from '@/lib/configLoader'
 import { useConfigStore } from '@/store/configStore'
@@ -10,8 +10,8 @@ export function HostedConfigSignIn() {
   const runtimeSignIn = useConfigStore((state) => state.runtimeSignIn)
   const perUser = useConfigStore((state) => state.perUser)
   const quickStart = useConfigStore((state) => state.quickStart)
-  const { pathname } = useLocation()
-  if (runtimeSignIn !== 'required' || pathname === '/setup') return null
+  const setup = useMatch('/setup')
+  if (runtimeSignIn !== 'required' || setup) return null
   return <SignInForm perUser={perUser} quickStart={quickStart} />
 }
 

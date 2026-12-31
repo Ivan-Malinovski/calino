@@ -35,7 +35,9 @@ export function QuickSettingsPanel({
     (state) => state.hideCompletedTasksInMonthView
   )
   const updateSettings = useSettingsStore((state) => state.updateSettings)
-  const hasPreconfiguredAccounts = useConfigStore((state) => state.hasPreconfiguredAccounts)
+  const canLock = useConfigStore(
+    (state) => state.hasPreconfiguredAccounts && state.config?.credentialMode !== 'plaintext'
+  )
   const lock = useConfigStore((state) => state.lock)
   const isMobile = useIsMobile()
 
@@ -99,7 +101,7 @@ export function QuickSettingsPanel({
           <span className={styles.toggleThumb} />
         </button>
       </div>
-      {(!hideAllSettingsLink || hasPreconfiguredAccounts) && (
+      {(!hideAllSettingsLink || canLock) && (
         <>
           <div className={styles.quickSettingsDivider} />
           <div
@@ -111,7 +113,7 @@ export function QuickSettingsPanel({
                 {t('surface.allSettings')}
               </button>
             )}
-            {hasPreconfiguredAccounts && (
+            {canLock && (
               <button
                 className={styles.quickSettingsLock}
                 onClick={() => lock()}

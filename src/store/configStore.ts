@@ -1,12 +1,7 @@
 import { create } from 'zustand'
 import { bindHostedProfile, getHostedProfile } from '../lib/hostedProfile'
 import { validateCustomHeaders } from '../features/caldav/client/customHeaders'
-import {
-  loadConfigDocument,
-  signInToRuntimeConfig,
-  type CalinoConfig,
-  type LoadedConfig,
-} from '../lib/configLoader'
+import { loadConfigDocument, signInToRuntimeConfig, type LoadedConfig } from '../lib/configLoader'
 import {
   decryptWithMasterPassword,
   encryptPassword,
@@ -33,8 +28,9 @@ interface DecryptedWebcalSubscription {
 
 interface ConfigState {
   // Config file data
-  config: CalinoConfig | null
+  config: LoadedConfig['config']
   configLoaded: boolean
+  runtimeConfigFailed: boolean
   checkingMasterPassword: boolean
   perUser: boolean
   quickStart: boolean
@@ -110,6 +106,7 @@ export const useConfigStore = create<ConfigState>((set, get) => ({
   // Initial state
   config: null,
   configLoaded: false,
+  runtimeConfigFailed: false,
   checkingMasterPassword: false,
   perUser: getHostedProfile() !== null,
   quickStart: false,
@@ -162,7 +159,7 @@ export const useConfigStore = create<ConfigState>((set, get) => ({
   unlock: async (masterPassword: string) => {
     const { config } = get()
 
-    if (!config) {
+    if (!config || config.credentialMode === 'plaintext') {
       return false
     }
 
@@ -223,6 +220,7 @@ export const useConfigStore = create<ConfigState>((set, get) => ({
    * Lock — clear decrypted credentials from memory.
    */
   lock: async () => {
+    if (get().config?.credentialMode === 'plaintext') return
     await setMasterPassword(null)
     set({
       masterPassword: null,
@@ -249,23 +247,47 @@ export const useConfigStore = create<ConfigState>((set, get) => ({
 }))
 
 async function installConfig(
-  { config, linkSchemes, attendeeSuggestions, requiresSignIn, perUser, quickStart }: LoadedConfig,
+  {
+    config,
+    linkSchemes,
+    attendeeSuggestions,
+    requiresSignIn,
+    perUser,
+    quickStart,
+    runtimeConfigFailed,
+  }: LoadedConfig,
   signInPassword?: string
 ): Promise<void> {
+  const plaintext = config?.credentialMode === 'plaintext'
+  if (plaintext) await setMasterPassword(null)
+
   useConfigStore.setState({
     config,
     linkSchemes,
     attendeeSuggestions,
     configLoaded: true,
+    runtimeConfigFailed: Boolean(runtimeConfigFailed),
     perUser: Boolean(perUser),
     quickStart: Boolean(quickStart),
-    checkingMasterPassword: config !== null,
+    checkingMasterPassword: config !== null && !plaintext,
+    masterPassword: null,
+    isUnlocked: plaintext,
+    decryptedCredentials: plaintext
+      ? config.accounts.map(({ url, username, password, headers, proxyUrl }) => ({
+          url,
+          username,
+          password,
+          customHeaders: headers,
+          proxyUrl,
+        }))
+      : [],
+    decryptedWebcalSubscriptions: plaintext ? config.webcalSubscriptions : [],
     runtimeSignIn: requiresSignIn ? 'required' : null,
     hasPreconfiguredAccounts: Boolean(config?.accounts.length),
     hasPreconfiguredWebcal: Boolean(config?.webcalSubscriptions.length),
   })
 
-  if (config) {
+  if (config && !plaintext) {
     try {
       const password = config.unlockWithSignIn ? signInPassword : await getStoredMasterPassword()
       if (password) await useConfigStore.getState().unlock(password)

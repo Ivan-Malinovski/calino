@@ -33,6 +33,8 @@
   width: 100%;
   max-width: 520px;
   padding: 32px;
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 
 /* ── Header ─────────────────────────────────────────────────────────────── */
@@ -119,6 +121,31 @@
   height: 2px;
   background: var(--line);
   border-radius: 1px;
+}
+
+@media (max-width: 480px) {
+  .page {
+    padding: 12px;
+  }
+
+  .card {
+    padding: 18px;
+  }
+
+  .step {
+    flex: 1;
+    flex-direction: column;
+    text-align: center;
+  }
+
+  .steps {
+    align-items: flex-start;
+  }
+
+  .stepSep {
+    margin-top: 11px;
+    width: 14px;
+  }
 }
 
 .stepDone + .stepSep,
@@ -339,6 +366,10 @@
 
 /* ── Instructions ───────────────────────────────────────────────────────── */
 .instructions {
+  overflow-wrap: anywhere;
+  color: var(--ink);
+  font-size: 14px;
+  line-height: 1.5;
   background: var(--canvas);
   border: 1px solid var(--line);
   border-radius: var(--radius-md);
@@ -353,12 +384,53 @@
   margin: 0 0 12px;
 }
 
+.instructions ul {
+  margin: 10px 0;
+  padding-inline-start: 20px;
+}
+
 .instructions ol {
   margin: 0;
   padding-left: 20px;
   font-size: 14px;
   color: var(--ink);
   line-height: 1.8;
+}
+
+.instructions .warn {
+  margin-bottom: 14px;
+}
+
+.advanced {
+  width: 100%;
+  margin-top: 20px;
+  padding: 16px 0 0;
+  background: none;
+  border: none;
+  border-top: 1px solid var(--line);
+  font: inherit;
+  font-size: 13px;
+  color: var(--ink-2);
+  cursor: pointer;
+}
+
+.advanced:hover {
+  color: var(--ink);
+  text-decoration: underline;
+}
+
+.consent {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  cursor: pointer;
+  font-weight: 600;
+  margin-top: 16px;
+}
+
+.consent input {
+  flex-shrink: 0;
+  accent-color: var(--accent);
 }
 
 .instructions code {

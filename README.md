@@ -121,7 +121,7 @@ For notification reminders to actually fire reliably, some phone makers (Xiaomi/
 
 ### Security and privacy
 - **Local-first storage.** Calendar data, settings, contacts, and credentials are stored in the browser/device storage. Large attachments, photos, and raw ICS data use IndexedDB.
-- **Credential warning.** Calino obfuscates saved browser credentials with a key bundled with the app. The `/setup` wizard encrypts deployment configs separately with a password you choose.
+- **Credential warning.** Calino obfuscates saved browser credentials with a key bundled with the app. By default, the `/setup` wizard encrypts deployment credentials with a password you choose.
 - **No tracking analytics.** Calino does not include telemetry or analytics. Network requests can still go to the CalDAV/CardDAV servers, webcal feeds, configured proxy, optional map/font services, and an AI provider when those features are used.
 - **Serverless by design.** The hosted app has no Calino account database or application backend; your configured integrations still have their own operators and privacy policies.
 - **Docker hardening.** The bundled production image uses Caddy with security headers and container hardening; see [`docs/DOCKER.md`](./docs/DOCKER.md).
@@ -164,7 +164,18 @@ docker compose up -d
 Calino runs at http://localhost:8080 by default.
 To customize settings (site URL, offline support), create a `.env` file — see [`docs/DOCKER.md`](./docs/DOCKER.md) for full details.
 
-**Recommended for new Docker installs with preconfigured accounts:** Open `/setup` and select **Download Compose file** for a single-user deployment with one password. Mount the separate JSON export for shared configs or per-user deployments. Both load the config at runtime. See the [self-hosting guide](./docs/SELF_HOSTED_CONFIG.md) for deployment and migration instructions.
+For a single-user installation, open `/setup`. Select **Download Compose file**.
+For shared or per-user installations, mount the separate JSON file at runtime.
+See the [self-hosting guide](./docs/SELF_HOSTED_CONFIG.md) for the instructions.
+
+### Wall displays and Glance
+
+Open `/agenda?display=true` to show seven days of events without editing controls.
+Use a read-only account on the calendar server. The URL does not change account permissions.
+See the [dashboard instructions and Glance example](./docs/SELF_HOSTED_CONFIG.md#dashboard-view).
+
+Encryption is the default. The optional [plaintext export](./docs/SELF_HOSTED_CONFIG.md#plaintext-credentials-for-unattended-displays)
+requires a separate server setting. Anyone who can download that file can use the credentials.
 
 ## No-Docker
 

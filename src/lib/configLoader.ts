@@ -1,3 +1,4 @@
+import { validateCustomHeaders } from '../features/caldav/client/customHeaders'
 import { loadAttendeeRules, type AttendeeRules } from './attendeeRules'
 import { Capacitor } from '@capacitor/core'
 import { z } from 'zod'
@@ -30,7 +31,9 @@ export interface PreconfiguredWebcal {
 
 export const QUICK_START_USERNAME = 'calino'
 
+// The default JSON export and Docker Quick Start require encrypted credentials.
 export interface CalinoConfig {
+  credentialMode?: never
   unlockWithSignIn?: true
   version: number
   accounts: PreconfiguredAccount[]
@@ -44,9 +47,10 @@ declare const __CALINO_CONFIG__: Record<string, unknown> | null
 // ─── Config loading ──────────────────────────────────────────────────────────
 
 export interface LoadedConfig {
-  config: CalinoConfig | null
+  config: CalinoConfig | z.infer<typeof PlaintextConfigSchema> | null
   attendeeSuggestions?: AttendeeRules
   linkSchemes: Record<string, string>
+  runtimeConfigFailed?: true
   requiresSignIn?: true
   perUser?: true
   quickStart?: true
@@ -86,15 +90,50 @@ const PreconfiguredWebcalSchema = z.object({
 
 const CalinoConfigEnvelopeSchema = z.object({
   attendeeSuggestions: z.unknown().optional(),
+  credentialMode: z.literal('plaintext').optional(),
   version: z.literal(1),
   unlockWithSignIn: z.literal(true).optional(),
   accounts: z.array(z.unknown()).default([]),
   webcalSubscriptions: z.array(z.unknown()).optional(),
 })
 
-const SIGN_IN_REQUIRED = Symbol('config sign-in required')
-const PER_USER_SIGN_IN_REQUIRED = Symbol('per-user config sign-in required')
-const QUICK_START_SIGN_IN_REQUIRED = Symbol('quick start sign-in required')
+// Validate the whole plaintext document before provisioning anything. A
+// mixed config must never turn encrypted fields into empty strings.
+const httpUrl = z.url({ protocol: /^https?$/ })
+export const PlaintextConfigSchema = z.object({
+  version: z.literal(1),
+  credentialMode: z.literal('plaintext'),
+  unlockWithSignIn: z.never().optional(),
+  accounts: z
+    .array(
+      PreconfiguredAccountSchema.extend({
+        url: httpUrl,
+        username: z.string().min(1),
+        password: z.string().min(1),
+        headers: z
+          .record(z.string(), z.string())
+          .transform((headers, ctx) => {
+            try {
+              return validateCustomHeaders(headers)
+            } catch {
+              ctx.addIssue({ code: 'custom', message: 'Invalid account headers' })
+              return z.NEVER
+            }
+          })
+          .optional(),
+        proxyUrl: httpUrl.optional(),
+      })
+    )
+    .default([]),
+  webcalSubscriptions: z
+    .array(
+      PreconfiguredWebcalSchema.extend({
+        url: z.url({ protocol: /^(https?|webcals?)$/ }),
+        proxyUrl: httpUrl.optional(),
+      })
+    )
+    .default([]),
+})
 
 function fetchRuntimeConfig(authorization?: string): Promise<Response> {
   return fetch(`${import.meta.env.BASE_URL}calino.config.json`, {
@@ -108,57 +147,55 @@ function fetchRuntimeConfig(authorization?: string): Promise<Response> {
   })
 }
 
-async function selectConfig(): Promise<unknown> {
+async function selectConfig(): Promise<LoadedConfig | null> {
   const bundled = typeof __CALINO_CONFIG__ === 'undefined' ? null : __CALINO_CONFIG__
-  if (!__CALINO_RUNTIME_CONFIG__ || Capacitor.isNativePlatform()) return bundled
+  if (!__CALINO_RUNTIME_CONFIG__ || Capacitor.isNativePlatform()) return parseConfig(bundled)
 
+  // An absent runtime file is normal. A rejected one must not look like a
+  // successful load of an empty calendar on an unattended display.
+  const failed: LoadedConfig = { config: null, linkSchemes: {}, runtimeConfigFailed: true }
   try {
     const response = await fetchRuntimeConfig()
     const mode = response.headers.get('X-Calino-Config-Mode')
-    if (mode === 'quick-start') return QUICK_START_SIGN_IN_REQUIRED
+    if (mode === 'quick-start')
+      return { config: null, linkSchemes: {}, requiresSignIn: true, quickStart: true }
     if (mode === 'per-user') {
-      return PER_USER_SIGN_IN_REQUIRED
+      return { config: null, linkSchemes: {}, requiresSignIn: true, perUser: true }
     }
     if (response.status === 401 && response.headers.get('X-Calino-Config-Auth') === 'basic') {
-      return SIGN_IN_REQUIRED
+      return { config: null, linkSchemes: {}, requiresSignIn: true }
     }
-    if (response.status === 404 || response.headers.get('content-type')?.includes('text/html')) {
-      return bundled
-    }
+    // A proxy can replace Caddy's refusal with an HTML error page. Check the
+    // status before treating HTML as the SPA fallback for a missing config.
+    if (response.status === 403) return failed
+    if (response.status === 404) return parseConfig(bundled)
     if (!response.ok) {
       console.warn('[configLoader] Runtime config request failed:', response.status)
-      return bundled
+      return { ...failed, ...parseConfig(bundled) }
+    }
+    if (response.headers.get('content-type')?.includes('text/html')) {
+      return parseConfig(bundled)
     }
     try {
-      return await response.json()
+      return parseConfig(await response.json(), response) ?? failed
     } catch {
       console.warn('[configLoader] Runtime config is not valid JSON')
-      return null
+      return failed
     }
   } catch {
     console.warn('[configLoader] Runtime config is unavailable; using bundled config')
-    return bundled
+    return { ...failed, ...parseConfig(bundled) }
   }
 }
 
 export function loadConfigDocument(): Promise<LoadedConfig> {
-  return (configLoad ??= readConfigDocument())
+  return (configLoad ??= selectConfig().then(
+    (document) => document ?? { config: null, linkSchemes: {} }
+  ))
 }
 
-export async function loadConfig(): Promise<CalinoConfig | null> {
+export async function loadConfig(): Promise<LoadedConfig['config']> {
   return (await loadConfigDocument()).config
-}
-
-async function readConfigDocument(): Promise<LoadedConfig> {
-  const raw = await selectConfig()
-  if (raw === PER_USER_SIGN_IN_REQUIRED) {
-    return { config: null, linkSchemes: {}, requiresSignIn: true, perUser: true }
-  }
-  if (raw === QUICK_START_SIGN_IN_REQUIRED) {
-    return { config: null, linkSchemes: {}, requiresSignIn: true, quickStart: true }
-  }
-  if (raw === SIGN_IN_REQUIRED) return { config: null, linkSchemes: {}, requiresSignIn: true }
-  return parseConfig(raw) ?? { config: null, linkSchemes: {} }
 }
 
 export async function signInToRuntimeConfig(
@@ -172,9 +209,10 @@ export async function signInToRuntimeConfig(
     const bytes = new TextEncoder().encode(`${username}:${password}`)
     const encoded = btoa(Array.from(bytes, (byte) => String.fromCharCode(byte)).join(''))
     const response = await fetchRuntimeConfig(`Basic ${encoded}`)
-    if (response.status === 401 || response.status === 403) return 'unauthorized'
+    // Caddy returns 403 for a rejected document even after successful sign-in.
+    if (response.status === 401) return 'unauthorized'
     if (!response.ok) return 'unavailable'
-    const document = parseConfig(await response.json())
+    const document = parseConfig(await response.json(), response)
     if (!document) return 'unavailable'
     const mode = response.headers.get('X-Calino-Config-Mode')
     if (mode === 'quick-start') return { ...document, quickStart: true }
@@ -189,7 +227,7 @@ export async function signInToRuntimeConfig(
   }
 }
 
-function parseConfig(raw: unknown): LoadedConfig | null {
+function parseConfig(raw: unknown, response?: Response): LoadedConfig | null {
   if (raw === null) return null
 
   const envelope = CalinoConfigEnvelopeSchema.safeParse(raw)
@@ -198,12 +236,41 @@ function parseConfig(raw: unknown): LoadedConfig | null {
     return null
   }
 
+  if (envelope.data.credentialMode === 'plaintext') {
+    if (
+      response?.headers.get('X-Calino-Allow-Plaintext-Credentials') !== 'true' ||
+      response.headers.get('X-Calino-Config-Mode') === 'quick-start'
+    ) {
+      console.warn('[configLoader] Plaintext requires an explicitly enabled runtime deployment')
+      return null
+    }
+    const result = PlaintextConfigSchema.safeParse(raw)
+    if (
+      !result.success ||
+      !(result.data.accounts.length || result.data.webcalSubscriptions.length)
+    ) {
+      console.warn('[configLoader] Invalid plaintext configuration, ignoring')
+      return null
+    }
+    console.warn(
+      '[configLoader] Plaintext credentials are visible to anyone with access to the config'
+    )
+    return {
+      config: result.data,
+      linkSchemes: loadLinkSchemes(raw),
+      attendeeSuggestions: loadAttendeeRules(envelope.data.attendeeSuggestions),
+    }
+  }
+
+  // Keep valid encrypted entries, but let a display report missing calendars.
+  let skippedEntry = false
   const accounts: PreconfiguredAccount[] = []
   for (const raw of envelope.data.accounts) {
     const parsed = PreconfiguredAccountSchema.safeParse(raw)
     if (parsed.success) {
       accounts.push(parsed.data)
     } else {
+      skippedEntry = true
       console.warn('[configLoader] Skipping invalid account entry', parsed.error.issues)
     }
   }
@@ -214,11 +281,13 @@ function parseConfig(raw: unknown): LoadedConfig | null {
     if (parsed.success) {
       webcalSubscriptions.push(parsed.data)
     } else {
+      skippedEntry = true
       console.warn('[configLoader] Skipping invalid webcal subscription entry', parsed.error.issues)
     }
   }
 
   return {
+    ...(response && skippedEntry ? { runtimeConfigFailed: true } : {}),
     config:
       accounts.length || webcalSubscriptions.length
         ? {

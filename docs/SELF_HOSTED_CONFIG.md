@@ -4,15 +4,31 @@
 
 ### What is this?
 
-If you self-host Calino, you can preconfigure CalDAV accounts and webcal (`.ics` URL) subscriptions so users don't need to manually enter server URLs, usernames, and passwords. Instead, you encrypt the sensitive values with a master password, and users just enter that master password once to unlock everything — both CalDAV accounts and webcal subscriptions live in the same `calino.config.json` and unlock together.
+Calino can load CalDAV accounts and webcal subscriptions from `calino.config.json`.
+The setup wizard encrypts the credentials and private URLs by default.
 
-**For new Docker installs, use runtime config.** Use the [Compose export](#single-user-docker-quick-start) for one user, or [mount the JSON config](#docker-compose-example) for a shared or per-user deployment. Both keep the encrypted config out of the public JavaScript bundle and allow updates without rebuilding the image. [Build-time config](#build-time-compatibility) remains supported for existing installations and static hosting.
+| What you need | Which option to use |
+|---|---|
+| One Docker user with one sign-in password | [Download a Compose file](#single-user-docker-quick-start) |
+| A shared file or separate files for each user | [Download encrypted JSON](#separate-json-export) and [mount the directory](#docker-compose-example) |
+| A calendar on a wall display or in Glance | [Open the dashboard view](#dashboard-view) with your existing configuration |
+| A display with a new browser profile after each restart | [Check the risks of plaintext credentials](#plaintext-credentials-for-unattended-displays) |
+
+For a new Docker installation, load the file at runtime. You can then replace
+the file without a new image. Static sites can use an [encrypted file at build time](#build-time-compatibility).
 
 ### Single-user Docker quick start
 
-1. Open `/setup`, add your accounts or feeds, and choose a strong, unique password.
-2. Select **Download Compose file**. Save `compose.yaml` in its own folder and run `docker compose up -d` there.
-3. Open `http://localhost:8080` on the Docker host and sign in with the password you chose. Calino also uses it to unlock the encrypted config.
+1. Open `/setup`.
+2. Add your accounts or feeds.
+3. Select **Next**.
+4. Enter a strong, unique password of at least 12 characters.
+5. Enter the same password in **Confirm Password**.
+6. Select **Download Compose file**.
+7. Save `compose.yaml` in its own folder.
+8. Run `docker compose up -d` in that folder.
+9. Open `http://localhost:8080` on the Docker host.
+10. Sign in with the password from step 4. Calino also uses it to unlock the encrypted file.
 
 The export needs Docker Compose 2.23.1 or newer and a Calino image that supports the Compose quick start. It contains the encrypted config and a password hash, so there are no separate files or environment variables to set. Keep the file private. Calino does not save the sign-in password in browser storage. The generated port listens on localhost. Use an HTTPS reverse proxy if you need to reach it from another device.
 
@@ -61,38 +77,28 @@ To replace the config, generate a new Compose file and rerun `docker compose up 
 
 ### Separate JSON export
 
-The easiest way to generate a config file is the browser-based setup wizard. No Node.js required.
+Use this procedure for an encrypted file. The wizard runs in your browser.
+**Test Connection** sends the credentials to the server through the selected connection.
 
-**1. Open `/setup` in any Calino instance:**
+1. Open `/setup` on a Calino server that you trust.
+2. Enter the server URL, username and password for the first CalDAV account.
+3. If necessary, add the gateway headers under **Connection settings**.
+4. Select **Test Connection**.
+5. Select **Add Account**.
+6. Repeat steps 2 to 5 for each additional account.
+7. For each subscription, enter a name and a calendar URL.
+8. Select **Add Subscription** for each feed.
+9. Select **Next**.
+10. Enter a strong, unique master password.
+11. Enter the same password in **Confirm Password**.
+12. Select **Generate Config**.
+13. [Mount the directory](#docker-compose-example) on the Docker host.
+14. Configure access to the file.
+15. Give the master password only to authorized users.
 
-```
-http://localhost:8080/setup    # Local Docker
-https://calino.io/setup        # Hosted instance
-```
-
-The wizard generates the file in your browser. If you test a connection, Calino sends the credentials to the CalDAV server you entered.
-
-**2. Add your CalDAV accounts and/or webcal subscriptions:**
-
-Enter the server URL, username, and password for each CalDAV account (test the connection before adding), and/or a name + `.ics`/`webcal://` URL for each calendar subscription. For a DAV server behind an authentication gateway, add its custom HTTP headers here; each value is encrypted in the generated config. Use the `/setup` generator for headers because the CLI encryption script does not generate them. Either collection may be empty, but the generated config keeps both `accounts` and `webcalSubscriptions` arrays so it passes the build-time schema.
-
-**3. Set a master password:**
-
-This password encrypts your CalDAV credentials. Share it with users who should have access.
-
-**4. Download the config:**
-
-Click "Generate Config" — the encrypted `calino.config.json` downloads automatically.
-
-**5. Deploy the config:**
-
-With the prebuilt image, [mount the config directory and configure access](#docker-compose-example).
-Start the container and reload Calino. If you build from source, you can also
-copy the file into the project root and run `docker compose up -d --build`.
-
-**6. Tell users the master password.**
-
-When they open Calino, they'll sign in if the server requires it. After they enter the master password, Calino connects the preconfigured accounts.
+For feeds only, start at step 7 after you open the wizard.
+The file contains both arrays, even if one is empty. The wizard encrypts the
+header values. The CLI has no option for custom headers.
 
 ### Quick Start (CLI)
 
@@ -171,24 +177,25 @@ Content Security Policy stay those of a regular build.
 docker compose up -d --build
 ```
 
-### User Experience
+### Open an encrypted configuration
 
-1. Open Calino → master password prompt appears (blurred background)
-2. Enter master password → CalDAV accounts connect and webcal subscriptions fetch, calendars load
-3. Done. The master password is remembered in the browser (encrypted in localStorage).
-4. On refresh → no prompt, accounts and subscriptions are still connected.
-5. Clear browser data → prompt appears again.
-6. Lock icon in settings dropdown → clears master password, prompt appears on next load.
+1. Open Calino.
+2. If the server requires sign-in, enter the download credentials.
+3. If Calino asks for the master password, enter it.
+4. Check that the expected calendars appear.
+
+With a separate JSON file, Calino remembers the master password in the
+browser profile. Clearing browser data removes that password. The download
+password is separate. Calino can ask for it again after a reload.
 
 ### Lock
 
-When preconfigured accounts are active, a lock icon appears in the settings dropdown (next to "All settings"). Clicking it:
+To remove the remembered master password, select **Lock Calino** in quick
+settings. This also clears the decrypted configuration from memory.
+The current CalDAV sessions stay connected. On the next load, Calino asks
+for the master password again.
 
-- Removes the encrypted master password from localStorage
-- Clears decrypted credentials from memory
-- Shows the master password prompt on next page load
-
-The lock does **not** disconnect active CalDAV sessions in the current tab — it prevents future access until the master password is re-entered.
+Plaintext configurations have no master password or lock control.
 
 ### Brute-Force Protection
 
@@ -198,27 +205,20 @@ The master password prompt limits attempts to 5 before blocking for 1 minute. Th
 
 | What | Where | Contains |
 |------|-------|----------|
-| Runtime config file | Server | Encrypted credentials and URLs, plus readable metadata such as account names and the plain proxy URL |
+| Default runtime config file | Server | Encrypted credentials and URLs, plus readable metadata such as account names and the plain proxy URL |
+| Optional plaintext runtime file | Server | Readable credentials, custom header values and private URLs |
 | Build-time config | Public JavaScript bundle | The same encrypted config, available to anyone who can load the app |
 | localStorage | User's browser | Saved CalDAV credentials and, for the separate JSON flow, the remembered master password |
 
-- Runtime config downloads are private by default in the Docker image. The config encrypts credentials and feed URLs with AES-256-GCM using a key derived from your password. Use a strong, unique password to protect against offline guessing if someone obtains a copy.
+- Runtime config downloads are private by default in the Docker image. By default, the setup wizard encrypts credentials and feed URLs with AES-256-GCM using a key derived from your password. Use a strong, unique password to protect against offline guessing if someone obtains a copy.
 - Calino obfuscates credentials and the remembered master password in browser storage with a key bundled with the app. Anyone who can read the browser storage and app bundle can recover them. The one-password Compose flow keeps the sign-in password out of browser storage.
 - The master-password prompt limits attempts in the app. This limit does not apply to offline guessing against a copied file.
 
 ### Multiple Accounts
 
-You can add as many accounts as needed. Each has its own encrypted password:
-
-```json
-{
-  "version": 1,
-  "accounts": [
-    { "name": "Personal", "url": "...", "username": "user1", "password": { ... } },
-    { "name": "Work", "url": "...", "username": "user2", "password": { ... } }
-  ]
-}
-```
+Use **Add Account** for each account before you select **Next**.
+One master password protects all accounts and feeds in an encrypted file.
+The plaintext option applies to the entire file.
 
 ### Docker Compose Example
 
@@ -236,6 +236,7 @@ services:
       CALINO_CONFIG_AUTH_USER: ${CALINO_CONFIG_AUTH_USER:-}
       CALINO_CONFIG_AUTH_HASH: ${CALINO_CONFIG_AUTH_HASH:-}
       CALINO_CONFIG_ALLOW_PUBLIC: ${CALINO_CONFIG_ALLOW_PUBLIC:-false}
+      CALINO_ALLOW_PLAINTEXT_CREDENTIALS: ${CALINO_ALLOW_PLAINTEXT_CREDENTIALS:-false}
     volumes:
       - ${CALINO_CONFIG_DIR:-./calino-config}:/calino:ro
 ```
@@ -274,18 +275,196 @@ even when `CALINO_CONFIG_ALLOW_PUBLIC=true`. Keep private config out of the
 public JavaScript bundle by omitting it from the source directory at build time.
 
 The runtime file takes precedence over bundled config, including app links.
-When the file is missing or the request fails, Calino uses bundled config if
-available. A malformed runtime file is ignored with a diagnostic in the browser
+When the file is missing or the server is unreachable, Calino uses bundled
+config if available. A malformed runtime file is ignored with a diagnostic in the browser
 console. Keep account secrets encrypted with the existing master password.
 
-After unlock, new CalDAV accounts are added and Calino can rotate passwords and
-headers for accounts it provisioned with this version. Existing accounts that
-predate provisioning tracking still use their saved credentials. Edit those
-through account settings. Removing an entry from the mounted file leaves the
-existing account or subscription connected. Clearing browser storage still
-requires entering the master password again.
+Calino adds new CalDAV accounts when it loads the credentials. It can update
+passwords and headers for accounts it added with this version. Older accounts
+can still use saved credentials. Update those accounts in the account settings.
+If you remove an entry from the file, the account or subscription stays connected.
+For encrypted files, you must unlock the file again after you clear browser storage.
 
-#### Build-time compatibility
+### Dashboard view
+
+Open `/agenda?display=true` on your Calino server. This view works with local
+calendars, encrypted configurations and plaintext configurations. It keeps
+the usual sign-in and master password checks.
+
+Calino shows events from visible calendars for today and the next six days.
+The view includes all-day events, recurring events and events that continue
+past midnight. It omits finished events, cancelled events, tasks and journals.
+The clock uses the Calino time zone and time format. The date changes at midnight.
+Calino checks the clock again when the display wakes.
+
+The display has no navigation, editing controls, keyboard commands or storage
+notice. Calino still uses browser storage. Open `/agenda` to return to the
+interactive view. The display URL does not change server permissions.
+Calino can still send earlier changes from the sync queue.
+**Use a separate browser profile and a read-only account on the DAV server.**
+
+Calino checks connected CalDAV accounts every five minutes while the display
+is visible. It also checks them when the page becomes visible or the network
+connection returns. Feeds keep their configured refresh intervals.
+
+If a DAV server or feed is unavailable at the first connection, the display
+shows **Sync failed**. Calino retries temporary connection and server failures
+on the next display check. For invalid credentials, correct the configuration.
+Then reload the page.
+
+If the display shows **Could not load the hosted configuration**, check the
+file, download permissions and response header. Check each account and feed
+name. If an encrypted file has invalid entries, Calino can still show events
+from valid entries. Reload the page after you correct the problem.
+A 404 response means that no runtime file is available.
+Calino can still use local calendars. Check the download if expected events
+are missing.
+
+#### Add Calino to Glance
+
+**Use only trusted dashboard software.** Pages on the same origin share access
+to browser storage. Scripts on that origin can also request the configuration file.
+
+The Docker image sets `X-Frame-Options: SAMEORIGIN`. The dashboard and Calino
+must use the same scheme, host and port. A different subdomain or port is a
+different origin. The example uses Glance at `https://home.example.org/` and
+Calino at `https://home.example.org/cal/`.
+
+1. [Configure the Calino subpath](DOCKER.md#serve-calino-under-a-url-subpath) as `/cal/`.
+2. Restrict access to the site at your HTTPS reverse proxy.
+3. Open `https://home.example.org/cal/agenda?display=true` in the display browser.
+4. If Calino asks for a password, enter it.
+5. Check the date and event times.
+6. Close the Calino tab. Only one Calino tab or frame can run in the same browser profile and origin.
+7. Add this [iframe widget](https://github.com/glanceapp/glance/blob/main/docs/configuration.md#iframe) to the Glance widget list.
+
+   ```yaml
+   - type: iframe
+     title: Family calendar
+     source: "https://home.example.org/cal/agenda?display=true"
+     height: 500
+   ```
+
+8. Replace the example URL with your display URL.
+9. Reload Glance.
+10. Check that the calendar shows a known event.
+11. If the last event is out of view, increase the widget height.
+
+![Glance with a 500-pixel Calino widget that shows five family events across two days](screenshots/glance-display.png)
+
+Keep credentials out of the widget URL. A server restart alone does not clear
+browser storage. First try [encrypted JSON](#separate-json-export) with a
+persistent browser profile. Calino remembers the master password after the
+first unlock. Built-in download authentication can still require sign-in
+after a reload. Docker Quick Start requires sign-in.
+
+### Plaintext credentials for unattended displays
+
+**CAUTION**
+
+Anyone who can read the file can use its passwords, private calendar URLs
+and authentication headers. A writable account lets that person change or
+delete calendar data. The display URL gives no protection against this risk.
+
+Use this option only if you can restrict access to the display and the file.
+Use a dedicated read-only DAV account. Keep the file out of Git, web roots,
+build directories and the Vite source tree. Protect the download folder and
+all backup copies.
+
+#### Create the file
+
+1. Install a Calino image that supports `CALINO_ALLOW_PLAINTEXT_CREDENTIALS`.
+   Older images can send the file without this check.
+2. Open `/setup` on a trusted Calino server.
+3. Add the display account or subscriptions as in the [JSON procedure](#separate-json-export).
+4. Select **Next**.
+5. Under **Protection**, select **Advanced · Plaintext credentials**.
+6. Read the warning.
+7. Check the account and feed names above the confirmation box.
+8. If you accept the risk, select **I want to save all credentials without encryption**.
+9. Select **Download plaintext JSON**.
+10. Move `calino.config.json` to a private directory outside the project.
+
+**Back** clears the confirmation. **Start Over** removes all entries from the wizard.
+The wizard checks the file before it permits the download. The file contains
+no master password. **Generate Config** and **Download Compose file** still use encryption.
+
+To prepare the file manually, use this format. Replace the example values.
+The exact value `"credentialMode": "plaintext"` selects plaintext for the entire file.
+
+```json
+{
+  "version": 1,
+  "credentialMode": "plaintext",
+  "accounts": [
+    {
+      "name": "Family display",
+      "url": "https://dav.example.org/",
+      "username": "display",
+      "password": "replace-with-a-dedicated-read-only-password"
+    }
+  ]
+}
+```
+
+Use strings for custom header values and feed URLs. For example, a feed entry
+in `webcalSubscriptions` can be
+`{"name":"Holidays","url":"https://example.org/holidays.ics"}`.
+Do not mix encrypted fields and strings. Do not add `unlockWithSignIn`.
+
+#### Enable the file at runtime
+
+**CAUTION**
+
+With `CALINO_CONFIG_ALLOW_PUBLIC=true` and no built-in authentication, anyone
+who can reach the container can download the file. **Do not expose the container
+port to the network.** The reverse proxy must control access before you enable downloads.
+
+1. Use the [Compose example](#docker-compose-example) in a private directory.
+   For a subpath, use your image with the correct base path.
+2. Permit only the reverse proxy to reach the container.
+3. At the proxy, permit only the display to download `/calino.config.json`.
+   For a subpath installation, include the prefix, for example `/cal/calino.config.json`.
+4. Mount the private directory read-only at `/calino`.
+5. Check that the file path in the container is `/calino/calino.config.json`.
+6. Set `CALINO_ALLOW_PLAINTEXT_CREDENTIALS=true` in the Compose `.env` file.
+   The default is `false`. This setting alone does not permit downloads.
+7. For unattended access, use the [reverse proxy access option](#docker-compose-example).
+   Leave the built-in authentication settings empty.
+8. Only behind that restricted proxy, set `CALINO_CONFIG_ALLOW_PUBLIC=true` in the same `.env` file.
+9. Run `docker compose up -d --force-recreate` in the Compose directory.
+10. From an unauthorized device, check that the proxy refuses the file request.
+11. Open the [dashboard view](#dashboard-view) in a fresh display profile.
+12. Check that Calino shows a known event without a master password prompt.
+
+If you require built-in shared or per-user sign-in, keep public downloads
+disabled. Configure [download authentication](#docker-compose-example) instead
+of steps 7 and 8. The user must sign in to download the file.
+
+Caddy checks the credential fields before it sends the file. For an allowed
+plaintext file, Caddy sets `X-Calino-Allow-Plaintext-Credentials: true`.
+Preserve this response header at the proxy. The browser requires it.
+Calino shows a warning in the connection settings and hides the master password lock.
+
+#### Disable plaintext access
+
+1. Set `CALINO_ALLOW_PLAINTEXT_CREDENTIALS=false`.
+2. Disable public downloads if you enabled them for the display.
+3. Remove the plaintext file from the mounted directory.
+4. Recreate the container.
+5. Replace any credentials that other people could have obtained.
+6. Disconnect the display account in each browser that used the file.
+7. Remove private copies of the file when you no longer need them.
+
+These settings stop future downloads. They do not erase saved credentials
+or cached events. Before you clear a display profile, save any local data
+that you need. To restore encryption, create a new [encrypted JSON file](#separate-json-export).
+
+### Build-time compatibility
+
+The build rejects plaintext credentials in the project-root config. Never
+put a runtime config under `public/` or in the Vite development server's
+source tree.
 
 If you need a bundled config for static hosting or an existing source build, you
 can still place `calino.config.json` in the project root before building. Updating
@@ -341,8 +520,13 @@ The browser connects directly to your CalDAV server. Your server must allow cros
 
 | Problem | Solution |
 |---------|----------|
+| The iframe is blank | Open the display URL in a tab. Check the scheme, host, port and subpath. Close the tab before you reload the dashboard. |
+| The display says Calino is open elsewhere | Close other Calino tabs and frames in that browser profile. |
+| No events appear after a restart | Check the config download and DAV connection in the regular calendar. Reload the display after both servers start. |
+| The master password prompt appears on the display | Check the browser profile. For plaintext, check the file, the container flag and the response header. |
 | Prompt doesn't appear | Check the endpoint access settings. If built-in authentication is enabled, open Calino over HTTPS and sign in to the hosted config. For a source build, check the build logs for `[build] Loaded calino.config.json`. |
 | "Wrong password" | The master password must match the one used to encrypt. Re-encrypt if needed. |
+| "Could not load the hosted configuration" or HTTP 403 | Check the mounted file and proxy permissions. Caddy refuses malformed credential fields and requires [both opt-ins](#plaintext-credentials-for-unattended-displays) for plaintext. A 403 can occur after successful sign-in. |
 | Accounts don't connect | Check browser console. Server URL must be reachable and CORS-enabled. |
 | Prompt keeps appearing | Don't clear browser localStorage. The master password is stored there. |
 
@@ -392,6 +576,10 @@ calino.config.json          localStorage              Zustand store
 | `src/features/onboarding/OnboardingModal.tsx` | Waits for config loading and is hidden when accounts or feeds are preconfigured |
 | `src/features/setup/SetupPage.tsx` | Browser-based config generator (`/setup` route) — CalDAV accounts and webcal subscriptions |
 | `src/features/setup/SetupPage.module.css` | Setup wizard styles |
+| `src/App.tsx` | Selects the display route after the access checks |
+| `src/features/calendar/components/DisplayAgenda.tsx` | Seven-day agenda, CalDAV refresh and webcal subscriptions |
+| `src/hooks/useProvisioning.ts` | Tracks initial connection failures for display retries |
+| `e2e/display.spec.ts`, `e2e/setup.spec.ts`, `e2e/runtime-config.spec.ts` | Browser checks for display mode, setup exports and runtime access |
 | `scripts/encrypt-password.mjs` | CLI tool to encrypt CalDAV passwords or webcal URLs (alternative to `/setup`) |
 | `calino.config.example.json` | Template config file |
 
@@ -407,44 +595,44 @@ The encryption script (`scripts/encrypt-password.mjs`) and the browser (`src/lib
 
 ### Auto-Connect Flow
 
-1. `App.tsx` mounts → calls `configStore.loadConfigFile()`
-2. `loadConfigFile()` reads the runtime or bundled config, validates it, and caches it for the page
-3. If config exists and master password is in localStorage → calls `unlock(storedPassword)`
-4. `unlock()` decrypts all account passwords → sets `isUnlocked = true`
-5. `useCalDAV` effect watches `isUnlocked` → triggers auto-connect
-6. Auto-connect iterates config accounts sequentially (not concurrently!)
-7. For each account: calls `addAccount()` which discovers server, tests connection, saves credentials, fetches calendars and events
+1. `App.tsx` calls `configStore.loadConfigFile()`.
+2. The loader selects the runtime or bundled file, validates it and caches the result for this page.
+3. For encrypted JSON, the store tries the remembered master password if available. A successful unlock decrypts credentials and sets `isUnlocked`.
+4. For explicitly allowed plaintext, the store clears any remembered master password. It installs the validated credentials and sets `isUnlocked` in one update.
+5. The CalDAV and webcal hooks start when the configuration is unlocked.
+6. For a new account, Calino probes the server and lists calendars before it saves credentials. It then imports events.
+7. For an existing managed account, Calino checks for changes to the provisioned credentials.
 
-### Critical: Sequential Auto-Connect
+### Initial connections and retries
 
-The auto-connect loop **must** run sequentially (`await` in a `for` loop), not concurrently. The reason:
+`CalDAVProvider` owns the shared DAV connection. The `autoConnectDone` and
+`webcalAutoConnectDone` guards prevent repeated setup during a page load.
+The hooks process entries in sequence. Concurrent writes to the same credential
+list in browser storage can overwrite earlier entries.
 
-`saveCredentials()` in `src/features/caldav/client/credentials.ts` does a read-modify-write on localStorage:
-```typescript
-const stored = getAllStoredCredentials()  // read
-stored.push(newCredential)                // modify
-localStorage.setItem(...)                 // write
-```
-
-If two `addAccount()` calls run concurrently, they read the same state, both push, and the last write clobbers the first credential. This causes "Credentials not found" errors when enabling settings sync.
-
-### Module-Level Guard
-
-`autoConnectDone` is a **module-level** variable (not a `useRef`), because `useCalDAV()` is called in 14+ components. Each hook instance would have its own ref, causing auto-connect to run 14 times. The module-level variable is shared across all instances.
+`useProvisioning` keeps the indices of entries with temporary failures. It
+keeps no copies of passwords or errors. Only the dashboard requests retries.
+It skips successful entries and rejected credentials. Normal sync handles
+accounts and subscriptions that already exist. A changed configuration file
+requires a page reload.
 
 ### Onboarding Modal
 
-`OnboardingModal.tsx` checks `hasPreconfiguredAccounts` from `configStore`. If true, it returns `null` — the onboarding wizard is hidden since the user doesn't need to manually add a CalDAV account.
+Preconfigured accounts or feeds suppress the onboarding dialog.
+The display route omits onboarding even in a fresh browser profile.
 
 ### Config Validation
 
-`configLoader.ts` validates the config strictly:
-- `version` must be `1`
-- `accounts` must be an array (it may be empty when webcal subscriptions are configured)
-- Each account needs `name`, `url`, `username` (non-empty strings)
-- `password` must have `ciphertext`, `iv`, `salt` (strings) — checked via `isMasterEncryptedData()`
-- Invalid accounts are skipped with a warning, not fatal
-- Returns `null` if no config was injected, the envelope is invalid, or both collections are empty
+`configLoader.ts` accepts version 1. Both arrays are optional. A document
+without accounts or feeds can still configure links or attendee suggestions.
+
+- In encrypted mode, the account URL, username, password, custom header
+  values and feed URLs must contain `ciphertext`, `iv` and `salt`. The loader
+  skips invalid entries. The build rejects unencrypted credential fields
+  before Vite embeds the config.
+- In plaintext mode the loader validates every entry before applying the
+  document. It checks DAV and proxy URLs for HTTP(S), allows webcal schemes
+  for feed URLs and runs the same custom header checks as encrypted accounts.
 
 ### localStorage Keys
 
@@ -454,7 +642,9 @@ If two `addAccount()` calls run concurrently, they read the same state, both pus
 | `calino_caldav_credentials` | CalDAV credentials (encrypted with app-level key) |
 | `calino_caldav_accounts` | Account metadata (server URL, credential ID, etc.) |
 
-Both the master password and CalDAV credentials are encrypted with the same app-level key (`APP_SECRET` in `crypto.ts`). Plaintext never touches localStorage.
+Calino obfuscates the remembered master password, DAV passwords and custom header
+values with an app-level key (`APP_SECRET` in `crypto.ts`). Server URLs, usernames
+and feed URLs can be readable in local storage.
 
 ### Rate Limiting Keys (localStorage)
 
@@ -486,7 +676,7 @@ To test without config: delete `calino.config.json` from project root before bui
 
 - No support for changing master password without re-encrypting all passwords/URLs
 - Build-time config requires a rebuild to update. Runtime config can be updated without rebuilding the image.
-- Preconfigured accounts and webcal subscriptions are read-only in the settings UI (can't delete or edit them)
+- The next load can restore an account that is still in the configuration file.
 - Lock does not disconnect active CalDAV sessions in the current tab
 - Webcal subscriptions are always read-only in Calino regardless of config, same as manually-added ones
 
