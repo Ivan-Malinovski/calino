@@ -1742,7 +1742,7 @@ export function useCalDAVInstance(): UseCalDAVReturn {
       }
       // False when a failure below was survived rather than reported.
       let complete = true
-      let wasPaused = false
+      let wasPaused: boolean
 
       let collision = false
       try {
