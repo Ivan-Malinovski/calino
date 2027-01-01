@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { renderHook, act } from '@testing-library/react'
 import { parseISO } from 'date-fns'
 import { useNotifications } from '../useNotifications'
+import { requestNotificationPermission } from '@/lib/notifications'
 import { toEventInstant, formatTime } from '@/lib/datetime'
 import type { CalendarEvent } from '@/types'
 import { createLocalStorageMock } from '@/test/storageMock'
@@ -111,6 +112,29 @@ describe('useNotifications - Bug #81+90: shownReminders behavior', () => {
     platform.isDesktop = false
     vi.restoreAllMocks()
     vi.useRealTimers()
+  })
+
+  it('starts one timer when Test grants permission with reminders already enabled', async () => {
+    platform.isDesktop = true
+    Object.assign(Notification, {
+      permission: 'default',
+      requestPermission: async () => {
+        Object.assign(Notification, { permission: 'granted' })
+        return 'granted'
+      },
+    })
+    currentEvents = [makeEvent('tray', new Date(Date.now() + 18 * 60_000))]
+    const { unmount } = renderHook(() => useNotifications())
+    expect(vi.getTimerCount()).toBe(0)
+    await requestNotificationPermission()
+    expect(vi.getTimerCount()).toBe(1)
+    vi.spyOn(document, 'hidden', 'get').mockReturnValue(true)
+    document.dispatchEvent(new Event('visibilitychange'))
+    expect(vi.getTimerCount()).toBe(1)
+    act(() => vi.advanceTimersByTime(4 * 60_000))
+    expect(mockShowNotification).toHaveBeenCalledTimes(1)
+    unmount()
+    expect(vi.getTimerCount()).toBe(0)
   })
 
   it.each([true, false])('keeps one hidden timer only on desktop (desktop=%s)', (desktop) => {

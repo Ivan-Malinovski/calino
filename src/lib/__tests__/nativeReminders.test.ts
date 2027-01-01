@@ -1,9 +1,15 @@
+import { act, renderHook } from '@testing-library/react'
+import { Capacitor } from '@capacitor/core'
+import { useNotifications } from '@/hooks/useNotifications'
+import { useSettingsStore } from '@/store/settingsStore'
+import { useCalendarMirrorStore } from '@/store/calendarMirrorStore'
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { parseISO } from 'date-fns'
 import type { CalendarEvent } from '@/types'
 import { toEventInstant, formatTime } from '@/lib/datetime'
 import { LocalNotifications } from '@capacitor/local-notifications'
 import {
+  scheduleTestReminder,
   reminderInstant,
   reminderBodyTime,
   setNativeOverdueBadge,
@@ -142,3 +148,38 @@ describe('nativeReminders - overdue task badge', () => {
     expect(LocalNotifications.cancel).not.toHaveBeenCalled()
   })
 })
+
+it.each(['off', 'active'] as const)(
+  'keeps Test pending through reconciliation and clears it on disable (mirror %s)',
+  async (status) => {
+    vi.useFakeTimers()
+    vi.spyOn(Capacitor, 'isNativePlatform').mockReturnValue(true)
+    vi.mocked(LocalNotifications.checkPermissions).mockResolvedValue({ display: 'granted' })
+    vi.mocked(LocalNotifications.addListener).mockResolvedValue({ remove: vi.fn() })
+    vi.mocked(LocalNotifications.getPending).mockResolvedValue({ notifications: [] })
+    vi.mocked(LocalNotifications.cancel).mockClear()
+    useCalendarMirrorStore.setState({ status })
+    useSettingsStore.setState({ enableDesktopNotifications: false })
+    const { unmount } = renderHook(() => useNotifications())
+    try {
+      act(() => useSettingsStore.setState({ enableDesktopNotifications: true }))
+      await scheduleTestReminder()
+      const [test] = vi.mocked(LocalNotifications.schedule).mock.lastCall![0].notifications
+      expect(test.schedule?.at?.getTime()).toBe(Date.now() + 6000)
+      const stale = { id: 123, title: 'Old event', body: '' }
+      vi.mocked(LocalNotifications.getPending).mockResolvedValue({ notifications: [test, stale] })
+      await vi.advanceTimersByTimeAsync(1500)
+      expect(LocalNotifications.cancel).toHaveBeenCalledExactlyOnceWith({ notifications: [{ id: stale.id }] })
+      vi.mocked(LocalNotifications.getPending).mockResolvedValue({ notifications: [test] })
+      act(() => useSettingsStore.setState({ enableDesktopNotifications: false }))
+      await vi.advanceTimersByTimeAsync(0)
+      expect(LocalNotifications.cancel).toHaveBeenLastCalledWith({ notifications: [{ id: test.id }] })
+    } finally {
+      unmount()
+      vi.restoreAllMocks()
+      vi.useRealTimers()
+      useCalendarMirrorStore.setState({ status: 'off' })
+      useSettingsStore.setState({ enableDesktopNotifications: true })
+    }
+  }
+)

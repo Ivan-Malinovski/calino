@@ -10,6 +10,8 @@ import i18n from './i18n'
 
 const REMINDER_ACTION_TYPE = 'REMINDER_ACTIONS'
 const SNOOZE_ACTION_ID = 'snooze-5'
+// Event and snooze hashes are nonnegative. Reserve a separate slot for Settings Test.
+const TEST_REMINDER_ID = -383
 
 /** Deterministic string → positive 32-bit int, since the plugin requires a
  * numeric notification id. Recomputing the same id from (eventId, reminderId)
@@ -39,7 +41,7 @@ export async function scheduleTestReminder(): Promise<void> {
   await LocalNotifications.schedule({
     notifications: [
       {
-        id: hashToInt32(`test:${Date.now()}`),
+        id: TEST_REMINDER_ID,
         title: i18n.t('errors:reminder.testNotificationTitle'),
         body: i18n.t('errors:reminder.testNotificationBody', { time: timeStr }),
         schedule: { at: addMinutes(new Date(), 0.1) },
@@ -104,31 +106,20 @@ export async function reconcileNativeReminders(events: CalendarEvent[]): Promise
     }
   }
 
-  const pending = await LocalNotifications.getPending()
-  if (pending.notifications.length > 0) {
-    await LocalNotifications.cancel({
-      notifications: pending.notifications.map((n) => ({ id: n.id })),
-    })
-  }
+  await cancelAllNativeReminders()
   if (toSchedule.length > 0) {
     await LocalNotifications.schedule({ notifications: toSchedule })
   }
 }
 
-/**
- * Drops every notification we have scheduled. Used when the Android calendar
- * mirror takes over reminder duty, so the same event can't alert twice.
- *
- * Like `reconcileNativeReminders`, this clears pending snoozes too — they are
- * scheduled through the same queue and there is no reason to keep a snooze
- * alive for a reminder the OS is now going to raise itself.
- */
-export async function cancelAllNativeReminders(): Promise<void> {
+// Reconciliation and mirror takeover replace event, task and snooze alarms.
+// Only disabling reminders should also withdraw a pending Settings Test.
+export async function cancelAllNativeReminders({ includeTest = false } = {}): Promise<void> {
   const pending = await LocalNotifications.getPending()
-  if (pending.notifications.length === 0) return
-  await LocalNotifications.cancel({
-    notifications: pending.notifications.map((n) => ({ id: n.id })),
-  })
+  const notifications = pending.notifications
+    .filter(({ id }) => includeTest || id !== TEST_REMINDER_ID)
+    .map(({ id }) => ({ id }))
+  if (notifications.length) await LocalNotifications.cancel({ notifications })
 }
 
 const OVERDUE_BADGE_NOTIFICATION_ID = hashToInt32('overdue-tasks-badge')

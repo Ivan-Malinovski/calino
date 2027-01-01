@@ -80,7 +80,13 @@ test('does not replay a shown browser reminder after reload while catching up a 
 async function seedReminder(
   page: import('@playwright/test').Page,
   now: Date,
-  event: { id: string; title: string; startOffsetMs: number; minutesBefore: number }
+  event: {
+    id: string
+    title: string
+    startOffsetMs: number
+    minutesBefore: number
+    requestPermission?: boolean
+  }
 ): Promise<void> {
   const { clearState, STORAGE_KEYS } = await import('./fixtures/localstorage')
   await clearState(page)
@@ -108,7 +114,11 @@ async function seedReminder(
         )
       }
       class MockNotification {
-        static permission = 'granted'
+        static permission = event.requestPermission ? 'default' : 'granted'
+        static async requestPermission() {
+          this.permission = 'granted'
+          return this.permission
+        }
         constructor(title: string) {
           const shown = JSON.parse(sessionStorage.getItem('notifications') ?? '[]')
           sessionStorage.setItem('notifications', JSON.stringify([...shown, title]))
@@ -121,10 +131,11 @@ async function seedReminder(
   )
 }
 
-for (const route of ['calendar', 'settings', 'direct settings']) {
+for (const route of ['calendar', 'settings', 'direct settings', 'permission gain']) {
   test(`desktop tray shows a reminder exactly once from ${route}`, async ({ page }) => {
     await seedReminder(page, new Date('2026-09-23T12:00:00'), {
       id: 'tray',
+      requestPermission: route === 'permission gain',
       title: 'Tray reminder',
       startOffsetMs: 18 * 60_000,
       minutesBefore: 15,
@@ -133,7 +144,7 @@ for (const route of ['calendar', 'settings', 'direct settings']) {
       Object.assign(window, { __TAURI__: { core: { invoke: async () => undefined } } })
     })
     await page.goto(route === 'direct settings' ? '/settings' : '/month')
-    if (route === 'settings') {
+    if (route === 'settings' || route === 'permission gain') {
       await page.getByRole('button', { name: 'Settings', exact: true }).click()
     }
     if (route === 'calendar') {
@@ -142,15 +153,27 @@ for (const route of ['calendar', 'settings', 'direct settings']) {
       await expect(page.locator('[data-component="settings-page"]')).toBeVisible()
     }
     const notifications = () => page.evaluate(() => JSON.parse(sessionStorage.getItem('notifications') ?? '[]'))
+    const expected: string[] = []
     expect(await notifications()).toEqual([])
+    if (route === 'permission gain') {
+      await page.locator('[data-component="settings-nav-item"][data-tab="notifications"]').click()
+      const enabled = page.locator('[data-setting="desktop-notifications"] input')
+      await expect(enabled).toBeChecked()
+      await page.locator('[data-action="test-notification"]').click()
+      expected.push('Test Notification')
+      await expect.poll(notifications).toEqual(expected)
+      await expect(enabled).toBeChecked()
+      await page.locator('[data-component="settings-sidebar"] button').first().click()
+      await page.locator('.app').waitFor()
+    }
     await page.evaluate(() => {
       Object.defineProperty(document, 'hidden', { value: true })
       document.dispatchEvent(new Event('visibilitychange'))
     })
     await page.clock.runFor(4 * 60_000)
-    await expect.poll(notifications).toEqual(['Tray reminder'])
+    await expect.poll(notifications).toEqual([...expected, 'Tray reminder'])
     await page.clock.runFor(60_000)
-    expect(await notifications()).toEqual(['Tray reminder'])
+    expect(await notifications()).toEqual([...expected, 'Tray reminder'])
   })
 }
 
@@ -241,4 +264,62 @@ test('disabling reminders clears pending native notifications', async ({page}) =
     useSettingsStore.setState({enableDesktopNotifications:false})
   })
   await expect(page.locator('body')).toHaveAttribute('data-cancelled','123')
+})
+
+test('native Test survives the pending reconcile after enabling reminders', async ({ page }) => {
+  const { clearState } = await import('./fixtures/localstorage')
+  await clearState(page)
+  await page.clock.install()
+  await page.route('**/src/lib/nativeReminders.ts*', async (route) => {
+    const response = await route.fetch()
+    const body = (await response.text()).replace(
+      /import \{ LocalNotifications \} from [^;]+;/,
+      `const pending = new Set()
+       const LocalNotifications = {
+         checkPermissions: async () => ({display: 'granted'}),
+         registerActionTypes: async () => {}, addListener: async () => ({remove(){}}),
+         schedule: async ({notifications}) => {
+           for (const n of notifications) pending.add(n.id)
+           delete document.body.dataset.checked
+           document.body.dataset.delay = notifications[0].schedule.at - Date.now()
+           document.body.dataset.pending = pending.size
+         },
+         getPending: async () => {
+           document.body.dataset.checked = 'true'
+           return {notifications: [...pending].map(id => ({id}))}
+         },
+         cancel: async ({notifications}) => {
+           for (const n of notifications) pending.delete(n.id)
+           document.body.dataset.pending = pending.size
+         }
+       };`
+    )
+    await route.fulfill({ response, body })
+  })
+  await page.goto('/month')
+  await expect(page.locator('[data-component="calendar-grid"]').first()).toBeVisible()
+  // Keep the entire enable + Test interaction inside the 1.5 s debounce.
+  await page.clock.pauseAt(new Date((await page.evaluate(() => Date.now())) + 1000))
+  const enable = (enabled: boolean) =>
+    page.evaluate(async (enableDesktopNotifications) => {
+      const path = '/src/store/settingsStore.ts'
+      const { useSettingsStore } = await import(path)
+      useSettingsStore.setState({ enableDesktopNotifications })
+    }, enabled)
+  await enable(false)
+  await page.evaluate(() => {
+    Object.assign(Reflect.get(window, 'Capacitor'), { isNativePlatform: () => true })
+  })
+  await enable(true)
+  await page.evaluate(async () => {
+    const path = '/src/lib/nativeReminders.ts'
+    await (await import(path)).scheduleTestReminder()
+  })
+  const body = page.locator('body')
+  await expect(body).toHaveAttribute('data-delay', '6000')
+  await page.clock.runFor(2000)
+  await expect(body).toHaveAttribute('data-checked', 'true')
+  expect(await body.getAttribute('data-pending')).toBe('1')
+  await enable(false)
+  await expect(body).toHaveAttribute('data-pending', '0')
 })

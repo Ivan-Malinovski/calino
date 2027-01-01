@@ -6,6 +6,8 @@ import { useCalendarStore } from '@/store/calendarStore'
 import { useSettingsStore } from '@/store/settingsStore'
 import { withBase } from '@/lib/basePath'
 import {
+  NOTIFICATION_PERMISSION_CHANGE,
+  getNotificationPermission,
   showNotification,
   createNotificationId,
   getDueSnoozedReminders,
@@ -40,7 +42,7 @@ const CHECK_INTERVAL_MS = 60 * 1000
 // none at all once that first occurrence was in the past.
 const REMINDER_HORIZON_DAYS = 30
 // Coalesce reconciliation while a sync is streaming events in. Each
-// reconcile cancels and reschedules every pending OS notification, so running
+// reconcile cancels and reschedules pending event and task reminders, so running
 // it once per stored event turns a sync into hundreds of bridge round-trips.
 const RECONCILE_DEBOUNCE_MS = 1500
 // R5.1 — when the page is closed (laptop sleep, app backgrounded, etc.)
@@ -121,7 +123,9 @@ export function useNotifications(): void {
   // Keep this separate from event mutations. A sync while disabled must not
   // keep clearing the OS queue. Also clear stale alarms on a disabled launch.
   useEffect(() => {
-    if (Capacitor.isNativePlatform() && !enableNotifications) void cancelAllNativeReminders()
+    if (Capacitor.isNativePlatform() && !enableNotifications) {
+      void cancelAllNativeReminders({ includeTest: true })
+    }
   }, [enableNotifications])
 
   useEffect(() => {
@@ -137,7 +141,7 @@ export function useNotifications(): void {
       // With the mirror active the calendar provider alarms these events, so
       // scheduling our own would double-notify. Drop what we already queued
       // (this also covers the moment the mirror first becomes active) and
-      // leave the queue empty until it stops being active. The provider has no
+      // leave event alarms to the provider. The provider has no
       // task table, though, so task due reminders are still ours to schedule.
       if (providerOwnsReminders && taskDueReminders.length === 0) {
         await cancelAllNativeReminders()
@@ -181,10 +185,6 @@ export function useNotifications(): void {
     if (!enableNotifications) {
       // Stop checking but do NOT clear the map — preserve already-fired
       // reminders so they don't duplicate when re-enabled.
-      return
-    }
-
-    if (!('Notification' in window) || Notification.permission !== 'granted') {
       return
     }
 
@@ -307,8 +307,8 @@ export function useNotifications(): void {
     // The desktop owner can start hidden. Keep exactly one timer in the tray.
     // A normal browser tab can suspend this work until it becomes visible.
     let intervalId: ReturnType<typeof setInterval> | undefined
-    const handleVisibilityChange = (): void => {
-      if (document.hidden && !isDesktop) {
+    const refreshPolling = (): void => {
+      if (getNotificationPermission() !== 'granted' || (document.hidden && !isDesktop)) {
         clearInterval(intervalId)
         intervalId = undefined
       } else {
@@ -316,12 +316,14 @@ export function useNotifications(): void {
         intervalId ??= setInterval(poll, CHECK_INTERVAL_MS)
       }
     }
-    handleVisibilityChange()
-    document.addEventListener('visibilitychange', handleVisibilityChange)
+    refreshPolling()
+    window.addEventListener(NOTIFICATION_PERMISSION_CHANGE, refreshPolling)
+    document.addEventListener('visibilitychange', refreshPolling)
 
     return () => {
       clearInterval(intervalId)
-      document.removeEventListener('visibilitychange', handleVisibilityChange)
+      window.removeEventListener(NOTIFICATION_PERMISSION_CHANGE, refreshPolling)
+      document.removeEventListener('visibilitychange', refreshPolling)
     }
   }, [reminderEvents, enableNotifications])
 }
