@@ -16,6 +16,9 @@ const state = vi.hoisted(() => ({
   calendars: [] as CalDAVCalendar[],
   revision: 'r1',
   receiver: undefined as Promise<void> | undefined,
+  saveFails: false,
+  /** Runs while a password is being read, before it is handed over. */
+  lookup: undefined as (() => Promise<void> | undefined) | undefined,
 }))
 const disk = vi.hoisted(() => ({
   config: { origin: '', accounts: [] } as PushConfig,
@@ -32,7 +35,10 @@ vi.mock('../store', () => ({
     disk.config = { ...config, accounts: [...config.accounts] }
   },
   loadRecords: async () => [...disk.records.values()].map(copy),
-  saveRecord: async (record: PushRecord) => void disk.records.set(record.id, copy(record)),
+  saveRecord: async (record: PushRecord) => {
+    if (state.saveFails) throw new Error('secret quota detail')
+    disk.records.set(record.id, copy(record))
+  },
   deleteRecord: async (id: string) => void disk.records.delete(id),
   wipePushStorage: async () => {
     disk.config = { origin: '', accounts: [] }
@@ -60,12 +66,11 @@ vi.mock('../stream', () => ({
 vi.mock('@/features/caldav/hooks/syncAccess', () => ({ hasSyncAccess: () => state.writer }))
 vi.mock('@/features/caldav/hooks/useCalDAV', () => ({ currentAccountSync: () => undefined }))
 vi.mock('@/features/caldav/client/credentials', () => ({
-  getCredentialById: async (id: string) => ({
-    id,
-    username: 'user',
-    password: 'synthetic-' + state.revision,
-    serverUrl: 'https://dav.invalid/dav/',
-  }),
+  getCredentialById: async (id: string) => {
+    const password = 'synthetic-' + state.revision
+    await state.lookup?.()
+    return { id, username: 'user', password, serverUrl: 'https://dav.invalid/dav/' }
+  },
   credentialRevision: async () => state.revision,
 }))
 vi.mock('@/features/caldav/sync/accountStorage', () => ({
@@ -155,7 +160,22 @@ function hold(method: string, handler: Handler = dav) {
   return open
 }
 
+/** Holds the nth password lookup from now on until the returned function is called. */
+function holdLookup(nth = 1) {
+  const { open, opened } = gate()
+  let count = 0
+  state.lookup = () => (++count === nth ? opened : undefined)
+  return { release: open, reached: () => vi.waitFor(() => expect(count).toBe(nth)) }
+}
+
 const requests = vi.fn(dav)
+/** Addresses deleted while a restart would still have counted them as registered. */
+const unsafe: string[] = []
+const network: Handler = (url, init) => {
+  const active = [...disk.records.values()].flatMap((r) => r.registrations.map((x) => x.active))
+  if (init.method === 'DELETE' && active.includes(url)) unsafe.push(url)
+  return requests(url, init)
+}
 const order = () => requests.mock.calls.map(([, init]) => init.method)
 const sent = (method: string) => requests.mock.calls.filter(([, init]) => init.method === method)
 const saved = () =>
@@ -182,8 +202,15 @@ beforeEach(() => {
   vi.useFakeTimers()
   vi.setSystemTime(new Date('2026-12-01T00:00:00Z'))
   requests.mockReset().mockImplementation(dav)
-  vi.stubGlobal('fetch', requests)
-  Object.assign(state, { writer: true, revision: 'r1', receiver: undefined })
+  vi.stubGlobal('fetch', network)
+  unsafe.length = 0
+  Object.assign(state, {
+    writer: true,
+    revision: 'r1',
+    receiver: undefined,
+    saveFails: false,
+    lookup: undefined,
+  })
   state.accounts = [
     {
       id: 'a',
@@ -213,6 +240,7 @@ afterEach(async () => {
   await settle()
   vi.useRealTimers()
   vi.unstubAllGlobals()
+  expect(unsafe).toEqual([])
 })
 async function restart() {
   dispose()
@@ -517,6 +545,231 @@ it('a tab that does not edit sends nothing on retry', async () => {
   await handlers().retry()
   await settle()
   expect(requests).not.toHaveBeenCalled()
+})
+
+/* 5. Nothing is sent once its reason is gone, however long the password took */
+
+it.each([
+  ['OPTIONS', 1],
+  ['PROPFIND', 2],
+  ['POST', 3],
+])('a reset stops a %s that is still reading the password', async (method, nth) => {
+  // Were it sent, nobody would learn the address of what it creates.
+  requests.mockImplementation(
+    only('POST', async (url, init) => {
+      await dav(url, init)
+      throw new TypeError('lost reply')
+    })
+  )
+  const { release, reached } = holdLookup(nth)
+  await enable('a')
+  await reached()
+  expect(sent(method)).toHaveLength(0)
+  const reset = resetPush()
+  await settle(20100)
+  await reset
+  expect(disk).toMatchObject(empty)
+  requests.mockClear()
+  release()
+  await settle(2 * HOUR)
+  expect(requests).not.toHaveBeenCalled()
+  expect(live.size).toBe(0)
+  expect(disk).toMatchObject(empty)
+})
+
+it.each(['off', 'handover', 'account edit', 'new password'])(
+  'does not register after: %s, while the password was being read',
+  async (change) => {
+    const { release, reached } = holdLookup(3)
+    await enable('a')
+    await reached()
+    let done: Promise<unknown> = Promise.resolve()
+    const { username } = state.accounts[0]
+    if (change === 'off') done = enable()
+    if (change === 'handover') {
+      state.writer = false
+      handlers().stop()
+    }
+    if (change === 'account edit') state.accounts[0].username = 'other'
+    if (change === 'new password') state.revision = 'r2'
+    await settle()
+    release()
+    await settle()
+    await done
+    expect(sent('POST')).toEqual([])
+    // Back to normal, it registers exactly once.
+    state.accounts[0].username = username
+    state.writer = true
+    await restart()
+    if (change === 'off') await enable('a')
+    await settle(HOUR + 2 * MINUTE)
+    await listening()
+    expect(live.size).toBeGreaterThan(0)
+    expect(sent('POST').length).toBeLessThanOrEqual(2)
+  }
+)
+
+it.each(['off', 'deselected', 'retry'])(
+  'a reset stops a removal that is still reading the password (%s)',
+  async (reason) => {
+    state.calendars = [calendar('work'), calendar('tasks')]
+    await enable('a')
+    await listening(2)
+    if (reason === 'retry') {
+      requests.mockImplementation(refuseRemovals)
+      select('work')
+      await vi.waitFor(() => expect(unresolved()).toHaveLength(1))
+      requests.mockImplementation(dav)
+    }
+    requests.mockClear()
+    // Every lookup, as two removals may run side by side.
+    const { open: release, opened } = gate()
+    let lookups = 0
+    state.lookup = () => {
+      lookups++
+      return opened
+    }
+    if (reason === 'off') void enable()
+    if (reason === 'deselected') select('work')
+    if (reason === 'retry') void handlers().retry()
+    await vi.waitFor(() => expect(lookups).toBeGreaterThan(0))
+    const reset = resetPush()
+    await settle(20100)
+    await reset
+    release()
+    await settle(5000)
+    expect(requests).not.toHaveBeenCalled()
+    expect(disk).toMatchObject(empty)
+  }
+)
+
+it('does not register a calendar deselected while the password was being read', async () => {
+  await enable('a')
+  await listening()
+  const { release, reached } = holdLookup(3)
+  select('work', 'tasks')
+  await reached()
+  select('work')
+  await settle()
+  release()
+  await settle(MINUTE)
+  expect(sent('POST')).toHaveLength(1)
+  expect(live.size).toBe(1)
+  select('work', 'tasks')
+  await listening(2)
+  expect(sent('POST')).toHaveLength(2)
+})
+
+it('uses no changed password to remove a registration answered after a reset', async () => {
+  const release = hold('POST')
+  void enable('a')
+  await vi.waitFor(() => expect(sent('POST')).toHaveLength(1))
+  const reset = resetPush()
+  await settle(20100)
+  await reset
+  state.revision = 'r2'
+  release()
+  await settle(5000)
+  expect(sent('DELETE')).toEqual([])
+  expect(disk).toMatchObject(empty)
+})
+
+it('a removal does not outlive a handover while the password is read', async () => {
+  state.calendars = [calendar('work'), calendar('tasks')]
+  await enable('a')
+  await listening(2)
+  const { release, reached } = holdLookup()
+  select('work')
+  await reached()
+  state.writer = false
+  handlers().stop()
+  release()
+  await settle()
+  expect(sent('DELETE')).toEqual([])
+  state.writer = true
+  await restart()
+  await vi.waitFor(() => expect(live.size).toBe(1))
+  await listening()
+  expect(sent('POST')).toHaveLength(2)
+})
+
+/* 6. Saved as not in use before every DELETE (see also `unsafe`) */
+
+it('does not remove a calendar that is still saved as registered', async () => {
+  state.calendars = [calendar('work'), calendar('tasks')]
+  await enable('a')
+  await listening(2)
+  await settle()
+  state.saveFails = true
+  select('work')
+  await vi.waitFor(() => expect(usePushControl.getState().storageFailed).toBe(true))
+  expect(sent('DELETE')).toHaveLength(0)
+  await handlers().retry()
+  await settle(5 * MINUTE)
+  expect(sent('DELETE')).toHaveLength(0)
+  state.saveFails = false
+  state.calendars = [calendar('work'), calendar('tasks')]
+  await restart()
+  await listening(2)
+  expect(live.size).toBe(2)
+  expect(sent('POST')).toHaveLength(2)
+})
+
+it('saves again before a retried removal, whose answer may be lost', async () => {
+  state.calendars = [calendar('work'), calendar('tasks')]
+  await enable('a')
+  await listening(2)
+  await settle()
+  state.saveFails = true
+  select('work')
+  await vi.waitFor(() => expect(usePushControl.getState().storageFailed).toBe(true))
+  state.saveFails = false
+  requests.mockImplementation(loseRemovals)
+  await handlers().retry()
+  expect(sent('DELETE')).toHaveLength(1)
+  expect(live.size).toBe(1)
+  requests.mockImplementation(dav)
+  state.calendars = [calendar('work'), calendar('tasks')]
+  await restart()
+  await listening(2)
+  expect(live.size).toBe(2)
+  expect(sent('POST')).toHaveLength(3)
+})
+
+it('turning off removes nothing until that is saved', async () => {
+  await enable('a')
+  await listening()
+  state.saveFails = true
+  await enable().catch(() => {})
+  await handlers()
+    .retry()
+    .catch(() => {})
+  expect(sent('DELETE')).toHaveLength(0)
+  state.saveFails = false
+  await handlers().retry()
+  expect(sent('DELETE')).toHaveLength(1)
+  expect(live.size).toBe(0)
+  expect(disk.records.size).toBe(0)
+})
+
+it('keeps the replaced address until its successor is saved', async () => {
+  await enable('a')
+  await listening()
+  requests.mockImplementation(
+    only('POST', async (url, init) => {
+      state.saveFails = true
+      return dav(url, init)
+    })
+  )
+  await settle(50 * MINUTE)
+  expect(sent('POST')).toHaveLength(2)
+  expect(sent('DELETE')).toHaveLength(0)
+  expect(live.size).toBe(2)
+  state.saveFails = false
+  await settle(2 * MINUTE)
+  expect([...live]).toEqual(['https://dav.invalid/push_subscription/2'])
+  expect([...saved()]).toEqual(['push_subscription/2'])
+  expect(sent('POST')).toHaveLength(2)
 })
 
 it('replaces registrations saved by an earlier version instead of trusting them', async () => {

@@ -112,13 +112,14 @@ async function scopeOf(account: CalDAVAccount): Promise<Scope | undefined> {
   return { credentialId, username, serverUrl, proxyUrl: account.proxyUrl || undefined, revision }
 }
 
-function client({ accountId, scope }: PushRecord) {
-  return davClient(scope, async () => {
-    const valid = () => {
-      const account = getAccountById(accountId)
-      return hasSyncAccess() && !!account && matches(account, scope)
-    }
-    if (!valid() || (await credentialRevision(scope.credentialId)) !== scope.revision)
+function client(record: PushRecord) {
+  const { accountId, scope } = record
+  const valid = () => {
+    const account = getAccountById(accountId)
+    return hasSyncAccess() && !!account && matches(account, scope)
+  }
+  const authorize = async () => {
+    if ((await credentialRevision(scope.credentialId)) !== scope.revision)
       throw new PushError('stale')
     const credential = await getCredentialById(scope.credentialId)
     // An edit could have landed while the password was being decrypted.
@@ -126,12 +127,12 @@ function client({ accountId, scope }: PushRecord) {
       !credential ||
       credential.username !== scope.username ||
       new URL(credential.serverUrl).origin !== new URL(scope.serverUrl).origin ||
-      (await credentialRevision(scope.credentialId)) !== scope.revision ||
-      !valid()
+      (await credentialRevision(scope.credentialId)) !== scope.revision
     )
       throw new PushError('stale')
     return credential
-  })
+  }
+  return davClient(scope, authorize, valid, () => records.includes(record))
 }
 
 async function persist(record: PushRecord) {
@@ -241,15 +242,22 @@ function open(record: PushRecord, collections: string[]) {
   sessions.set(accountId, session)
 }
 
+/** Like `Promise.all`, but a failure does not leave the rest running unattended. */
+async function all<T>(tasks: Promise<T>[]): Promise<T[]> {
+  await Promise.allSettled(tasks)
+  return Promise.all(tasks)
+}
+
 async function cleanup(force = false) {
-  await Promise.all(
+  await all(
     records.map(async (record) => {
       if (!record.retired) return
       const dav = client(record)
+      const save = () => persist(record)
       await trackTabWork(
         (async () => {
-          const changed = await Promise.all(
-            record.registrations.map((entry) => removeLeftovers(entry, dav, force))
+          const changed = await all(
+            record.registrations.map((entry) => removeLeftovers(entry, dav, save, force))
           )
           // A reset came first. Even a delete would create the database again.
           if (!records.includes(record)) return

@@ -76,9 +76,24 @@ async function xml(response: Response) {
 /**
  * `authorize` reads and checks the credential again for every request, and
  * throws if the account no longer matches `scope`. Nothing here keeps it.
+ *
+ * That takes time, in which the reason for a request can disappear. So every
+ * request has an `allowed`, asked again in the same step that sends it. `stale`
+ * therefore always means that nothing was sent.
  */
-export function davClient(scope: Scope, authorize: () => Promise<CalDAVCredentials>) {
-  async function request(method: string, url: string, body?: string) {
+export function davClient(
+  scope: Scope,
+  authorize: () => Promise<CalDAVCredentials>,
+  /** The account still matches `scope` and this tab may use its credentials. */
+  valid: () => boolean,
+  /** This device still keeps the record that the requests are for. */
+  recorded: () => boolean
+) {
+  async function request(method: string, url: string, allowed: () => boolean, body?: string) {
+    const check = () => {
+      if (!valid() || !allowed()) throw new PushError('stale')
+    }
+    check()
     const credential = await authorize()
     if (Object.keys(credential.customHeaders ?? {}).length) throw new PushError('unsupported')
     const options = {
@@ -95,9 +110,12 @@ export function davClient(scope: Scope, authorize: () => Promise<CalDAVCredentia
         ...(method === 'PROPFIND' ? { Depth: '0' } : {}),
       },
     }
+    const target = scope.proxyUrl ? buildProxyUrl(scope.proxyUrl, url) : url
+    // Nothing may come between this and the request.
+    check()
     let response: Response
     try {
-      response = await fetch(scope.proxyUrl ? buildProxyUrl(scope.proxyUrl, url) : url, options)
+      response = await fetch(target, options)
     } catch {
       // A browser reports a CORS refusal and a lost connection the same way.
       throw new PushError('davBlocked')
@@ -114,9 +132,18 @@ export function davClient(scope: Scope, authorize: () => Promise<CalDAVCredentia
     if (!response.ok) throw new PushError('unsupported')
   }
 
+  async function remove(collection: string, location: string, allowed: () => boolean) {
+    // Stored data decides where a DELETE goes, so check it like a response.
+    const url = registrationUrl(collection, location)
+    if (new URL(url).origin !== new URL(scope.serverUrl).origin) throw new PushError('stale')
+    const result = await request('DELETE', url, allowed)
+    if (![404, 410].includes(result.status)) check(result)
+  }
+
   return {
-    async discover(collection: string) {
-      const options = await request('OPTIONS', collection)
+    async discover(collection: string, active: () => boolean) {
+      const allowed = () => recorded() && active()
+      const options = await request('OPTIONS', collection, allowed)
       check(options)
       const capabilities = options.headers.get('DAV')
       // Without CORS exposure a browser cannot read this header. The push
@@ -127,7 +154,7 @@ export function davClient(scope: Scope, authorize: () => Promise<CalDAVCredentia
           : !capabilities.split(',').some((t) => t.trim() === 'webdav-push')
       )
         throw new PushError('unsupported')
-      const result = await request('PROPFIND', collection, properties)
+      const result = await request('PROPFIND', collection, allowed, properties)
       check(result)
       try {
         if (result.status !== 207) throw new Error('Missing properties')
@@ -138,12 +165,17 @@ export function davClient(scope: Scope, authorize: () => Promise<CalDAVCredentia
     },
 
     /** Any error except `uncertain` means that the server created nothing. */
-    async register(collection: string, endpoint: string, receiver: Receiver) {
+    async register(
+      collection: string,
+      endpoint: string,
+      receiver: Receiver,
+      active: () => boolean
+    ) {
       const requested = Date.now() + LIFETIME
       const body = registrationBody(endpoint, receiver, requested)
       let result: Response
       try {
-        result = await request('POST', collection, body)
+        result = await request('POST', collection, () => recorded() && active(), body)
       } catch (error) {
         if (error instanceof PushError && error.code !== 'davBlocked') throw error
         throw new PushError('uncertain')
@@ -165,13 +197,13 @@ export function davClient(scope: Scope, authorize: () => Promise<CalDAVCredentia
       }
     },
 
-    async remove(collection: string, location: string) {
-      // Stored data decides where a DELETE goes, so check it like a response.
-      const url = registrationUrl(collection, location)
-      if (new URL(url).origin !== new URL(scope.serverUrl).origin) throw new PushError('stale')
-      const result = await request('DELETE', url)
-      if (![404, 410].includes(result.status)) check(result)
-    },
+    remove: (collection: string, location: string) => remove(collection, location, recorded),
+
+    /**
+     * Only for an address that the server returned after a reset had removed the
+     * record. Nothing else would ever remove it. The credentials must still match.
+     */
+    discard: (collection: string, location: string) => remove(collection, location, () => true),
   }
 }
 export type DavClient = ReturnType<typeof davClient>

@@ -79,7 +79,7 @@ export const leftovers = ({ locations, active }: Registration) =>
   locations.filter((location) => location !== active)
 export const removalFailed = (registration: Registration) => removals.has(registration)
 
-/** To be saved before the first DELETE: its answer may never arrive. */
+/** In memory. `removeLeftovers` saves it before it sends anything. */
 export function demote(registration: Registration): boolean {
   if (!registration.active) return false
   registration.active = undefined
@@ -90,20 +90,26 @@ export function demote(registration: Registration): boolean {
 /**
  * Removes what is not in use. What cannot be removed stays listed until its own
  * expiry. Returns whether there is anything to save or show.
+ *
+ * Saves before every attempt, as an earlier save may have failed. A DELETE can
+ * succeed without an answer, so a restart must never find its address in use.
  */
 export async function removeLeftovers(
   registration: Registration,
   dav: DavClient,
+  save: () => Promise<void>,
   force = false
 ): Promise<boolean> {
   const list = leftovers(registration)
   if (!list.length) return false
   const failed = removals.get(registration)
   const due = force || !failed || failed.next <= Date.now()
+  const remaining = new Set(list.filter((l) => registration.ends[l] + SKEW >= Date.now()))
+  if (due && remaining.size) await save()
   const gone = new Set<string>()
   await Promise.all(
     list.map(async (location) => {
-      if (registration.ends[location] + SKEW >= Date.now()) {
+      if (remaining.has(location)) {
         if (!due) return
         try {
           await dav.remove(registration.collection, location)
@@ -200,12 +206,12 @@ export function startSession(options: Options) {
       throw error
     }
     try {
-      // Stopped or reset while saving: nothing has been sent yet.
-      if (!active()) throw new PushError('stale')
+      // Throws `stale` if stopped, reset or deselected before the request is sent.
       const { location, expires, confirmed } = await dav.register(
         collection,
         record.endpoint,
-        receiver
+        receiver,
+        () => active() && wanted.includes(collection)
       )
       registration.pending = undefined
       registration.locations = [...registration.locations.filter((l) => l !== location), location]
@@ -222,11 +228,11 @@ export function startSession(options: Options) {
       } catch (error) {
         // A reset came first and nothing will remember this address.
         if (issueOf(error, 'storage') === 'stale')
-          await dav.remove(collection, location).catch(() => {})
+          await dav.discard(collection, location).catch(() => {})
         throw error
       }
       // Some servers create a new resource on every renewal.
-      if (await removeLeftovers(registration, dav)) await persist()
+      if (await removeLeftovers(registration, dav, persist)) await persist()
       // Never rely on a lifetime the server did not confirm.
       if (!confirmed) throw new PushError('rejected')
     } catch (error) {
@@ -249,8 +255,8 @@ export function startSession(options: Options) {
       if (!unwanted && !leftovers(registration).length) continue
       await work(
         (async () => {
-          if (unwanted && demote(registration)) await persist()
-          let changed = await removeLeftovers(registration, dav, now)
+          if (unwanted) demote(registration)
+          let changed = await removeLeftovers(registration, dav, persist, now)
           if (unwanted && !unresolved(registration)) {
             record.registrations = record.registrations.filter((r) => r !== registration)
             changed = true
@@ -263,7 +269,7 @@ export function startSession(options: Options) {
       if (!isDue(collection) || topics.has(collection)) continue
       if (!active()) return
       try {
-        topics.set(collection, await work(dav.discover(collection)))
+        topics.set(collection, await work(dav.discover(collection, active)))
       } catch (error) {
         davIssue = issueOf(error, 'davBlocked')
         // These would fail the same way for every other calendar.
@@ -286,7 +292,8 @@ export function startSession(options: Options) {
         refused.delete(collection)
       } catch (error) {
         davIssue = issueOf(error, 'storage')
-        if (davIssue !== 'uncertain') {
+        // Never sent. A calendar that is selected again need not wait for that.
+        if (davIssue !== 'uncertain' && davIssue !== 'stale') {
           const tries = refused.get(collection)?.tries ?? 0
           // A minute while the current one still lasts, so it can be replaced in time.
           const next = backoff(isLive(find(collection)) ? 60000 : 900000, tries)
