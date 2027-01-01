@@ -122,6 +122,10 @@ const inFlightDeletes = new Set<string>()
 // promise instead of starting a second run.
 const inFlightSyncs = new Map<string, Promise<void>>()
 
+// Accounts whose last sync got a 401. Any later sync without one clears it.
+const rejectedSignIns = new Set<string>()
+export const wasSignInRejected = (accountId: string): boolean => rejectedSignIns.has(accountId)
+
 const rollingWriteQueues = new Map<string, Promise<unknown>>()
 
 function enqueueRollingWrite<T>(key: string, task: () => Promise<T>): Promise<T> {
@@ -2236,9 +2240,21 @@ export function useCalDAVInstance(): UseCalDAVReturn {
       if (!isWriter()) return Promise.resolve()
       const existing = inFlightSyncs.get(accountId)
       if (existing) return existing
-      const run = trackTabWork(runSyncAccount(accountId)).finally(() => {
-        inFlightSyncs.delete(accountId)
-      })
+      const run = trackTabWork(runSyncAccount(accountId))
+        .then(
+          () => {
+            rejectedSignIns.delete(accountId)
+          },
+          (error: unknown) => {
+            // Not classifySyncError: it reports one forbidden calendar ahead of a 401.
+            if (/\b401\b|unauthorized/i.test(String(error))) rejectedSignIns.add(accountId)
+            else rejectedSignIns.delete(accountId)
+            throw error
+          }
+        )
+        .finally(() => {
+          inFlightSyncs.delete(accountId)
+        })
       inFlightSyncs.set(accountId, run)
       return run
     },

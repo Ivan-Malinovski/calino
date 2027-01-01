@@ -629,7 +629,14 @@
     "confirmRemoveSubscription": "이 캘린더 구독을 제거할까요? 이 기기에 저장된 해당 구독의 일정도 함께 삭제돼요.",
     "confirmRemoveAccount": "이 계정을 제거할까요? 캘린더 데이터는 이 기기에 그대로 보존돼요.",
     "credentialsNotFound": "인증 정보를 찾을 수 없어요",
-    "accountProtocol": "계정 프로토콜"
+    "accountProtocol": "계정 프로토콜",
+    "autoSync": {
+      "label": "자동 동기화",
+      "desc": "Calino가 열려 있는 동안 계정에서 변경 사항을 가져오는 주기입니다. 이 기기에만 적용됩니다.",
+      "ariaLabel": "자동 동기화",
+      "off": "끔",
+      "minutes": "{{minutes}}분마다"
+    }
   },
   "data": {
     "webmcp": {

@@ -629,7 +629,14 @@
     "confirmRemoveSubscription": "Dit agenda-abonnement verwijderen? De gebeurtenissen worden lokaal verwijderd.",
     "confirmRemoveAccount": "Weet je zeker dat je dit account wilt verwijderen? De agendagegevens blijven lokaal bewaard.",
     "credentialsNotFound": "Aanmeldgegevens niet gevonden",
-    "accountProtocol": "Accountprotocol"
+    "accountProtocol": "Accountprotocol",
+    "autoSync": {
+      "label": "Automatische synchronisatie",
+      "desc": "Hoe vaak wijzigingen uit je accounts worden opgehaald terwijl Calino open is. Geldt alleen voor dit apparaat.",
+      "ariaLabel": "Automatische synchronisatie",
+      "off": "Uit",
+      "minutes": "Elke {{minutes}} minuten"
+    }
   },
   "data": {
     "webmcp": {

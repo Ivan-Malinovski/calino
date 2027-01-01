@@ -629,7 +629,14 @@
     "confirmRemoveSubscription": "¿Quieres eliminar esta suscripción al calendario? También se eliminarán del dispositivo los eventos suscritos.",
     "confirmRemoveAccount": "¿Seguro que quieres eliminar esta cuenta? Los datos del calendario se conservarán en el dispositivo.",
     "credentialsNotFound": "Credenciales no encontradas",
-    "accountProtocol": "Protocolo de la cuenta"
+    "accountProtocol": "Protocolo de la cuenta",
+    "autoSync": {
+      "label": "Sincronización automática",
+      "desc": "Con qué frecuencia se obtienen los cambios de tus cuentas mientras Calino está abierto. Solo se aplica a este dispositivo.",
+      "ariaLabel": "Sincronización automática",
+      "off": "Desactivada",
+      "minutes": "Cada {{minutes}} minutos"
+    }
   },
   "data": {
     "webmcp": {

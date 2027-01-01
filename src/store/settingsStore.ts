@@ -193,6 +193,7 @@ const DEFAULT_SETTINGS: UserSettings = {
   enableSoundAlerts: false,
   enableHaptics: false,
   conflictResolution: 'server-wins',
+  autoSyncMinutes: 5,
   compactRecurringEvents: true,
   compressPastWeeks: true,
   // 0 = Auto: the week rows and the day-cell height decide. See

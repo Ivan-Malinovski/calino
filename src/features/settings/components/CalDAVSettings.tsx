@@ -16,7 +16,10 @@ import { SubscribeCalendarModal } from '@/features/calendar/components/Subscribe
 import { useWebcalSubscriptions } from '@/features/webcal/hooks/useWebcalSubscriptions'
 import type { WebcalSubscription } from '@/features/webcal/types'
 import { useConfigStore } from '@/store/configStore'
+import { useSettingsStore } from '@/store/settingsStore'
 import styles from './Settings.module.css'
+
+const AUTO_SYNC_MINUTES = [0, 5, 15, 30, 60]
 
 interface TestState {
   status: 'testing' | 'ok' | 'error'
@@ -29,6 +32,8 @@ export function CalDAVSettings({ searchControl }: { searchControl?: JSX.Element 
   const plaintext = useConfigStore((state) => state.config?.credentialMode === 'plaintext')
   const runtimeSignIn = useConfigStore((state) => state.runtimeSignIn)
   const setRuntimeSignInOpen = useConfigStore((state) => state.setRuntimeSignInOpen)
+  const autoSyncMinutes = useSettingsStore((state) => state.autoSyncMinutes)
+  const updateSettings = useSettingsStore((state) => state.updateSettings)
   const [isAddingAccount, setIsAddingAccount] = useState(false)
   const [editingAccount, setEditingAccount] = useState<CalDAVAccount | null>(null)
   // Keyed by account id so testing one account never shows a spinner on another.
@@ -312,6 +317,31 @@ export function CalDAVSettings({ searchControl }: { searchControl?: JSX.Element 
           </svg>
           {t('caldav.addAccount')}
         </button>
+        <div
+          className={styles.row}
+          data-component="setting-row"
+          data-setting="auto-sync"
+          data-value={autoSyncMinutes}
+        >
+          <div className={styles.rowInfo}>
+            <div className={styles.rowLabel}>{t('caldav.autoSync.label')}</div>
+            <div className={styles.rowDesc}>{t('caldav.autoSync.desc')}</div>
+          </div>
+          <div className={styles.rowControl}>
+            <select
+              className={styles.select}
+              value={autoSyncMinutes}
+              aria-label={t('caldav.autoSync.ariaLabel')}
+              onChange={(e) => updateSettings({ autoSyncMinutes: Number(e.target.value) })}
+            >
+              {AUTO_SYNC_MINUTES.map((minutes) => (
+                <option key={minutes} value={minutes}>
+                  {minutes ? t('caldav.autoSync.minutes', { minutes }) : t('caldav.autoSync.off')}
+                </option>
+              ))}
+            </select>
+          </div>
+        </div>
       </div>
 
       <div className={styles.group} data-component="webcal-subscriptions">

@@ -629,7 +629,14 @@
     "confirmRemoveSubscription": "Vil du fjerne dette kalenderabonnement? Dets begivenheder slettes lokalt.",
     "confirmRemoveAccount": "Er du sikker på, at du vil fjerne denne konto? Kalenderdata bevares lokalt.",
     "credentialsNotFound": "Loginoplysninger blev ikke fundet",
-    "accountProtocol": "Kontoprotokol"
+    "accountProtocol": "Kontoprotokol",
+    "autoSync": {
+      "label": "Automatisk synkronisering",
+      "desc": "Hvor ofte ændringer hentes fra dine konti, mens Calino er åben. Gælder kun denne enhed.",
+      "ariaLabel": "Automatisk synkronisering",
+      "off": "Fra",
+      "minutes": "Hvert {{minutes}}. minut"
+    }
   },
   "data": {
     "webmcp": {

@@ -48,6 +48,7 @@ import { MasterPasswordPrompt } from './features/settings/components/MasterPassw
 import { useConfigStore } from './store/configStore'
 import { ThemeProvider } from './components/ThemeProvider'
 import { CalDAVProvider } from './features/caldav/hooks/CalDAVProvider'
+import { useAutoSync } from './features/caldav/hooks/useAutoSync'
 import { useCalDAV } from './features/caldav/hooks/useCalDAV'
 import { openEventDeepLink } from './lib/deepLink'
 import { useAIPhotoImport } from './features/aiVision/useAIPhotoImport'
@@ -991,6 +992,12 @@ function GitHubPagesRedirect(): null {
 
 const DisplayAgenda = lazy(() => import('./features/calendar/components/DisplayAgenda'))
 
+// Needs the provider above it, and the display has its own refresh timer.
+function AutoSync(): null {
+  useAutoSync()
+  return null
+}
+
 // Keep the interactive calendar (including its shortcuts, dialogs and integrations)
 // unmounted on a display. The URL changes presentation only.
 function CalendarSurface({ children }: { children: React.ReactNode }): JSX.Element | null {
@@ -1016,6 +1023,7 @@ function CalendarSurface({ children }: { children: React.ReactNode }): JSX.Eleme
   }
   return (
     <CalDAVProvider>
+      <AutoSync />
       {children}
       {!Capacitor.isNativePlatform() && !setup && <CookieConsent />}
     </CalDAVProvider>

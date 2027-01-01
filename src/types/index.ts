@@ -495,6 +495,8 @@ export interface UserSettings {
   enableSoundAlerts: boolean
   enableHaptics: boolean
   conflictResolution: 'server-wins' | 'local-wins' | 'ask'
+  /** Minutes between automatic fetches on this device. 0 is "Off". */
+  autoSyncMinutes: number
   compactRecurringEvents: boolean
   compressPastWeeks: boolean
   monthViewEventLimit: number

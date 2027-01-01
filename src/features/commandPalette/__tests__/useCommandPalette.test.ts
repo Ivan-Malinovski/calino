@@ -152,6 +152,7 @@ vi.mock('@/store/settingsStore', () => ({
       enableSoundAlerts: false,
       enableHaptics: true,
       conflictResolution: 'local-wins',
+      autoSyncMinutes: 5,
       compactRecurringEvents: false,
       compressPastWeeks: false,
       hasCompletedOnboarding: false,

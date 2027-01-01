@@ -629,7 +629,14 @@
     "confirmRemoveSubscription": "Remove this calendar subscription? Its events will be deleted locally.",
     "confirmRemoveAccount": "Are you sure you want to remove this account? Calendar data will be preserved locally.",
     "credentialsNotFound": "Credentials not found",
-    "accountProtocol": "Account protocol"
+    "accountProtocol": "Account protocol",
+    "autoSync": {
+      "label": "Automatic Sync",
+      "desc": "How often to fetch changes from your accounts while Calino is open. Applies only to this device.",
+      "ariaLabel": "Automatic sync",
+      "off": "Off",
+      "minutes": "Every {{minutes}} minutes"
+    }
   },
   "data": {
     "webmcp": {
