@@ -1,3 +1,4 @@
+import { hasSyncAccess } from './syncAccess'
 import { useProvisioning } from '@/hooks/useProvisioning'
 import {
   contactSyncs,
@@ -1573,7 +1574,7 @@ export function useCalDAVInstance(): UseCalDAVReturn {
   }, [])
 
   const runSyncAccount = useCallback(
-    async (accountId: string): Promise<void> => {
+    async (accountId: string, notify: () => boolean): Promise<void> => {
       const account = storage.getAccountById(accountId)
       if (!account) {
         return
@@ -2124,13 +2125,13 @@ export function useCalDAVInstance(): UseCalDAVReturn {
 
         // Check for broken events after sync and notify
         const brokenEventsAfterSync = useCalendarStore.getState().brokenEvents
-        if (brokenEventsAfterSync.length > 0) {
+        if (brokenEventsAfterSync.length > 0 && notify()) {
           showBrokenEventsNotification(brokenEventsAfterSync.length)
         }
 
         // Surface any duplicate-UID data issues detected during the sync (#22)
         const duplicateIssuesAfterSync = useCalendarStore.getState().duplicateUidIssues
-        if (duplicateIssuesAfterSync.length > 0) {
+        if (duplicateIssuesAfterSync.length > 0 && notify()) {
           showDuplicateUidNotification(duplicateIssuesAfterSync.length)
         }
 
@@ -2237,11 +2238,11 @@ export function useCalDAVInstance(): UseCalDAVReturn {
   )
 
   const syncAccount = useCallback(
-    (accountId: string): Promise<void> => {
+    (accountId: string, notify: () => boolean = () => true): Promise<void> => {
       if (!isWriter()) return Promise.resolve()
       const existing = inFlightSyncs.get(accountId)
       if (existing) return existing
-      const run = trackTabWork(runSyncAccount(accountId)).finally(() => {
+      const run = trackTabWork(runSyncAccount(accountId, notify)).finally(() => {
         inFlightSyncs.delete(accountId)
       })
       inFlightSyncs.set(accountId, run)
@@ -2596,35 +2597,58 @@ export function useCalDAVInstance(): UseCalDAVReturn {
     void start()
   }, [start, isUnlocked, hasPreconfiguredAccounts, writer])
 
-  // Share the entire sequence, including gaps between accounts, across startup,
-  // display, manual and desktop refreshes. Per-account deduplication alone can
-  // restart the first account while a slower second one is still running.
-  const sweep = useRef<Promise<void> | null>(null)
+  // Each caller owns its scope and cancellation. Iterate the live queue so a
+  // manual request can finish a stopped timer's work without replaying accounts.
+  type Request = { ids: string[]; active?: () => boolean }
+  type Sweep = { requests: Request[]; results: Map<string, string | null>; done: Promise<void> }
+  const sweep = useRef<Sweep | null>(null)
   const syncAll = useCallback(
     (options?: { active?: () => boolean; accountIds?: string[] }): Promise<void> => {
-      if (sweep.current) return sweep.current
-      const run = async () => {
-        // One account failing must not prevent the rest from syncing: runSyncAccount
-        // reports failures through syncState and rethrows, so catch here, keep
-        // going, and surface a combined error only after every account had a turn.
-        const errors: string[] = []
-        for (const id of options?.accountIds ?? accounts.map((account) => account.id)) {
-          if (!isWriter() || (options?.active && !options.active())) break
+      const ids = options?.accountIds ?? accounts.map((account) => account.id)
+      const request = { ids, active: options?.active }
+      let start!: (work: Promise<void>) => void
+      const current: Sweep = sweep.current ?? {
+        requests: [],
+        results: new Map(),
+        // Publish the completion promise before syncAccount updates subscribers.
+        done: trackTabWork(
+          new Promise<void>((resolve) => {
+            start = resolve
+          })
+        ),
+      }
+      current.requests.push(request)
+      if (!sweep.current) {
+        sweep.current = current
+        const run = async () => {
           try {
-            await syncAccount(id)
-          } catch (err) {
-            console.warn(`[CalDAV] Sync failed for account ${id}:`, err)
-            errors.push(err instanceof Error ? err.message : String(err))
+            for (const pending of current.requests) {
+              for (const id of pending.ids) {
+                if (current.results.has(id)) continue
+                if (!hasSyncAccess() || (pending.active && !pending.active())) break
+                // Only timer requests have an activity predicate. Keep persistent
+                // issue summaries quiet unless an interactive caller joins.
+                const notify = () => current.requests.some((r) => !r.active && r.ids.includes(id))
+                try {
+                  await syncAccount(id, notify)
+                  current.results.set(id, null)
+                } catch (err) {
+                  console.warn(`[CalDAV] Sync failed for account ${id}:`, err)
+                  current.results.set(id, err instanceof Error ? err.message : String(err))
+                }
+              }
+            }
+          } finally {
+            sweep.current = null
           }
         }
-        if (errors.length > 0) {
-          throw new Error(`Sync finished with errors: ${errors.join('; ')}`)
-        }
+        start(run())
       }
-      sweep.current = run().finally(() => {
-        sweep.current = null
+      return current.done.then(() => {
+        const errors = ids.map((id) => current.results.get(id)).filter((error) => error !== null)
+        if (errors.includes(undefined)) throw new Error('Calendar sync cancelled')
+        if (errors.length) throw new Error(`Sync finished with errors: ${errors.join('; ')}`)
       })
-      return sweep.current
     },
     [accounts, syncAccount]
   )
@@ -2637,7 +2661,7 @@ export function useCalDAVInstance(): UseCalDAVReturn {
     // first, then clear the cursors and take the full-listing path. A sync that
     // starts during the wait is picked up by the next loop.
     while (sweep.current || inFlightSyncs.size > 0) {
-      await Promise.allSettled([sweep.current, ...inFlightSyncs.values()])
+      await Promise.allSettled([sweep.current?.done, ...inFlightSyncs.values()])
     }
     for (const calendar of storage.getAllCalendars()) {
       storage.updateCalendar(calendar.id, { syncToken: null, ctag: null })

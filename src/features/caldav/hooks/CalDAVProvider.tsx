@@ -2,23 +2,15 @@ import { useEffect, useEffectEvent, type ReactNode, type JSX } from 'react'
 import { isDesktop } from '@/features/desktop/tauri'
 import { useConfigStore } from '@/store/configStore'
 import { useSettingsStore } from '@/store/settingsStore'
-import { isWriter, onDisplaySync, trackTabWork } from '@/lib/tabSession'
+import { onDisplaySync, trackTabWork } from '@/lib/tabSession'
+import { hasSyncAccess } from './syncAccess'
 import { CalDAVContext } from './calDAVContext'
 import { useCalDAVInstance } from './useCalDAV'
 import { useTabWriter } from '@/hooks/useTabWriter'
 import { useJmapPush } from './useJmapPush'
 
 function canRefresh(): boolean {
-  const config = useConfigStore.getState()
-  return (
-    isWriter() &&
-    navigator.onLine &&
-    config.configLoaded &&
-    !config.runtimeConfigFailed &&
-    config.runtimeSignIn !== 'required' &&
-    !config.checkingMasterPassword &&
-    (config.isUnlocked || !(config.hasPreconfiguredAccounts || config.hasPreconfiguredWebcal))
-  )
+  return hasSyncAccess() && navigator.onLine && useConfigStore.getState().configLoaded
 }
 
 function useDesktopRefresh(enabled: boolean, caldav: ReturnType<typeof useCalDAVInstance>) {
