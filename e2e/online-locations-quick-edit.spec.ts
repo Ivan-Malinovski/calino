@@ -85,6 +85,29 @@ test('inline editor: accessible pinned attribution, selected place commits, canc
   const searchInfo = attribution.locator('summary')
   await expect(searchInfo).toHaveAccessibleName('Search credits')
   await expect(attribution.getByRole('link')).toHaveCount(0)
+  const collapsedMenu = (await menu.boundingBox())!
+  const listbox = page.getByRole('listbox')
+  const collapsedList = (await listbox.boundingBox())!
+  const collapsedInfo = (await searchInfo.boundingBox())!
+  // No dedicated credit row: the list fills the dropdown height and the
+  // icon floats over its reserved end gutter. The last visible row's label
+  // cannot overlap the icon, even when the list scrolls.
+  expect(collapsedMenu.height - collapsedList.height).toBeLessThanOrEqual(3)
+  expect(collapsedInfo.y + collapsedInfo.height).toBeGreaterThan(collapsedList.y)
+  expect(collapsedInfo.x + collapsedInfo.width).toBeLessThanOrEqual(
+    collapsedMenu.x + collapsedMenu.width
+  )
+  expect(collapsedInfo.y + collapsedInfo.height).toBeLessThanOrEqual(
+    collapsedMenu.y + collapsedMenu.height
+  )
+  const textRight = await listbox
+    .getByRole('option')
+    .first()
+    .evaluate((el) => {
+      const rect = el.getBoundingClientRect()
+      return rect.right - Number.parseFloat(getComputedStyle(el).paddingInlineEnd)
+    })
+  expect(textRight).toBeLessThanOrEqual(collapsedInfo.x + 1)
   await searchInfo.click()
   await expect(attribution.getByRole('link', { name: 'Geoapify' })).toHaveAttribute(
     'href',

@@ -683,14 +683,19 @@
   padding: 4px;
   list-style: none;
 }
+/* Float the credit control in the dropdown corner. A narrow end gutter
+   keeps labels clear of its hit area even while rows are scrolled beneath it. */
+.locationSuggestionsWithCredits .locationSuggestion { padding-inline-end: 32px; }
 .locationAttribution {
-  flex: 0 0 auto;
-  border-top: 1px solid var(--line, rgba(0,0,0,.1));
-  background: var(--popover-bg, #fff);
+  position: absolute;
+  z-index: 1;
+  inset-inline-end: 7px;
+  bottom: 4px;
+  max-width: calc(100% - 14px);
+  background: transparent;
   color: var(--color-text-secondary, #666);
   font-size: 11px;
-  line-height: 1.25;
-  padding: 0 4px;
+  line-height: 1.4;
   overflow-wrap: anywhere;
 }
 .locationAttribution summary {
@@ -699,16 +704,24 @@
   justify-content: center;
   list-style: none;
   width: 28px;
-  height: 25px;
+  height: 28px;
   cursor: pointer;
   font-size: 17px;
-  margin-left: auto;
+  opacity: .8;
+  margin-inline-start: auto;
   border-radius: 6px;
+  text-shadow: 0 0 4px var(--popover-bg, #fff), 0 1px 3px var(--popover-bg, #fff);
 }
 .locationAttribution summary::-webkit-details-marker { display: none; }
-.locationAttribution summary:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
-.locationAttribution[open] summary { float: right; }
-.locationAttribution small { font-size: inherit; padding: 6px 5px; display: block; }
+.locationAttribution summary:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; opacity: 1; }
+.locationAttribution[open] {
+  background: var(--popover-bg, #fff);
+  border: 1px solid var(--popover-border, var(--line, rgba(0,0,0,.1)));
+  border-radius: 8px;
+  box-shadow: var(--modal-shadow, 0 4px 12px rgba(0,0,0,.12));
+}
+.locationAttribution[open] summary { float: inline-end; opacity: 1; text-shadow: none; }
+.locationAttribution small { font-size: inherit; padding: 6px 7px; display: block; }
 .locationAttribution a { color: inherit; text-decoration: underline; }
 .locationMatch { font-weight: 650; color: var(--accent-strong, var(--color-accent, currentColor)); }
 .locationOnlineBadge {

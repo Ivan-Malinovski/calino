@@ -330,7 +330,7 @@ export function LocationPicker({
         createPortal(
           <div
             ref={menuRef}
-            className={`${styles.locationSuggestions} ${preview ? styles.locationSuggestionsPreview : ''}`}
+            className={`${styles.locationSuggestions} ${preview ? styles.locationSuggestionsPreview : ''} ${active?.places.length ? styles.locationSuggestionsWithCredits : ''}`}
             data-component="location-picker-options"
             onBlur={closeOnBlur}
             onClick={(event) => event.stopPropagation()}
