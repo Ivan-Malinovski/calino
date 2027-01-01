@@ -146,7 +146,8 @@ export function LocationPicker({
       : active?.places.find((p) => p.label === suggestion)
     setTyped(false)
     setRemote(null)
-    onChange(suggestion, place)
+    if (place) onChange(suggestion, place)
+    else onChange(suggestion)
     setOpen(false)
     setHighlightedIndex(-1)
   }
