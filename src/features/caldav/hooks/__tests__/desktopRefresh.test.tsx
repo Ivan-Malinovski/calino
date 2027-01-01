@@ -7,13 +7,19 @@ import { CalDAVProvider } from '../CalDAVProvider'
 
 const state = vi.hoisted(() => ({
   writer: true,
+  desktop: true,
   syncAll: vi.fn(),
   accounts: [{ id: 'a' }],
   syncState: { status: 'idle' },
 }))
 vi.mock('../useCalDAV', () => ({ useCalDAVInstance: () => ({ ...state }) }))
 vi.mock('../useJmapPush', () => ({ useJmapPush: vi.fn() }))
-vi.mock('@/features/desktop/tauri', () => ({ isDesktop: true, invoke: vi.fn() }))
+vi.mock('@/features/desktop/tauri', () => ({
+  get isDesktop() {
+    return state.desktop
+  },
+  invoke: vi.fn(),
+}))
 vi.mock('@/hooks/useTabWriter', () => ({ useTabWriter: () => state.writer }))
 
 const minute = 60_000
@@ -21,6 +27,7 @@ const provider = () => <CalDAVProvider>{null}</CalDAVProvider>
 beforeEach(() => {
   vi.useFakeTimers()
   state.writer = true
+  state.desktop = true
   state.syncAll.mockReset().mockResolvedValue(undefined)
   useConfigStore.setState({ configLoaded: true })
   useSettingsStore.getState().resetSettings()
@@ -81,6 +88,7 @@ it('only schedules the interactive writer and respects Off and changes of interv
   const view = render(provider())
   await vi.advanceTimersByTimeAsync(5 * minute)
   state.writer = true
+  state.desktop = true
   view.rerender(<CalDAVProvider display>{null}</CalDAVProvider>)
   await vi.advanceTimersByTimeAsync(5 * minute)
   expect(state.syncAll).not.toHaveBeenCalled()
@@ -91,6 +99,7 @@ it('only schedules the interactive writer and respects Off and changes of interv
   view.rerender(provider())
   await vi.advanceTimersByTimeAsync(5 * minute)
   state.writer = true
+  state.desktop = true
   useSettingsStore.setState({ desktopRefreshMinutes: 0 })
   view.rerender(provider())
   await vi.advanceTimersByTimeAsync(10 * minute)
@@ -155,4 +164,22 @@ it('applies the desktop selector to the mounted provider and persists Off', asyn
     'calino-settings',
     expect.stringContaining('"desktopRefreshMinutes":0')
   )
+})
+
+it('refreshes a browser tab only while it is visible and catches up once', async () => {
+  state.desktop = false
+  const hidden = vi.spyOn(document, 'hidden', 'get').mockReturnValue(false)
+  render(provider())
+  await vi.advanceTimersByTimeAsync(5 * minute)
+  expect(state.syncAll).toHaveBeenCalledTimes(1)
+  hidden.mockReturnValue(true)
+  await vi.advanceTimersByTimeAsync(20 * minute)
+  expect(state.syncAll).toHaveBeenCalledTimes(1)
+  hidden.mockReturnValue(false)
+  document.dispatchEvent(new Event('visibilitychange'))
+  window.dispatchEvent(new Event('focus'))
+  await vi.advanceTimersByTimeAsync(minute)
+  expect(state.syncAll).toHaveBeenCalledTimes(2)
+  await vi.advanceTimersByTimeAsync(4 * minute)
+  expect(state.syncAll).toHaveBeenCalledTimes(3)
 })

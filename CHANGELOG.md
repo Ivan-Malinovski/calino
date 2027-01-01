@@ -4,6 +4,16 @@ All notable changes to Calino will be documented in this file.
 
 ## [Unreleased]
 
+### Added
+
+- **[Push updates for CalDAV](https://github.com/Ivan-Malinovski/calino/blob/main/desktop/WEBDAV_PUSH.md).** If your server supports WebDAV Push, an open Calino tab can refresh as soon as a calendar changes. Push is off by default. Choose an ntfy server you trust and turn on each account under **Settings → General**. The server sees when changes happen, not what they are ([#382](https://github.com/Ivan-Malinovski/calino/issues/382)).
+
+### Changed
+
+- Visible browser tabs now refresh calendars every five minutes, as the desktop app does. Change the interval or turn it off under **Settings → General**.
+
+- The Node CORS proxy forwards `OPTIONS` requests to the calendar server, except CORS preflights, and exposes the `DAV` header. Update `proxy/server.mjs` to use push through it.
+
 ## [0.47.0] - 2027-01-01
 
 Happy 2027! With Calino’s **New Year Release**, you can keep today open in one tab while you plan next month in another.

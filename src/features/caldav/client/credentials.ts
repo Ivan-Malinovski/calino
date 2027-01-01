@@ -124,6 +124,26 @@ export async function getCredentialById(id: string): Promise<CalDAVCredentials |
   return credentials.find((c) => c.id === id)
 }
 
+/**
+ * Identifies one stored version of a credential. Editing an account keeps the
+ * credential id, so the id alone cannot tell that the password was replaced.
+ * Covers the encrypted entry only, which has a random IV, so it reveals nothing.
+ */
+export async function credentialRevision(id: string): Promise<string | undefined> {
+  const find = () => getAllStoredCredentials().find((c) => c.id === id)
+  let entry = find()
+  if (entry && !isEncryptedPassword(entry.password)) {
+    await getCredentialById(id) // migrates the legacy plaintext format
+    entry = find()
+  }
+  if (!entry || !isEncryptedPassword(entry.password)) return undefined
+  const digest = await crypto.subtle.digest(
+    'SHA-256',
+    new TextEncoder().encode(JSON.stringify(entry))
+  )
+  return Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, '0')).join('')
+}
+
 export function deleteCredential(id: string): void {
   const stored = getAllStoredCredentials()
   const filtered = stored.filter((c) => c.id !== id)

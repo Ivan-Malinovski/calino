@@ -19,7 +19,42 @@
     "solid": "Opaco",
     "mica": "Mica",
     "blur": "Sfondo sfocato",
-    "disabled": "Il sistema ha disattivato gli effetti delle finestre."
+    "disabled": "Il sistema ha disattivato gli effetti delle finestre.",
+    "tabHint": "Aggiorna solo mentre questa scheda è aperta e visibile."
+  },
+  "push": {
+    "title": "Aggiornamenti push",
+    "desc": "Aggiorna un account appena il server segnala una modifica. Funziona mentre Calino è aperto, con i server CalDAV che supportano WebDAV Push. L’aggiornamento pianificato resta attivo come riserva.",
+    "privacy": "Il push passa da un server ntfy che scegli e di cui ti fidi. Vede un indirizzo casuale, il tuo indirizzo IP e quando avvengono le modifiche. Il contenuto del calendario è cifrato. Il server del calendario riceve l’indirizzo casuale. Queste impostazioni restano su questo dispositivo.",
+    "origin": "Server ntfy",
+    "originHint": "Indirizzo HTTPS senza percorso, nome utente o password.",
+    "originLocked": "Disattiva il push per tutti gli account per cambiare server.",
+    "originInvalid": "Inserisci un indirizzo HTTPS senza percorso, nome utente o password.",
+    "sameOrigin": "Usa un server diverso dal server del calendario o dal proxy.",
+    "enable": "Aggiornamenti push per {{account}}",
+    "noAccounts": "Aggiungi un account CalDAV con indirizzo HTTPS per usare il push.",
+    "accountLimit": "Il push supporta fino a {{max}} account alla volta.",
+    "calendarLimit": "Il push copre i primi {{max}} calendari. Gli altri usano l’aggiornamento pianificato.",
+    "cleanup": "{{account}}: {{number}} registrazioni non rimosse dal server. Scadono entro il {{date}}.",
+    "removedAccount": "Account rimosso",
+    "retry": "Riprova",
+    "state": {
+      "connecting": "Connessione…",
+      "listening": "Attivo per {{live}} calendari su {{total}}.",
+      "retrying": "Connessione persa. Nuovo tentativo a breve.",
+      "failed": "Il push non è disponibile. L’aggiornamento pianificato funziona ancora."
+    },
+    "issue": {
+      "unsupported": "Il server del calendario non supporta WebDAV Push.",
+      "davBlocked": "Il server del calendario non è raggiungibile o non consente richieste push dal browser.",
+      "auth": "Il server del calendario ha rifiutato l’accesso.",
+      "rejected": "Il server del calendario ha rifiutato la registrazione.",
+      "uncertain": "Il server del calendario non ha confermato una registrazione. Calino attende la scadenza prima di riprovare.",
+      "providerBlocked": "Il server ntfy non è raggiungibile o non consente richieste dal browser.",
+      "provider": "Il server ntfy ha chiuso la connessione o inviato una risposta non valida.",
+      "storage": "Impossibile salvare le impostazioni push su questo dispositivo.",
+      "stale": "L’account è cambiato. Il push si riconnetterà."
+    }
   },
   "nav": {
     "title": "Impostazioni",

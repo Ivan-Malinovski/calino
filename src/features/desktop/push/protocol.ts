@@ -54,13 +54,14 @@ export function collectionTopic(xml: string, collection: string) {
   return topic
 }
 
-export function matchesNotification(xml: string, topic: string) {
+/** The topic only says which known registration changed. Never build a URL from it. */
+export function notificationTopic(xml: string) {
   try {
     const message = root(xml, push, 'push-message', 4096)
     one(message, push, 'content-update')
-    return scalar(one(message, push, 'topic')) === topic
+    return scalar(one(message, push, 'topic'))
   } catch {
-    return false
+    return undefined
   }
 }
 
@@ -72,12 +73,13 @@ function https(value: string) {
   return url
 }
 
-export function validOrigin(origin: string, serverUrl: string) {
+/** `others` are the DAV server and proxy. They must not double as the provider. */
+export function validOrigin(origin: string, ...others: (string | null | undefined)[]) {
   try {
     const url = https(origin)
     return (
       (origin === url.origin || origin === url.origin + '/') &&
-      url.origin !== new URL(serverUrl).origin
+      others.every((other) => !other || url.origin !== new URL(other).origin)
     )
   } catch {
     return false

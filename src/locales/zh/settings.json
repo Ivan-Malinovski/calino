@@ -19,7 +19,42 @@
     "solid": "不透明",
     "mica": "云母",
     "blur": "背景模糊",
-    "disabled": "系统已禁用窗口效果。"
+    "disabled": "系统已禁用窗口效果。",
+    "tabHint": "仅在此标签页打开且可见时刷新。"
+  },
+  "push": {
+    "title": "推送更新",
+    "desc": "服务器报告更改后立即刷新账户。在 Calino 打开期间有效，需要支持 WebDAV Push 的 CalDAV 服务器。定时刷新仍会作为后备保持开启。",
+    "privacy": "推送经由你选择并信任的 ntfy 服务器。它能看到一个随机地址、你的 IP 地址以及更改发生的时间。日历内容已加密。你的日历服务器会收到该随机地址。这些设置仅保存在此设备上。",
+    "origin": "ntfy 服务器",
+    "originHint": "不含路径、用户名或密码的 HTTPS 地址。",
+    "originLocked": "如需更改服务器，请先关闭所有账户的推送。",
+    "originInvalid": "请输入不含路径、用户名或密码的 HTTPS 地址。",
+    "sameOrigin": "请使用与日历服务器或代理不同的服务器。",
+    "enable": "{{account}} 的推送更新",
+    "noAccounts": "添加使用 HTTPS 地址的 CalDAV 账户后即可使用推送。",
+    "accountLimit": "推送最多同时支持 {{max}} 个账户。",
+    "calendarLimit": "推送涵盖前 {{max}} 个日历，其余使用定时刷新。",
+    "cleanup": "{{account}}：{{number}} 个注册未能从服务器移除，最晚于 {{date}} 过期。",
+    "removedAccount": "已移除的账户",
+    "retry": "重试",
+    "state": {
+      "connecting": "正在连接…",
+      "listening": "已为 {{total}} 个日历中的 {{live}} 个开启。",
+      "retrying": "连接已断开，稍后重试。",
+      "failed": "推送不可用。定时刷新仍然有效。"
+    },
+    "issue": {
+      "unsupported": "日历服务器不支持 WebDAV Push。",
+      "davBlocked": "无法连接日历服务器，或服务器不允许来自浏览器的推送请求。",
+      "auth": "日历服务器拒绝了登录。",
+      "rejected": "日历服务器拒绝了注册。",
+      "uncertain": "日历服务器未确认某个注册。Calino 会等它过期后再重试。",
+      "providerBlocked": "无法连接 ntfy 服务器，或服务器不允许来自浏览器的请求。",
+      "provider": "ntfy 服务器关闭了连接或返回了无效响应。",
+      "storage": "无法在此设备上保存推送设置。",
+      "stale": "账户已更改，推送将重新连接。"
+    }
   },
   "nav": {
     "title": "设置",

@@ -1,105 +1,58 @@
-import { expect, test } from '@playwright/test'
-import { clearState, seedAccount } from './fixtures/localstorage'
+import { expect } from '@playwright/test'
+import {
+  collection,
+  openPushSettings,
+  openStreams,
+  PROVIDER,
+  seedPushAccount,
+  setPush,
+  test,
+} from './fixtures/push'
+import { clearState } from './fixtures/localstorage'
 
-test('desktop WebDAV Push is session-only and cleans up on disable', async ({ page }) => {
+// The same feature as push.spec.ts through the desktop app's native stream.
+// Only Tauri's command boundary is simulated.
+test('desktop push uses one native stream per account and comes back after a restart', async ({
+  page,
+  server,
+}) => {
   await clearState(page)
-  await seedAccount(page, {
-    name: 'Synthetic',
-    serverUrl: 'https://dav.invalid/dav/',
-    username: 'user',
-    password: 'synthetic',
-    calendars: [{ name: 'Work', path: 'work/' }],
-  })
-  // Both boundaries are synthetic. Never send provider or DAV requests.
-  await page.route('https://*.invalid/**', (route) => route.abort())
-  await page.addInitScript(() => {
-    let close: () => void
-    window.addEventListener('fixture-disconnect', () => close())
-    class Channel {
-      send: (value: string) => void
-      constructor(send: (value: string) => void) {
-        this.send = send
-      }
-    }
-    Object.assign(window, {
-      __TAURI__: {
-        core: {
-          Channel,
-          invoke: async (cmd: string, args: { events: Channel; endpoint: string }) => {
-            if (cmd === 'push_available') return true
-            if (cmd === 'ntfy_stream') {
-              args.events.send(
-                JSON.stringify({ event: 'open', topic: new URL(args.endpoint).pathname.slice(1) })
-              )
-              return new Promise<void>((resolve) => {
-                close = resolve
-              })
-            }
-            if (cmd === 'stop_ntfy') return close()
-            if (cmd === 'shortcut_backend') return 'native'
-            if (cmd === 'mini_active') return false
-          },
-        },
-      },
-    })
-    const original = window.fetch.bind(window)
-    window.fetch = async (input, init) => {
-      const url = new URL(input instanceof Request ? input.url : String(input), location.href)
-      if (url.origin !== 'https://dav.invalid') return original(input, init)
-      if (url.pathname === '/push_subscription/fixture' && init?.method === 'DELETE') {
-        sessionStorage.setItem('test-deleted', 'yes')
-        return new Response(null, { status: 204 })
-      }
-      if (sessionStorage.getItem('test-posted') && init?.method === 'PROPFIND')
-        sessionStorage.setItem('test-refresh', 'yes')
-      if (url.pathname !== '/dav/work/') return new Response(null, { status: 404 })
-      if (init?.method === 'OPTIONS') return new Response(null, { headers: { DAV: 'webdav-push' } })
-      if (init?.method === 'PROPFIND')
-        return new Response(
-          `<multistatus xmlns="DAV:" xmlns:p="https://bitfire.at/webdav-push"><response>
-        <href>/dav/work/</href><propstat><prop><p:topic>events</p:topic><p:transports><p:web-push/></p:transports>
-        <p:supported-triggers><p:content-update><depth>1</depth></p:content-update></p:supported-triggers>
-        </prop><status>HTTP/1.1 200 OK</status></propstat></response></multistatus>`,
-          { status: 207 }
-        )
-      if (init?.method === 'POST') {
-        sessionStorage.setItem('test-posted', 'yes')
-        return new Response(null, {
-          status: 201,
-          headers: {
-            Location: '/push_subscription/fixture',
-            Expires: new Date(Date.now() + 300000).toUTCString(),
-          },
-        })
-      }
-      return new Response(null, { status: 404 })
-    }
-  })
-  await page.goto('/settings')
-  const section = page.locator('[data-component="desktop-push"]')
-  const toggle = section.getByRole('checkbox')
-  await expect(toggle).not.toBeChecked()
-  await expect(toggle).toBeDisabled()
-  await section.getByRole('combobox').selectOption({ label: 'Synthetic / Work' })
-  await section.getByLabel('ntfy origin').fill('https://notify.invalid')
-  expect(await page.evaluate(() => sessionStorage.getItem('test-posted'))).toBeNull()
-  await toggle.check()
-  await expect(section.getByRole('status')).toHaveText('Listening for changes')
-  await expect(section.getByRole('combobox')).toBeDisabled()
-  expect(await page.evaluate(() => JSON.stringify(localStorage).includes('notify.invalid'))).toBe(
-    false
-  )
-  await page.evaluate(() => {
-    sessionStorage.removeItem('test-refresh')
-    window.dispatchEvent(new Event('fixture-disconnect'))
-  })
-  await expect(section.getByRole('status')).toContainText('Connection lost')
-  await expect(section.getByRole('status')).toHaveText('Listening for changes')
-  await expect.poll(() => page.evaluate(() => sessionStorage.getItem('test-refresh'))).toBe('yes')
-  await toggle.uncheck()
-  await expect(section.getByRole('status')).toHaveText('Off')
-  expect(await page.evaluate(() => sessionStorage.getItem('test-deleted'))).toBe('yes')
+  await seedPushAccount(page, 'a', 'Office', ['work', 'team'])
+  await seedPushAccount(page, 'b', 'Private', ['home'])
+  await server.install({ native: true })
+  await openPushSettings(page)
+  const section = page.locator('[data-component="push-settings"]')
+  const office = section.getByRole('checkbox', { name: 'Push updates for Office' })
+  await expect(office).not.toBeChecked()
+  await section.getByLabel('ntfy server').fill(PROVIDER)
+  expect(server.posts).toEqual([])
+  await setPush(page, 'Office', true)
+  await setPush(page, 'Private', true)
+  await expect(section).toContainText('On for 2 of 2 calendars.')
+  await expect(section).toContainText('On for 1 of 1 calendars.')
+  expect(await openStreams(page)).toBe(2)
+
+  await server.disconnect(page)
+  await expect(section).toContainText('Connection lost')
+  await expect(section).toContainText('On for 2 of 2 calendars.')
+
+  await page.goto('/month')
+  const grid = page.locator('[data-component="calendar-grid"]').first()
+  await expect(grid).toBeVisible()
+  await expect.poll(() => openStreams(page)).toBe(2)
+  await page.waitForTimeout(2000)
+  const title = `Pushed to desktop ${Math.random().toString(36).slice(2, 8)}`
+  await server.addEvent('b', 'home', title)
+  await server.notify(page, collection('b', 'home'))
+  await expect(grid.getByText(title).first()).toBeVisible()
+  expect(server.posts).toHaveLength(3)
+
+  await openPushSettings(page)
+  await setPush(page, 'Office', false)
+  await setPush(page, 'Private', false)
+  await expect.poll(() => server.registrations.size).toBe(0)
+  await expect.poll(() => openStreams(page)).toBe(0)
   await page.reload()
-  await expect(toggle).not.toBeChecked()
-  await expect(section.getByLabel('ntfy origin')).toHaveValue('')
+  await expect(office).not.toBeChecked()
+  expect(server.posts).toHaveLength(3)
 })

@@ -17,6 +17,7 @@ import { useCalendarStore } from '@/store/calendarStore'
 import { useSettingsStore } from '@/store/settingsStore'
 import { useIsMobile } from '@/hooks/useIsMobile'
 import { FloatingNavPill } from '@/features/calendar/components/nav/FloatingNavPill'
+import { usePushControl } from '@/features/desktop/push/control'
 import { isDesktop } from '@/features/desktop/tauri'
 import { useWindowEffects } from '@/features/desktop/windowEffects'
 import styles from './Settings.module.css'
@@ -380,6 +381,7 @@ export function SettingsPage(): JSX.Element {
   const highlightTimerRef = useRef<number | null>(null)
   const highlightedElementRef = useRef<HTMLElement | null>(null)
   const support = useWindowEffects((s) => s.support)
+  const push = usePushControl((s) => s.supported)
   const searchLanguage = i18n.resolvedLanguage ?? i18n.language
   const searchIndex = useMemo(() => {
     const entries = buildSettingsSearchIndex(
@@ -388,13 +390,23 @@ export function SettingsPage(): JSX.Element {
       isNative,
       (key) => t(key)
     )
-    if (isDesktop) {
-      const general = { tab: 'general' as const, sectionTitle: t('nav.general') }
+    const general = { tab: 'general' as const, sectionTitle: t('nav.general') }
+    if (!isNative) {
       entries.push({
         ...general,
         title: t('desktop.refresh'),
         searchableText: t('desktop.interval'),
-      }, {
+      })
+    }
+    if (push) {
+      entries.push({
+        ...general,
+        title: t('push.title'),
+        searchableText: [t('push.origin'), t('push.desc'), 'ntfy WebDAV Push'].join(' '),
+      })
+    }
+    if (isDesktop) {
+      entries.push({
         ...general,
         title: t('desktop.startup'),
         searchableText: [t('desktop.login'), t('desktop.tray'), t('desktop.trayHint')].join(' '),
@@ -413,7 +425,7 @@ export function SettingsPage(): JSX.Element {
       }
     }
     return entries
-  }, [i18n, searchLanguage, isNative, t, support])
+  }, [i18n, searchLanguage, isNative, t, support, push])
   const { searchResults, showRollingHint } = useMemo(() => {
     const query = normalizeSearchText(searchQuery.trim())
     const terms = query.split(/\s+/)

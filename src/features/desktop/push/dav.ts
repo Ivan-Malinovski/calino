@@ -1,63 +1,57 @@
 import { basicAuthHeader } from '@/features/caldav/client/basicAuth'
+import { buildProxyUrl } from '@/features/caldav/client/CalDAVClient'
 import type { CalDAVAccount, CalDAVCalendar, CalDAVCredentials } from '@/features/caldav/types'
 import { selectedCollections } from '@/features/caldav/sync/collectionSelection'
+import { isDesktop } from '../tauri'
 import type { Receiver } from './encryption'
+import { PushError } from './errors'
 import { collectionTopic, properties, registrationBody, registrationUrl } from './protocol'
+import type { Scope } from './store'
 
-export interface Target {
-  accountId: string
-  credentialId: string
-  username: string
-  serverUrl: string
-  collection: string
+const LIFETIME = 3600000
+/** Clock difference allowed before a registration counts as gone. */
+export const SKEW = 60000
+
+function plain(value: string) {
+  const url = new URL(value)
+  return url.username || url.password || url.search || url.hash ? undefined : url
+}
+
+/** A proxy sees the credentials, so only HTTPS or this computer will do. */
+function trustedProxy(proxyUrl: string) {
+  const url = plain(proxyUrl)
+  return (
+    !!url &&
+    (url.protocol === 'https:' ||
+      (url.protocol === 'http:' && ['localhost', '127.0.0.1', '[::1]'].includes(url.hostname)))
+  )
 }
 
 export function eligible(account: CalDAVAccount, calendars: CalDAVCalendar[]) {
-  if (account.protocol === 'jmap' || account.proxyUrl) return []
-  return selectedCollections(calendars, account.collections?.calendars).filter((cal) => {
-    if (
-      cal.accountId !== account.id ||
-      cal.isSubscribed ||
-      cal.name === 'Calino Settings' ||
-      cal.url.includes('calino-settings')
-    )
-      return false
-    try {
-      const server = new URL(account.serverUrl)
-      const url = new URL(cal.url)
+  if (account.protocol === 'jmap') return []
+  try {
+    const server = plain(account.serverUrl)
+    if (server?.protocol !== 'https:') return []
+    if (account.proxyUrl && !trustedProxy(account.proxyUrl)) return []
+    return selectedCollections(calendars, account.collections?.calendars).filter((cal) => {
+      if (
+        cal.accountId !== account.id ||
+        cal.isSubscribed ||
+        cal.name === 'Calino Settings' ||
+        cal.url.includes('calino-settings') ||
+        !URL.canParse(cal.url)
+      )
+        return false
+      const url = plain(cal.url)
       return (
-        server.protocol === 'https:' &&
-        !server.username &&
-        !server.password &&
-        !server.search &&
-        !server.hash &&
-        url.origin === server.origin &&
-        !url.username &&
-        !url.password &&
-        !url.hash &&
-        !url.search &&
+        url?.origin === server.origin &&
         url.href === cal.url &&
         !url.pathname.startsWith('/push_subscription/')
       )
-    } catch {
-      return false
-    }
-  })
-}
-
-export function current(
-  target: Target,
-  account: CalDAVAccount | undefined,
-  calendars: CalDAVCalendar[]
-) {
-  return (
-    !!account &&
-    account.id === target.accountId &&
-    account.serverUrl === target.serverUrl &&
-    account.username === target.username &&
-    account.credentialId === target.credentialId &&
-    eligible(account, calendars).some((cal) => cal.url === target.collection)
-  )
+    })
+  } catch {
+    return []
+  }
 }
 
 async function xml(response: Response) {
@@ -79,98 +73,103 @@ async function xml(response: Response) {
   }
 }
 
-export function davRegistration(
-  target: Target,
-  credential: CalDAVCredentials,
-  active: () => boolean
-) {
-  const url = new URL(target.collection)
-  if (
-    url.protocol !== 'https:' ||
-    url.username ||
-    url.password ||
-    url.search ||
-    url.hash ||
-    url.origin !== new URL(target.serverUrl).origin ||
-    credential.id !== target.credentialId ||
-    credential.username !== target.username ||
-    new URL(credential.serverUrl).origin !== new URL(target.serverUrl).origin ||
-    Object.keys(credential.customHeaders ?? {}).length
-  )
-    throw new Error('Unsupported account')
-  const authorization = basicAuthHeader(credential.username, credential.password)
-  const { collection } = target
-  const locations = new Set<string>()
-  let uncertain = false
+/**
+ * `authorize` reads and checks the credential again for every request, and
+ * throws if the account no longer matches `scope`. Nothing here keeps it.
+ */
+export function davClient(scope: Scope, authorize: () => Promise<CalDAVCredentials>) {
   async function request(method: string, url: string, body?: string) {
-    if (method !== 'DELETE' && !active()) throw new Error('Inactive subscription')
+    const credential = await authorize()
+    if (Object.keys(credential.customHeaders ?? {}).length) throw new PushError('unsupported')
     const options = {
       method,
       body,
       redirect: 'error' as const,
+      credentials: 'omit' as const,
+      cache: 'no-store' as const,
       maxRedirections: 0,
       signal: AbortSignal.timeout(15000),
       headers: {
-        Authorization: authorization,
+        Authorization: basicAuthHeader(credential.username, credential.password),
         ...(body ? { 'Content-Type': 'application/xml; charset=utf-8' } : {}),
         ...(method === 'PROPFIND' ? { Depth: '0' } : {}),
       },
     }
-    const response = await fetch(url, options)
-    if (method !== 'PROPFIND' || response.status !== 207) await response.body?.cancel()
-    if (method === 'DELETE' && [404, 410].includes(response.status)) return response
-    if (!response.ok || response.redirected) throw new Error('DAV request failed')
+    let response: Response
+    try {
+      response = await fetch(scope.proxyUrl ? buildProxyUrl(scope.proxyUrl, url) : url, options)
+    } catch {
+      // A browser reports a CORS refusal and a lost connection the same way.
+      throw new PushError('davBlocked')
+    }
+    if (method !== 'PROPFIND' || response.status !== 207)
+      await response.body?.cancel().catch(() => {})
+    // A proxy may have followed a redirect itself. Then the answer is not ours.
+    const final = scope.proxyUrl && response.headers.get('X-Target-URL')
+    if (response.redirected || (final && final !== url)) throw new PushError('davBlocked')
     return response
   }
+  function check(response: Response) {
+    if ([401, 403].includes(response.status)) throw new PushError('auth')
+    if (!response.ok) throw new PushError('unsupported')
+  }
+
   return {
-    async discover() {
+    async discover(collection: string) {
       const options = await request('OPTIONS', collection)
+      check(options)
+      const capabilities = options.headers.get('DAV')
+      // Without CORS exposure a browser cannot read this header. The push
+      // properties below are then the only evidence, and are required anyway.
       if (
-        !options.headers
-          .get('DAV')
-          ?.split(',')
-          .some((t) => t.trim() === 'webdav-push')
+        capabilities === null
+          ? isDesktop
+          : !capabilities.split(',').some((t) => t.trim() === 'webdav-push')
       )
-        throw new Error('Unsupported DAV server')
+        throw new PushError('unsupported')
       const result = await request('PROPFIND', collection, properties)
-      if (result.status !== 207) throw new Error('Missing properties')
-      return collectionTopic(await xml(result), collection)
-    },
-    async register(endpoint: string, receiver: Receiver) {
-      const requested = Date.now() + 3600000
-      // A lost POST response may still have created a registration.
-      uncertain = true
-      const result = await request(
-        'POST',
-        collection,
-        registrationBody(endpoint, receiver, requested)
-      )
-      if (![201, 204].includes(result.status)) throw new Error('Registration failed')
-      const location = registrationUrl(collection, result.headers.get('Location') ?? '')
-      locations.add(location)
-      uncertain = false
-      const expires = Date.parse(result.headers.get('Expires') ?? '')
-      if (!Number.isFinite(expires) || expires < Date.now() + 60000 || expires > requested + 60000)
-        throw new Error('Invalid expiration')
-      // Some servers allocate a new resource on renewal.
-      for (const previous of locations) {
-        if (previous !== location) {
-          if (!active()) throw new Error('Inactive subscription')
-          await request('DELETE', previous)
-          locations.delete(previous)
-        }
+      check(result)
+      try {
+        if (result.status !== 207) throw new Error('Missing properties')
+        return collectionTopic(await xml(result), collection)
+      } catch {
+        throw new PushError('unsupported')
       }
-      return Math.min(requested, expires)
     },
-    async remove() {
-      const results = await Promise.allSettled(
-        [...locations].map(async (url) => {
-          await request('DELETE', url)
-          locations.delete(url)
-        })
-      )
-      if (uncertain || results.some((result) => result.status === 'rejected'))
-        throw new Error('Cleanup incomplete')
+
+    /** Any error except `uncertain` means that the server created nothing. */
+    async register(collection: string, endpoint: string, receiver: Receiver) {
+      const requested = Date.now() + LIFETIME
+      const body = registrationBody(endpoint, receiver, requested)
+      let result: Response
+      try {
+        result = await request('POST', collection, body)
+      } catch (error) {
+        if (error instanceof PushError && error.code !== 'davBlocked') throw error
+        throw new PushError('uncertain')
+      }
+      const { status } = result
+      if ([401, 403].includes(status)) throw new PushError('auth')
+      if (status >= 400 && status < 500 && status !== 408) throw new PushError('rejected')
+      try {
+        if (![201, 204].includes(status)) throw new Error('Unexpected status')
+        const location = registrationUrl(collection, result.headers.get('Location') ?? '')
+        const expires = Date.parse(result.headers.get('Expires') ?? '')
+        const valid = expires >= Date.now() + SKEW && expires <= requested + SKEW
+        return { location, expires: valid ? Math.min(requested, expires) : undefined }
+      } catch {
+        // Created, but without a usable address. Only the server can expire it.
+        throw new PushError('uncertain')
+      }
+    },
+
+    async remove(collection: string, location: string) {
+      // Stored data decides where a DELETE goes, so check it like a response.
+      const url = registrationUrl(collection, location)
+      if (new URL(url).origin !== new URL(scope.serverUrl).origin) throw new PushError('stale')
+      const result = await request('DELETE', url)
+      if (![404, 410].includes(result.status)) check(result)
     },
   }
 }
+export type DavClient = ReturnType<typeof davClient>

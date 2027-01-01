@@ -19,7 +19,42 @@
     "solid": "Ondoorzichtig",
     "mica": "Mica",
     "blur": "Vervaagde achtergrond",
-    "disabled": "Het systeem heeft venstereffecten uitgeschakeld."
+    "disabled": "Het systeem heeft venstereffecten uitgeschakeld.",
+    "tabHint": "Vernieuwt alleen zolang dit tabblad open en zichtbaar is."
+  },
+  "push": {
+    "title": "Pushupdates",
+    "desc": "Vernieuwt een account zodra de server een wijziging meldt. Werkt zolang Calino open is, met CalDAV-servers die WebDAV Push ondersteunen. Gepland vernieuwen blijft actief als terugval.",
+    "privacy": "Push loopt via een ntfy-server die je kiest en vertrouwt. Die ziet een willekeurig adres, je IP-adres en het tijdstip van wijzigingen. Agenda-inhoud is versleuteld. Je agendaserver ontvangt het willekeurige adres. Deze instellingen blijven op dit apparaat.",
+    "origin": "ntfy-server",
+    "originHint": "HTTPS-adres zonder pad, gebruikersnaam of wachtwoord.",
+    "originLocked": "Zet push uit voor alle accounts om de server te wijzigen.",
+    "originInvalid": "Voer een HTTPS-adres in zonder pad, gebruikersnaam of wachtwoord.",
+    "sameOrigin": "Gebruik een andere server dan je agendaserver of proxy.",
+    "enable": "Pushupdates voor {{account}}",
+    "noAccounts": "Voeg een CalDAV-account met een HTTPS-adres toe om push te gebruiken.",
+    "accountLimit": "Push ondersteunt maximaal {{max}} accounts tegelijk.",
+    "calendarLimit": "Push geldt voor de eerste {{max}} agenda’s. De rest wordt gepland vernieuwd.",
+    "cleanup": "{{account}}: {{number}} registraties niet van de server verwijderd. Ze verlopen uiterlijk {{date}}.",
+    "removedAccount": "Verwijderd account",
+    "retry": "Opnieuw proberen",
+    "state": {
+      "connecting": "Verbinden…",
+      "listening": "Actief voor {{live}} van {{total}} agenda’s.",
+      "retrying": "Verbinding verbroken. Nieuwe poging volgt zo.",
+      "failed": "Push is niet beschikbaar. Gepland vernieuwen werkt nog."
+    },
+    "issue": {
+      "unsupported": "De agendaserver ondersteunt WebDAV Push niet.",
+      "davBlocked": "De agendaserver is onbereikbaar of staat geen pushverzoeken vanuit de browser toe.",
+      "auth": "De agendaserver heeft de aanmelding geweigerd.",
+      "rejected": "De agendaserver heeft de registratie geweigerd.",
+      "uncertain": "De agendaserver heeft een registratie niet bevestigd. Calino wacht tot die verloopt en probeert het dan opnieuw.",
+      "providerBlocked": "De ntfy-server is onbereikbaar of staat geen verzoeken vanuit de browser toe.",
+      "provider": "De ntfy-server heeft de verbinding gesloten of een ongeldig antwoord gestuurd.",
+      "storage": "De pushinstellingen konden niet op dit apparaat worden opgeslagen.",
+      "stale": "Het account is gewijzigd. Push maakt opnieuw verbinding."
+    }
   },
   "nav": {
     "title": "Instellingen",

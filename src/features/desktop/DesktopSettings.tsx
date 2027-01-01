@@ -5,6 +5,7 @@ import { normalizeRefresh, refreshMinutes } from './refresh'
 import { useEffect, useRef, useState, type JSX } from 'react'
 import { useTranslation } from 'react-i18next'
 import styles from '@/features/settings/components/Settings.module.css'
+import { isOpenPage } from './openPage'
 import { invoke } from './tauri'
 import { applyEffects, useWindowEffects, type Material } from './windowEffects'
 
@@ -158,10 +159,14 @@ function BackgroundRefresh(): JSX.Element {
   return (
     <section className={styles.group}>
       <h3 className={styles.groupLabel}>{t('desktop.refresh')}</h3>
-      <label className={styles.row} data-component="setting-row">
-        <span className={styles.rowLabel}>{t('desktop.interval')}</span>
+      <div className={styles.row} data-component="setting-row">
+        <div className={styles.rowInfo}>
+          <div className={styles.rowLabel}>{t('desktop.interval')}</div>
+          {!invoke && <div className={styles.rowDesc}>{t('desktop.tabHint')}</div>}
+        </div>
         <select
           className={styles.select}
+          aria-label={t('desktop.interval')}
           value={minutes}
           onChange={(event) => {
             const value = normalizeRefresh(Number(event.target.value))
@@ -176,19 +181,19 @@ function BackgroundRefresh(): JSX.Element {
             </option>
           ))}
         </select>
-      </label>
+      </div>
     </section>
   )
 }
 
 export function DesktopSettings(): JSX.Element | null {
-  if (!invoke) return null
+  if (!isOpenPage()) return null
   return (
     <>
-      <Startup />
+      {invoke && <Startup />}
       <BackgroundRefresh />
       <PushSettings />
-      <Effects />
+      {invoke && <Effects />}
     </>
   )
 }

@@ -435,6 +435,42 @@ const ACCOUNTS: MockAccount[] = [
       },
     ],
   },
+  // Two accounts for `push.spec.ts` and `desktop-push.spec.ts`, whose tests must
+  // be able to tell a pushed sync from any other.
+  {
+    mount: '/mock-caldav-push',
+    principalPath: '/dav/principals/usera/',
+    homePath: '/dav/calendars/usera/',
+    displayName: 'Mock CalDAV Push A',
+    collections: [
+      {
+        path: '/dav/calendars/usera/work/',
+        displayName: 'Work',
+        color: '#4F46E5',
+        components: ['VEVENT', 'VTODO'],
+      },
+      {
+        path: '/dav/calendars/usera/team/',
+        displayName: 'Team',
+        color: '#0891B2',
+        components: ['VEVENT', 'VTODO'],
+      },
+    ],
+  },
+  {
+    mount: '/mock-caldav-push-b',
+    principalPath: '/dav/principals/userpb/',
+    homePath: '/dav/calendars/userpb/',
+    displayName: 'Mock CalDAV Push B',
+    collections: [
+      {
+        path: '/dav/calendars/userpb/home/',
+        displayName: 'Home',
+        color: '#10B981',
+        components: ['VEVENT', 'VTODO'],
+      },
+    ],
+  },
   {
     // A third account, existing solely for `incremental-sync.spec.ts`. That
     // spec asserts on exact request counts per sync, so it cannot afford a

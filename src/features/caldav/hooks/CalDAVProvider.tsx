@@ -1,5 +1,6 @@
-import { useDesktopPush } from '@/features/desktop/push/useDesktopPush'
+import { usePush } from '@/features/desktop/push/useDesktopPush'
 import { useEffect, useEffectEvent, type ReactNode, type JSX } from 'react'
+import { isOpenPage } from '@/features/desktop/openPage'
 import { isDesktop } from '@/features/desktop/tauri'
 import { useConfigStore } from '@/store/configStore'
 import { useSettingsStore } from '@/store/settingsStore'
@@ -15,7 +16,7 @@ function canRefresh(): boolean {
   return hasSyncAccess() && navigator.onLine && config.configLoaded && !config.runtimeConfigFailed
 }
 
-function useDesktopRefresh(enabled: boolean, caldav: ReturnType<typeof useCalDAVInstance>) {
+function useScheduledRefresh(enabled: boolean, caldav: ReturnType<typeof useCalDAVInstance>) {
   const minutes = useSettingsStore((s) => s.desktopRefreshMinutes)
   const connected = caldav.accounts.length > 0
   const refresh = useEffectEvent(async (active: () => boolean) => {
@@ -40,6 +41,8 @@ function useDesktopRefresh(enabled: boolean, caldav: ReturnType<typeof useCalDAV
         timer = window.setTimeout(check, Math.min(interval, due - Date.now()))
         return
       }
+      // A hidden browser tab stays overdue and catches up when it is shown.
+      if (!isDesktop && document.hidden) return
       busy = true
       try {
         if (await refresh(active)) {
@@ -98,8 +101,9 @@ export function CalDAVProvider({
   const caldav = useCalDAVInstance()
   const writer = useTabWriter()
   // DisplayAgenda owns its own provisioning, feed and calendar retry cycle.
-  useDesktopRefresh(isDesktop && writer && !display, caldav)
-  useDesktopPush(isDesktop && writer && !display, caldav)
+  const live = isOpenPage() && writer && !display
+  useScheduledRefresh(live, caldav)
+  usePush(live, caldav)
   const refresh = useEffectEvent(async () => {
     if (caldav.syncState.status === 'syncing') return
     try {

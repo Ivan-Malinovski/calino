@@ -1,18 +1,65 @@
-//! One foreground ntfy stream. Never share the DAV HTTP plugin's cookie jar.
+//! Foreground ntfy streams, one per account. Never share the DAV HTTP plugin's cookie jar.
 use reqwest::{Client, Url, redirect::Policy};
-use std::{sync::Mutex, time::Duration};
+use std::{
+    collections::{HashMap, VecDeque},
+    sync::{Mutex, MutexGuard},
+    time::Duration,
+};
 use tauri::{Manager, State, WebviewWindow, ipc::Channel};
 use tokio::sync::oneshot;
 
-#[derive(Default)]
-pub struct Stream(Mutex<Option<(String, oneshot::Sender<()>)>>);
+/// The app opens up to four. The rest is room for streams that are still closing.
+const MAX_STREAMS: usize = 8;
+const MAX_STOPPED: usize = 64;
 
-impl Stream {
-    // A reloaded webview loses both its JS channel and its session keys.
+#[derive(Default)]
+struct Running {
+    /// Dropping a sender ends its stream.
+    live: HashMap<String, oneshot::Sender<()>>,
+    /// Commands run concurrently, so a stop can overtake its start. Ids are
+    /// never reused, so a stop without a stream must also prevent a later one.
+    stopped: VecDeque<String>,
+}
+
+#[derive(Default)]
+pub struct Streams(Mutex<Running>);
+
+impl Streams {
+    fn lock(&self) -> Result<MutexGuard<'_, Running>, ()> {
+        self.0.lock().map_err(|_| ())
+    }
+
+    // A reloaded webview loses its JS channels. Keep `stopped`: a start from
+    // the old page may still be on its way.
     pub fn reset(&self) {
-        if let Ok(mut current) = self.0.lock() {
-            *current = None;
+        if let Ok(mut running) = self.lock() {
+            running.live.clear();
         }
+    }
+
+    fn start(&self, id: &str) -> Result<oneshot::Receiver<()>, ()> {
+        let mut running = self.lock()?;
+        if running.live.len() >= MAX_STREAMS
+            || running.live.contains_key(id)
+            || running.stopped.iter().any(|stopped| stopped == id)
+        {
+            return Err(());
+        }
+        let (cancel, stop) = oneshot::channel();
+        running.live.insert(id.to_owned(), cancel);
+        Ok(stop)
+    }
+
+    fn stop(&self, id: &str) -> Result<(), ()> {
+        let mut running = self.lock()?;
+        running.live.remove(id);
+        if !running.stopped.iter().any(|stopped| stopped == id) {
+            if running.stopped.len() >= MAX_STOPPED {
+                running.stopped.pop_front();
+            }
+            running.stopped.push_back(id.to_owned());
+        }
+        Ok(())
     }
 }
 
@@ -166,7 +213,7 @@ pub async fn push_available(window: WebviewWindow) -> bool {
 #[tauri::command]
 pub async fn ntfy_stream(
     window: WebviewWindow,
-    state: State<'_, Stream>,
+    state: State<'_, Streams>,
     id: String,
     endpoint: String,
     events: Channel<String>,
@@ -176,40 +223,25 @@ pub async fn ntfy_stream(
     }
     let url = stream_url(&endpoint)?;
     let client = provider_client().build().map_err(|_| ())?;
-    let (cancel, stop) = oneshot::channel();
-    {
-        let mut current = state.0.lock().map_err(|_| ())?;
-        if current.is_some() {
-            return Err(());
-        }
-        *current = Some((id.clone(), cancel));
-    }
+    let stop = state.start(&id)?;
     let result = tokio::select! {
         _ = stop => Ok(()),
         result = listen(client, url, events) => result,
     };
-    clear(&state, &id)?;
+    state.lock()?.live.remove(&id);
     result
-}
-
-fn clear(state: &Stream, id: &str) -> Result<(), ()> {
-    let mut current = state.0.lock().map_err(|_| ())?;
-    if current.as_ref().is_some_and(|(key, _)| key == id) {
-        *current = None;
-    }
-    Ok(())
 }
 
 #[tauri::command]
 pub async fn stop_ntfy(
     window: WebviewWindow,
-    state: State<'_, Stream>,
+    state: State<'_, Streams>,
     id: String,
 ) -> Result<(), ()> {
-    if !push_available(window).await {
+    if !push_available(window).await || id.len() > 64 {
         return Err(());
     }
-    clear(&state, &id)
+    state.stop(&id)
 }
 
 #[cfg(test)]
@@ -253,14 +285,46 @@ mod tests {
         }
     }
     #[test]
-    fn stale_stop_does_not_cancel_new_stream() {
-        let state = Stream::default();
-        let (cancel, mut stop) = oneshot::channel();
-        *state.0.lock().unwrap() = Some(("current".to_owned(), cancel));
-        clear(&state, "previous").unwrap();
-        assert_eq!(stop.try_recv(), Err(oneshot::error::TryRecvError::Empty));
-        clear(&state, "current").unwrap();
-        assert_eq!(stop.try_recv(), Err(oneshot::error::TryRecvError::Closed));
+    fn stop_ends_only_its_own_stream() {
+        use oneshot::error::TryRecvError::{Closed, Empty};
+        let state = Streams::default();
+        let mut first = state.start("first").unwrap();
+        let mut second = state.start("second").unwrap();
+        state.stop("previous").unwrap();
+        assert_eq!(first.try_recv(), Err(Empty));
+        state.stop("first").unwrap();
+        assert_eq!(first.try_recv(), Err(Closed));
+        assert_eq!(second.try_recv(), Err(Empty));
+        state.reset();
+        assert_eq!(second.try_recv(), Err(Closed));
+    }
+
+    #[test]
+    fn a_stop_that_overtakes_its_start_prevents_it() {
+        let state = Streams::default();
+        state.stop("late").unwrap();
+        // Repeated stops and a reload must not forget it.
+        state.stop("late").unwrap();
+        state.reset();
+        assert!(state.start("late").is_err());
+        assert!(state.start("other").is_ok());
+        assert_eq!(state.lock().unwrap().stopped.len(), 1);
+    }
+
+    #[test]
+    fn streams_and_remembered_stops_are_bounded() {
+        let state = Streams::default();
+        let _open: Vec<_> = (0..MAX_STREAMS)
+            .map(|n| state.start(&n.to_string()).unwrap())
+            .collect();
+        assert!(state.start("0").is_err());
+        assert!(state.start("one too many").is_err());
+        state.stop("0").unwrap();
+        assert!(state.start("replacement").is_ok());
+        for n in 0..500 {
+            state.stop(&format!("old {n}")).unwrap();
+        }
+        assert_eq!(state.lock().unwrap().stopped.len(), MAX_STOPPED);
     }
 
     // Driven by desktop/scripts/test-push-https.mjs. Never use a real provider.

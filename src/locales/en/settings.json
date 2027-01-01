@@ -19,7 +19,42 @@
     "solid": "Solid",
     "mica": "Mica",
     "blur": "Background blur",
-    "disabled": "Your system has disabled window effects."
+    "disabled": "Your system has disabled window effects.",
+    "tabHint": "Refreshes only while this tab is open and visible."
+  },
+  "push": {
+    "title": "Push updates",
+    "desc": "Refresh an account as soon as its server reports a change. Works while Calino is open, for CalDAV servers with WebDAV Push. Scheduled refresh stays on as a fallback.",
+    "privacy": "Push goes through an ntfy server that you choose and trust. It sees a random address, your IP address and when changes happen. Calendar content is encrypted. Your calendar server receives the random address. These settings stay on this device.",
+    "origin": "ntfy server",
+    "originHint": "HTTPS address without a path, username or password.",
+    "originLocked": "Turn off push for all accounts to change the server.",
+    "originInvalid": "Enter an HTTPS address without a path, username or password.",
+    "sameOrigin": "Use a different server than your calendar server or proxy.",
+    "enable": "Push updates for {{account}}",
+    "noAccounts": "Add a CalDAV account with an HTTPS address to use push.",
+    "accountLimit": "Push supports up to {{max}} accounts at a time.",
+    "calendarLimit": "Push covers the first {{max}} calendars. The others use scheduled refresh.",
+    "cleanup": "{{account}}: {{number}} registrations not removed from the server. They expire by {{date}}.",
+    "removedAccount": "Removed account",
+    "retry": "Try again",
+    "state": {
+      "connecting": "Connecting…",
+      "listening": "On for {{live}} of {{total}} calendars.",
+      "retrying": "Connection lost. Trying again soon.",
+      "failed": "Push is unavailable. Scheduled refresh still works."
+    },
+    "issue": {
+      "unsupported": "The calendar server does not support WebDAV Push.",
+      "davBlocked": "The calendar server could not be reached, or it does not allow push requests from the browser.",
+      "auth": "The calendar server rejected the sign-in.",
+      "rejected": "The calendar server rejected the registration.",
+      "uncertain": "The calendar server did not confirm a registration. Calino waits for it to expire before trying again.",
+      "providerBlocked": "The ntfy server could not be reached, or it does not allow requests from the browser.",
+      "provider": "The ntfy server closed the connection or sent an invalid response.",
+      "storage": "Could not save the push settings on this device.",
+      "stale": "The account has changed. Push will reconnect."
+    }
   },
   "nav": {
     "title": "Settings",

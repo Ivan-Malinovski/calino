@@ -1,5 +1,11 @@
 import { expect, it } from 'vitest'
-import { collectionTopic, createEndpoint, matchesNotification, registrationUrl } from '../protocol'
+import {
+  collectionTopic,
+  createEndpoint,
+  notificationTopic,
+  registrationUrl,
+  validOrigin,
+} from '../protocol'
 
 const collection = 'https://dav.invalid/dav/personal/'
 const push = 'https://bitfire.at/webdav-push'
@@ -25,8 +31,7 @@ it('requires successful namespaced properties on the exact collection and member
 it('only accepts a matching direct topic and content update, ignoring token and href', () => {
   const xml = `<push-message xmlns="${push}" xmlns:d="DAV:"><topic>one</topic><content-update>
   <d:sync-token>bogus</d:sync-token><d:href>https://untrusted.invalid</d:href></content-update></push-message>`
-  expect(matchesNotification(xml, 'one')).toBe(true)
-  expect(matchesNotification(xml, 'two')).toBe(false)
+  expect(notificationTopic(xml)).toBe('one')
   for (const bad of [
     xml.slice(0, -2),
     xml.replace(push, 'fake:'),
@@ -35,7 +40,16 @@ it('only accepts a matching direct topic and content update, ignoring token and 
     '<!DOCTYPE push-message>' + xml,
     ' '.repeat(4096) + xml,
   ]) {
-    expect(matchesNotification(bad, 'one')).toBe(false)
+    expect(notificationTopic(bad)).toBeUndefined()
+  }
+})
+it('keeps the provider separate from the calendar server and proxy', () => {
+  const origin = 'https://push.invalid'
+  expect(validOrigin(origin)).toBe(true)
+  expect(validOrigin(origin + '/', 'https://dav.invalid/x/', null, undefined)).toBe(true)
+  expect(validOrigin(origin, 'https://dav.invalid/', origin + '/proxy')).toBe(false)
+  for (const bad of ['', 'push.invalid', 'http://push.invalid', origin + '/topic']) {
+    expect(validOrigin(bad)).toBe(false)
   }
 })
 it('accepts only HTTPS origins and creates a fresh opaque ntfy topic', () => {

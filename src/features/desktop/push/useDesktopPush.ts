@@ -1,69 +1,50 @@
-import { useLayoutEffect, useRef } from 'react'
-import { hasSyncAccess } from '@/features/caldav/hooks/syncAccess'
+import { useEffect, useLayoutEffect, useRef } from 'react'
 import type { UseCalDAVReturn } from '@/features/caldav/hooks/useCalDAV'
-import { getAccountById, getCalendarsByAccountId } from '@/features/caldav/sync/accountStorage'
 import { subscribeTab } from '@/lib/tabSession'
 import { useConfigStore } from '@/store/configStore'
-import { startPush, stopDesktopPush, usePushControl } from './control'
-import { current, type Target } from './dav'
-import { validOrigin } from './protocol'
-import { available, subscribeDesktop } from './subscription'
+import { stopPush, usePushControl } from './control'
+import { available, reconcile, startManager, wakeAll } from './subscription'
 
-function allowed(target: Target) {
-  const config = useConfigStore.getState()
-  return (
-    hasSyncAccess() &&
-    config.configLoaded &&
-    !config.runtimeConfigFailed &&
-    current(target, getAccountById(target.accountId), getCalendarsByAccountId(target.accountId))
-  )
-}
+const RECHECK = 300000
 
-export function useDesktopPush(enabled: boolean, caldav: UseCalDAVReturn) {
+/** Runs in the desktop app and in open browser tabs. Never in the background. */
+export function usePush(enabled: boolean, caldav: UseCalDAVReturn) {
   const sync = useRef(caldav.syncAccount)
   useLayoutEffect(() => {
     sync.current = caldav.syncAccount
-    const { selection } = usePushControl.getState()
-    if (selection && !allowed(selection.target)) void stopDesktopPush()
-  }, [caldav.syncAccount, caldav.accounts, caldav.calendars])
+  }, [caldav.syncAccount])
 
-  useLayoutEffect(() => {
-    if (!enabled) return
-    let mounted = true
-    const stop = () => {
-      void stopDesktopPush()
+  useEffect(() => {
+    if (enabled) reconcile()
+  }, [enabled, caldav.accounts, caldav.calendars])
+
+  const supported = usePushControl((state) => state.supported)
+  useEffect(() => {
+    void available().then((supported) => usePushControl.setState({ supported }))
+  }, [])
+
+  useEffect(() => {
+    if (!enabled || !supported) return
+    const visible = () => {
+      if (!document.hidden) wakeAll()
     }
-    const check = () => {
-      const { selection } = usePushControl.getState()
-      if (selection && !allowed(selection.target)) stop()
-    }
-    const unsubscribe = subscribeTab(check)
-    const detach = useConfigStore.subscribe(check)
-    window.addEventListener('pagehide', stop)
-    void available().then((supported) => {
-      if (!mounted || !supported) return
-      usePushControl.setState({
-        start(selection) {
-          const { target, origin } = selection
-          if (!mounted || !allowed(target) || !validOrigin(origin, target.serverUrl)) return
-          startPush(selection, () =>
-            subscribeDesktop(
-              target,
-              origin,
-              (id) => sync.current(id),
-              (status) => usePushControl.setState({ status })
-            )
-          )
-        },
-      })
-    })
+    const stopManager = startManager((id) => sync.current(id))
+    const unsubscribe = subscribeTab(reconcile)
+    const detach = useConfigStore.subscribe(reconcile)
+    const timer = window.setInterval(reconcile, RECHECK)
+    window.addEventListener('pagehide', stopPush)
+    window.addEventListener('pageshow', reconcile)
+    window.addEventListener('online', wakeAll)
+    document.addEventListener('visibilitychange', visible)
     return () => {
-      mounted = false
       unsubscribe()
       detach()
-      window.removeEventListener('pagehide', stop)
-      usePushControl.setState({ start: undefined })
-      stop()
+      window.clearInterval(timer)
+      window.removeEventListener('pagehide', stopPush)
+      window.removeEventListener('pageshow', reconcile)
+      window.removeEventListener('online', wakeAll)
+      document.removeEventListener('visibilitychange', visible)
+      stopManager()
     }
-  }, [enabled])
+  }, [enabled, supported])
 }

@@ -1,65 +1,102 @@
-# Desktop WebDAV Push experiment (#382)
+# WebDAV Push (#382)
 
-**Dormant in standard builds.** The native Cargo feature
-`experimental-webdav-push` is unset by default. Without it the native
-capability check returns false, the controls stay hidden and stream commands
-reject requests. The shell checks the main webview label and document origin
-in addition to Tauri's IPC origin checks. The mini window, browser, display
-view and readers cannot start a subscription.
+Push refreshes a CalDAV account as soon as its server reports a change. It works
+in an open browser tab and in experimental desktop builds. It is **off by
+default**: choose an ntfy server and turn on each account under **Settings →
+General → Push updates**. Calino has no default provider.
 
-In an experimental build, General settings offers an English-only control.
-Choose one direct HTTPS CalDAV calendar, enter a separate trusted HTTPS
-ntfy origin, then enable push for this session. Disable before replacing the
-calendar or origin. Settings, registration metadata, endpoint and keys stay
-in memory. The DAV server learns the random delivery address. The provider
-sees delivery timing and encrypted payloads. Its isolated native client
-uses no DAV auth, cookie jar, redirects or system proxy.
+Nothing runs after you close Calino. There is no service worker, no browser
+notification permission and no Android support.
 
-The main writer's CalDAV provider owns one session. A matching authenticated
-invalidation schedules the normal account sync after any existing account
-work. Further messages during that read request one trailing refresh. The
-message supplies no URLs or sync tokens to the calendar client. Background
-refresh (#381) and JMAP retain their independent schedules and controls.
+## Requirements
 
-The DAV client uses Basic auth with redirects disabled. Proxies, custom headers,
-JMAP, webcal and cross-origin collections are excluded. The implementation
-follows the [WebDAV Push draft](https://bitfireat.github.io/webdav-push/draft-bitfire-webdav-push-00.html),
-[RustiCal](https://github.com/lennart-k/rustical/tree/main/crates/dav_push/src)
-and [RFC 8291](https://www.rfc-editor.org/rfc/rfc8291.html).
+- A CalDAV server on HTTPS with [WebDAV Push](https://bitfireat.github.io/webdav-push/draft-bitfire-webdav-push-00.html),
+  such as [RustiCal](https://github.com/lennart-k/rustical). Calino signs in with
+  Basic auth. Accounts with custom headers, JMAP and webcal feeds are excluded.
+- An ntfy server on HTTPS that you trust, on a different origin from the calendar
+  server and proxy. It must allow anonymous UnifiedPush topics (`/up…`).
+- In a browser: HTTPS or localhost. Both servers must allow Calino's origin
+  through CORS. The calendar server must allow `OPTIONS`, `PROPFIND`, `POST` and
+  `DELETE` and expose `Location` and preferably `DAV`.
+- With a [CORS proxy](../docs/CORS_PROXY.md), use the current `proxy/server.mjs`.
+  Older versions answer every `OPTIONS` request themselves. The proxy
+  must use HTTPS unless it runs on this computer. Push messages don't pass through it.
 
-## Cleanup and expiry
+If anything is missing, Settings says so and scheduled refresh continues.
 
-The client requests one hour, renews at 80% of the shorter lifetime and
-rejects expiry beyond the request plus one minute of clock skew. It stops
-on ambiguous registration failure. It only deletes a validated
-`/push_subscription/<id>` on the selected DAV origin. A changed registration
-URL retires the previous resource. A failed removal is reported in Settings.
+## Who sees what
 
-Disabling, locking, editing or removing the account, losing the selection
-and unmounting revoke the session. A writer that has lost ownership skips
-DELETE. Exit, reload, lost responses and failed removal can leave a server
-registration until **server-controlled expiry**. There is no persisted
-cleanup queue or automatic reactivation after restart.
+- The ntfy server sees a random address per account, your IP address and when
+  changes happen. Message content is encrypted ([RFC 8291](https://www.rfc-editor.org/rfc/rfc8291.html)).
+  It never receives calendar credentials or cookies.
+- The calendar server learns the random address and a public key.
+- The choice, keys, addresses and registrations are stored in the IndexedDB
+  database `calino-push` on this device. They aren't exported, synced, logged or
+  sent to other tabs. Private keys are non-extractable. If a browser can't store
+  such keys, they stay in memory and Calino registers again after a restart.
 
-## Synthetic verification
+A browser and the desktop app have separate profiles. Turn push on in each.
 
-Run these from the repository root in an environment permitting loopback
-and Chromium. No real accounts or subscriptions are needed.
+## How it works
+
+One manager runs in the tab that edits (`src/features/desktop/push/`). It opens
+one stream per account, for up to 4 accounts and 50 calendars in each. The rest
+use scheduled refresh. A message must decrypt with the account's key and name a
+topic that the server announced for a selected calendar. It then starts the
+normal sync of that account, and messages during a sync cause one more. A
+message never supplies a URL, a sync token or calendar data.
+
+Each connection starts with a catch-up sync. Lost connections are retried with
+increasing delays. Scheduled refresh (visible browser tabs, and the desktop app)
+and JMAP push are independent and have their own settings.
+
+## Registrations
+
+Calino asks for one hour and renews at 80% of the granted time. It reuses the
+same address and keys after a reload, a restart or a change of editing tab, and
+replaces them after about a week.
+
+- **Locking, switching tabs or closing** closes the stream and keeps the
+  registration.
+- **Turning push off, deselecting a calendar, editing or removing the account,
+  or resetting Calino** removes the registration, using the credentials that
+  created it. Only a validated `/push_subscription/<id>` on the calendar server is
+  ever deleted.
+- **If removal fails**, Settings lists the count and expiry and offers **Try
+  again**. Calino also retries while it is open.
+- **If credentials change elsewhere**, for example in a mounted config, the old
+  registrations can't be removed with the new ones. They remain until they expire.
+- **If a registration request gets no clear answer**, Calino waits for it to
+  expire instead of sending another.
+
+Limits:
+
+- If the server drops a registration early, Calino notices at the next renewal.
+- Your own edits also come back as push messages and cause an extra sync.
+- A registration whose expiry the server didn't confirm is listed for up to an hour.
+- Resetting Calino removes the local record even if the server can't be reached.
+
+## Desktop builds
+
+The native commands require the Cargo feature `experimental-webdav-push`, which
+standard builds leave out. Without it the settings are hidden. Keep the gate until
+the packaged app has passed a run with several accounts against real servers.
+
+`push.rs` uses its own HTTP client without cookies, redirects or a system proxy.
+It accepts only the main window on the app's own origin, limits streams, frame
+size and message rate, and remembers stopped streams so that a late start can't
+revive one.
+
+## Tests
+
+No real accounts or subscriptions are needed.
 
 ```sh
+pnpm test:focus src/features/desktop/push e2e/push.spec.ts e2e/push-storage.spec.ts e2e/desktop-push.spec.ts
 node desktop/scripts/test-push-https.mjs
-pnpm test:focus e2e/desktop-push.spec.ts
+(cd desktop/src-tauri && cargo test --locked --features experimental-webdav-push)
 ```
 
-The first command requires OpenSSL and cached Rust dependencies. It runs
-the ignored Rust test against a temporary HTTPS server bound to 127.0.0.1,
-checks the UnifiedPush probe, SSE frames via an in-process Tauri channel
-and absence of credentials or cookies. Only the test client trusts the
-temporary certificate. The Playwright test simulates the bridge and DAV
-responses. Vitest's provider test uses synthetic encrypted messages with
-the real account sync callback and a fake calendar backend.
-
-Keep the feature gated pending a passing browser flow and verification of
-the actual Tauri webview channel, WebKit WebCrypto, DAV registration and
-cleanup with isolated synthetic services. Neither harness exercises that
-entire path.
+The browser specs use a fake provider and mock DAV server. The desktop spec
+simulates the Tauri bridge. The second command requires OpenSSL and runs the
+native client against a temporary HTTPS server on 127.0.0.1.

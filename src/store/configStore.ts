@@ -1,4 +1,4 @@
-import { stopDesktopPush } from '@/features/desktop/push/control'
+import { stopPush } from '@/features/desktop/push/control'
 import { isWriter } from '@/lib/tabSession'
 import { create } from 'zustand'
 import { bindHostedProfile, getHostedProfile } from '../lib/hostedProfile'
@@ -224,8 +224,7 @@ export const useConfigStore = create<ConfigState>((set, get) => ({
    */
   lock: async () => {
     if (get().config?.credentialMode === 'plaintext') return
-    // Revoke push immediately. A slow DELETE must not delay clearing the profile.
-    const cleanup = stopDesktopPush()
+    stopPush()
     await setMasterPassword(null)
     set({
       masterPassword: null,
@@ -233,7 +232,6 @@ export const useConfigStore = create<ConfigState>((set, get) => ({
       decryptedWebcalSubscriptions: [],
       isUnlocked: false,
     })
-    if (cleanup) await cleanup
   },
 
   /**

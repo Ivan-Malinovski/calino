@@ -10,9 +10,9 @@ export function encrypt(xml: string, registration: string) {
   const { createECDH, hkdfSync, randomBytes, createCipheriv } =
     globalThis.process.getBuiltinModule('node:crypto')
   const { Buffer } = globalThis.process.getBuiltinModule('node:buffer')
-  const doc = new DOMParser().parseFromString(registration, 'application/xml')
+  // Also used by the browser specs, where Node has no DOM.
   const read = (name: string) =>
-    Buffer.from(doc.getElementsByTagNameNS(ns, name)[0].textContent!, 'base64url')
+    Buffer.from(registration.match(`<${name}[^>]*>([^<]+)</${name}>`)![1], 'base64url')
   const peer = read('subscription-public-key')
   const sender = createECDH('prime256v1')
   const pub = sender.generateKeys()

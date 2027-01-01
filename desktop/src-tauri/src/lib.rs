@@ -21,13 +21,13 @@ pub fn run() {
         .plugin(tauri_plugin_single_instance::init(|app, args, _cwd| {
             shortcuts::launch(app, &args, false)
         }))
-        .manage(push::Stream::default())
+        .manage(push::Streams::default())
         .on_page_load(|view, payload| {
             if view.label() == "main"
                 && matches!(payload.event(), tauri::webview::PageLoadEvent::Started)
             {
                 use tauri::Manager;
-                view.state::<push::Stream>().reset();
+                view.state::<push::Streams>().reset();
             }
         })
         .manage(shortcuts::DesktopState::default());

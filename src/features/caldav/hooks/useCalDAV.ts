@@ -1,4 +1,4 @@
-import { stopDesktopPush } from '@/features/desktop/push/control'
+import { suspendPush } from '@/features/desktop/push/control'
 import { hasSyncAccess } from './syncAccess'
 import { useProvisioning } from '@/hooks/useProvisioning'
 import {
@@ -1558,14 +1558,12 @@ export function useCalDAVInstance(): UseCalDAVReturn {
   )
 
   const removeAccount = useCallback(async (accountId: string): Promise<void> => {
-    const cleanup = stopDesktopPush(accountId)
-    if (cleanup) await cleanup
+    const resumePush = await suspendPush(accountId)
     // A late discovery response could otherwise restore deleted calendars.
     while (inFlightSyncs.has(accountId)) {
       await Promise.allSettled([inFlightSyncs.get(accountId)])
     }
-    if (!isWriter()) return
-    const account = storage.getAccountById(accountId)
+    const account = isWriter() ? storage.getAccountById(accountId) : undefined
     if (account) {
       deleteCredential(account.credentialId)
       const accountCalendars = storage.getCalendarsByAccountId(accountId)
@@ -1580,6 +1578,7 @@ export function useCalDAVInstance(): UseCalDAVReturn {
       setAccounts(storage.getAllAccounts())
       setCalendars(storage.getAllCalendars())
     }
+    resumePush?.()
   }, [])
 
   const runSyncAccount = useCallback(
@@ -2301,6 +2300,7 @@ export function useCalDAVInstance(): UseCalDAVReturn {
       // Editing an account can be the longest wait in the app: a server probe
       // followed, when the principal changed, by a full calendar re-fetch and
       // event sync. Narrate the stages so it doesn't read as a hang.
+      let resumePush: (() => void) | undefined
       return withProgress(i18n.t('caldav:progress.checkingConnection'), async (reportProgress) => {
         const account = storage.getAccountById(accountId)
         if (!account) {
@@ -2391,9 +2391,8 @@ export function useCalDAVInstance(): UseCalDAVReturn {
             throw new Error(i18n.t('calendar:collections.busy'))
         }
         ensureIdle()
-        const cleanup = stopDesktopPush(accountId)
-        if (cleanup) {
-          await cleanup
+        resumePush = await suspendPush(accountId)
+        if (resumePush) {
           const current = storage.getAccountById(accountId)
           if (
             !hasSyncAccess() ||
@@ -2504,7 +2503,7 @@ export function useCalDAVInstance(): UseCalDAVReturn {
 
         setAccounts(storage.getAllAccounts())
         setCalendars(storage.getAllCalendars())
-      })
+      }).finally(() => resumePush?.())
     },
     [syncAccount, storeAddCalendar, storeDeleteCalendar]
   )
