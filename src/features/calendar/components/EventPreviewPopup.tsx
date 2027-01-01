@@ -1035,9 +1035,6 @@ export function EventPreviewPopup({
                         location={editLocation || event.location || ''}
                         className={styles.locationMapLink}
                         iconOnly
-                        ariaLabel={t('modals.eventPreview.openInMaps', {
-                          location: editLocation || event.location,
-                        })}
                       />
                     </div>
                   )}

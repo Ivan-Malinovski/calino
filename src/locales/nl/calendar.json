@@ -795,7 +795,9 @@
     },
     "location": {
       "openInMaps": "{{location}} openen in Kaarten",
-      "openInMapsTitle": "Openen in Kaarten: {{location}}"
+      "openInMapsTitle": "Openen in Kaarten: {{location}}",
+      "openLink": "Link openen: {{location}} (nieuw tabblad)",
+      "openLinkTitle": "Link openen: {{location}}"
     },
     "sync": {
       "review": "Bekijk ({{count}})",

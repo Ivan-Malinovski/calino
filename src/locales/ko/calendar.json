@@ -795,7 +795,9 @@
     },
     "location": {
       "openInMaps": "지도에서 {{location}} 열기",
-      "openInMapsTitle": "지도에서 열기: {{location}}"
+      "openInMapsTitle": "지도에서 열기: {{location}}",
+      "openLink": "링크 열기: {{location}} (새 탭)",
+      "openLinkTitle": "링크 열기: {{location}}"
     },
     "sync": {
       "review": "검토 ({{count}})",

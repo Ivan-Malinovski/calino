@@ -795,7 +795,9 @@
     },
     "location": {
       "openInMaps": "Åbn {{location}} i Kort",
-      "openInMapsTitle": "Åbn i Kort: {{location}}"
+      "openInMapsTitle": "Åbn i Kort: {{location}}",
+      "openLink": "Åbn link: {{location}} (ny fane)",
+      "openLinkTitle": "Åbn link: {{location}}"
     },
     "sync": {
       "review": "Gennemgå ({{count}})",
