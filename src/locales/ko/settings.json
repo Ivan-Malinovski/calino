@@ -1,5 +1,8 @@
 {
   "desktop": {
+    "refresh": "백그라운드 새로고침",
+    "interval": "캘린더 새로고침 간격(분)",
+    "off": "끄기",
     "startup": "시작 설정",
     "login": "로그인할 때 Calino 시작",
     "loginHint": "이 기기에만 적용돼요.",

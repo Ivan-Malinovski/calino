@@ -1,4 +1,5 @@
 import { IncompleteCalendarDiscovery } from '../client/calendarHomes'
+import { hasSyncAccess } from './syncAccess'
 import { useProvisioning } from '@/hooks/useProvisioning'
 import {
   contactSyncs,
@@ -8,7 +9,7 @@ import {
 import { useContactStore } from '@/store/contactStore'
 import { isWriter, trackTabWork, beginTabWork } from '@/lib/tabSession'
 import { useTabWriter } from '@/hooks/useTabWriter'
-import { useState, useCallback, useContext, useEffect, useMemo } from 'react'
+import { useRef, useState, useCallback, useContext, useEffect, useMemo } from 'react'
 import { Capacitor } from '@capacitor/core'
 import { addDays } from 'date-fns'
 import type { RollingWritePlan } from '@/types'
@@ -545,7 +546,7 @@ export interface UseCalDAVReturn {
   ) => Promise<void>
   testAccount: (accountId: string) => Promise<ProbeResult>
   syncAccount: (accountId: string) => Promise<void>
-  syncAll: () => Promise<void>
+  syncAll: (options?: { active?: () => boolean; accountIds?: string[] }) => Promise<void>
   /** Clear every CalDAV change cursor, then sync everything from scratch. Waits
    *  out an in-flight sync first so it cannot re-commit the old cursors. */
   resyncAll: () => Promise<void>
@@ -1584,6 +1585,11 @@ export function useCalDAVInstance(): UseCalDAVReturn {
   )
 
   const removeAccount = useCallback(async (accountId: string): Promise<void> => {
+    // A late discovery response could otherwise restore deleted calendars.
+    while (inFlightSyncs.has(accountId)) {
+      await Promise.allSettled([inFlightSyncs.get(accountId)])
+    }
+    if (!isWriter()) return
     const account = storage.getAccountById(accountId)
     if (account) {
       deleteCredential(account.credentialId)
@@ -1602,7 +1608,7 @@ export function useCalDAVInstance(): UseCalDAVReturn {
   }, [])
 
   const runSyncAccount = useCallback(
-    async (accountId: string): Promise<void> => {
+    async (accountId: string, notify: () => boolean): Promise<void> => {
       const account = storage.getAccountById(accountId)
       if (!account) {
         return
@@ -2163,13 +2169,13 @@ export function useCalDAVInstance(): UseCalDAVReturn {
 
         // Check for broken events after sync and notify
         const brokenEventsAfterSync = useCalendarStore.getState().brokenEvents
-        if (brokenEventsAfterSync.length > 0) {
+        if (brokenEventsAfterSync.length > 0 && notify()) {
           showBrokenEventsNotification(brokenEventsAfterSync.length)
         }
 
         // Surface any duplicate-UID data issues detected during the sync (#22)
         const duplicateIssuesAfterSync = useCalendarStore.getState().duplicateUidIssues
-        if (duplicateIssuesAfterSync.length > 0) {
+        if (duplicateIssuesAfterSync.length > 0 && notify()) {
           showDuplicateUidNotification(duplicateIssuesAfterSync.length)
         }
 
@@ -2277,11 +2283,11 @@ export function useCalDAVInstance(): UseCalDAVReturn {
   )
 
   const syncAccount = useCallback(
-    (accountId: string): Promise<void> => {
+    (accountId: string, notify: () => boolean = () => true): Promise<void> => {
       if (!isWriter()) return Promise.resolve()
       const existing = inFlightSyncs.get(accountId)
       if (existing) return existing
-      const run = trackTabWork(runSyncAccount(accountId)).finally(() => {
+      const run = trackTabWork(runSyncAccount(accountId, notify)).finally(() => {
         inFlightSyncs.delete(accountId)
       })
       inFlightSyncs.set(accountId, run)
@@ -2646,23 +2652,61 @@ export function useCalDAVInstance(): UseCalDAVReturn {
     void start()
   }, [start, isUnlocked, hasPreconfiguredAccounts, writer])
 
-  const syncAll = useCallback(async (): Promise<void> => {
-    // One account failing must not prevent the rest from syncing: runSyncAccount
-    // reports failures through syncState and rethrows, so catch here, keep
-    // going, and surface a combined error only after every account had a turn.
-    const errors: string[] = []
-    for (const account of accounts) {
-      try {
-        await syncAccount(account.id)
-      } catch (err) {
-        console.warn(`[CalDAV] Sync failed for account ${account.id}:`, err)
-        errors.push(err instanceof Error ? err.message : String(err))
+  // Each caller owns its scope and cancellation. Iterate the live queue so a
+  // manual request can finish a stopped timer's work without replaying accounts.
+  type Request = { ids: string[]; active?: () => boolean }
+  type Sweep = { requests: Request[]; results: Map<string, string | null>; done: Promise<void> }
+  const sweep = useRef<Sweep | null>(null)
+  const syncAll = useCallback(
+    (options?: { active?: () => boolean; accountIds?: string[] }): Promise<void> => {
+      const ids = options?.accountIds ?? accounts.map((account) => account.id)
+      const request = { ids, active: options?.active }
+      let start!: (work: Promise<void>) => void
+      const current: Sweep = sweep.current ?? {
+        requests: [],
+        results: new Map(),
+        // Publish the completion promise before syncAccount updates subscribers.
+        done: trackTabWork(
+          new Promise<void>((resolve) => {
+            start = resolve
+          })
+        ),
       }
-    }
-    if (errors.length > 0) {
-      throw new Error(`Sync finished with errors: ${errors.join('; ')}`)
-    }
-  }, [accounts, syncAccount])
+      current.requests.push(request)
+      if (!sweep.current) {
+        sweep.current = current
+        const run = async () => {
+          try {
+            for (const pending of current.requests) {
+              for (const id of pending.ids) {
+                if (current.results.has(id)) continue
+                if (!hasSyncAccess() || (pending.active && !pending.active())) break
+                // Only timer requests have an activity predicate. Keep persistent
+                // issue summaries quiet unless an interactive caller joins.
+                const notify = () => current.requests.some((r) => !r.active && r.ids.includes(id))
+                try {
+                  await syncAccount(id, notify)
+                  current.results.set(id, null)
+                } catch (err) {
+                  console.warn(`[CalDAV] Sync failed for account ${id}:`, err)
+                  current.results.set(id, err instanceof Error ? err.message : String(err))
+                }
+              }
+            }
+          } finally {
+            sweep.current = null
+          }
+        }
+        start(run())
+      }
+      return current.done.then(() => {
+        const errors = ids.map((id) => current.results.get(id)).filter((error) => error !== null)
+        if (errors.includes(undefined)) throw new Error('Calendar sync cancelled')
+        if (errors.length) throw new Error(`Sync finished with errors: ${errors.join('; ')}`)
+      })
+    },
+    [accounts, syncAccount]
+  )
 
   const resyncAll = useCallback(async (): Promise<void> => {
     // A sync already in flight read the calendars (and their cursors) before
@@ -2671,8 +2715,8 @@ export function useCalDAVInstance(): UseCalDAVReturn {
     // and the resources it missed stay missing. Let every in-flight sync settle
     // first, then clear the cursors and take the full-listing path. A sync that
     // starts during the wait is picked up by the next loop.
-    while (inFlightSyncs.size > 0) {
-      await Promise.allSettled([...inFlightSyncs.values()])
+    while (sweep.current || inFlightSyncs.size > 0) {
+      await Promise.allSettled([sweep.current?.done, ...inFlightSyncs.values()])
     }
     for (const calendar of storage.getAllCalendars()) {
       storage.updateCalendar(calendar.id, { syncToken: null, ctag: null })

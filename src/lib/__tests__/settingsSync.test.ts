@@ -43,6 +43,16 @@ describe('settingsSync', () => {
     storage.reset()
   })
 
+  it('keeps desktop refresh local and resets it to five minutes', () => {
+    const { updateSettings, resetSettings } = useSettingsStore.getState()
+    updateSettings({ desktopRefreshMinutes: 0 })
+    expect(JSON.parse(serializeSettings()).settings).not.toHaveProperty('desktopRefreshMinutes')
+    applyRemotePayload({ settings: { desktopRefreshMinutes: 60 } })
+    expect(useSettingsStore.getState().desktopRefreshMinutes).toBe(0)
+    resetSettings()
+    expect(useSettingsStore.getState().desktopRefreshMinutes).toBe(5)
+  })
+
   it('keeps Today startup strictly local, including across disable and re-enable', () => {
     const { updateSettings } = useSettingsStore.getState()
     updateSettings({ defaultView: 'week' })

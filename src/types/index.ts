@@ -477,6 +477,7 @@ export interface UserSettings {
   overlapSuggestions: boolean
   todayMotion: boolean
   todayLocation: import('@/features/calendar/lib/todaySky').Coordinates | null
+  desktopRefreshMinutes: import('@/features/desktop/refresh').RefreshMinutes
   todayStartup: boolean
   todaySouthernSeasons: boolean
   todayHiddenSections: string[]

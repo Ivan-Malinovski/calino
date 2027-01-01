@@ -1,5 +1,8 @@
 {
   "desktop": {
+    "refresh": "Aggiornamento in background",
+    "interval": "Intervallo di aggiornamento del calendario (minuti)",
+    "off": "Disattivato",
     "startup": "Avvio",
     "login": "Avvia Calino all’accesso",
     "loginHint": "Solo su questo dispositivo.",

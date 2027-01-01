@@ -1,5 +1,8 @@
 {
   "desktop": {
+    "refresh": "Vernieuwen op de achtergrond",
+    "interval": "Interval voor agendavernieuwing (minuten)",
+    "off": "Uit",
     "startup": "Opstarten",
     "login": "Calino starten wanneer ik me aanmeld",
     "loginHint": "Geldt alleen voor dit apparaat.",

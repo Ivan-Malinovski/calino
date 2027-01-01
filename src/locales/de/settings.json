@@ -1,5 +1,8 @@
 {
   "desktop": {
+    "refresh": "Hintergrundaktualisierung",
+    "interval": "Kalender aktualisieren (Minuten)",
+    "off": "Aus",
     "startup": "Autostart",
     "login": "Calino bei der Anmeldung starten",
     "loginHint": "Gilt nur für dieses Gerät.",

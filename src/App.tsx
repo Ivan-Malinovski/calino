@@ -1011,7 +1011,7 @@ function CalendarSurface({ children }: { children: React.ReactNode }): JSX.Eleme
   if (agenda && new URLSearchParams(search).get('display') === 'true') {
     if (locked) return null
     return (
-      <CalDAVProvider>
+      <CalDAVProvider display>
         <ErrorBoundary>
           <Suspense fallback={null}>
             <DisplayAgenda />

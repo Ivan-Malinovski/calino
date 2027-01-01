@@ -392,6 +392,10 @@ export function SettingsPage(): JSX.Element {
       const general = { tab: 'general' as const, sectionTitle: t('nav.general') }
       entries.push({
         ...general,
+        title: t('desktop.refresh'),
+        searchableText: t('desktop.interval'),
+      }, {
+        ...general,
         title: t('desktop.startup'),
         searchableText: [t('desktop.login'), t('desktop.tray'), t('desktop.trayHint')].join(' '),
       })

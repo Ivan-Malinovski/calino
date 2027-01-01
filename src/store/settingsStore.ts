@@ -1,3 +1,4 @@
+import { normalizeRefresh } from '@/features/desktop/refresh'
 import { validLocation } from '@/features/calendar/lib/todaySky'
 import { existingInstallation } from '@/features/releases/discovery'
 import { DEFAULT_SCHEDULING_HOURS, normalizeSchedulingHours } from '@/lib/schedulingHours'
@@ -176,6 +177,7 @@ const DEFAULT_SETTINGS: UserSettings = {
   overlapSuggestions: !existingInstallation,
   todayMotion: true,
   todayLocation: null,
+  desktopRefreshMinutes: 5,
   todayStartup: false,
   todaySouthernSeasons: false,
   todayHiddenSections: [],
@@ -299,6 +301,7 @@ export const useSettingsStore = create<SettingsStore>()(
             ? persisted.defaultView
             : config.defaultView,
           todayLocation: validLocation(persisted.todayLocation) ? persisted.todayLocation : null,
+          desktopRefreshMinutes: normalizeRefresh(persisted.desktopRefreshMinutes),
           todayStartup: persisted.todayStartup === true && persisted.todayEnabled !== false,
           schedulingHours: normalizeSchedulingHours(persisted.schedulingHours),
           categoryStyleRules: normalizeCategoryStyleRules(persisted.categoryStyleRules),
