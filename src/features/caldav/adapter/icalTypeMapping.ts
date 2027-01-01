@@ -18,6 +18,7 @@ import { homeDayKey } from '@/lib/homeTimezone'
 import { normalizeTzid } from '@/lib/timezoneRegistry'
 import { parseIcalColor } from '@/lib/cssColors'
 import { parseSortOrder } from '@/lib/taskSortOrder'
+import { readConferenceProperties, restoreConferenceProperties } from '@/lib/conferenceLinks'
 import { readScalarProperties, writeScalarProperties } from './icalPropertyRegistry'
 
 const VALID_PARTSTATS: AttendeePartstat[] = [
@@ -896,6 +897,7 @@ export function icalEventToCalendarEvent(
     title: event.summary || 'Untitled',
     description: event.description,
     location: event.location,
+    conferenceProperties: readConferenceProperties(vevent),
     start,
     end,
     isAllDay,
@@ -1058,6 +1060,7 @@ export function calendarEventToIcalComponent(
   existing?: ICAL.Component
 ): ICAL.Component {
   const vevent = existing ?? new ICAL.Component('vevent')
+  if (!existing) restoreConferenceProperties(vevent, event.conferenceProperties)
 
   // Snapshot the alarms *before* anything is mutated: the reconciler compares
   // against what the original actually parsed to, and DTSTART (which absolute

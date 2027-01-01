@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach } from 'vitest'
+import { describe, it, expect, beforeEach, vi } from 'vitest'
 import { screen, fireEvent, waitFor } from '@testing-library/react'
 import { render } from '@/test/caldavRender'
 import { format, parseISO } from 'date-fns'
@@ -7,6 +7,7 @@ import { useCalendarStore } from '@/store/calendarStore'
 import { useSettingsStore } from '@/store/settingsStore'
 import { formatTime, formatEventTime, toEventInstant, toZoneWallClock } from '@/lib/datetime'
 import type { CalendarEvent } from '@/types'
+import * as rawIcsStore from '@/lib/rawIcsStore'
 
 const mockEvent: CalendarEvent = {
   id: 'test-event-1',
@@ -82,6 +83,63 @@ describe('EventPreviewPopup', () => {
       showTasksInViews: true,
     })
     store.addEvent(mockEvent)
+  })
+
+  it('reads legacy conference metadata only from the matching cached resource version', async () => {
+    const cachedEvent = {
+      ...mockEvent,
+      resourceHref: 'https://calendar.test/meeting.ics',
+      etag: 'version1',
+    }
+    const ics = [
+      'BEGIN:VCALENDAR',
+      'VERSION:2.0',
+      'BEGIN:VEVENT',
+      'UID:test-event-1',
+      'DTSTART:20240315T100000Z',
+      'DTEND:20240315T110000Z',
+      'CONFERENCE;LABEL=Legacy:https://example.com/legacy',
+      'END:VEVENT',
+      'END:VCALENDAR',
+      '',
+    ].join('\r\n')
+    const read = vi.spyOn(rawIcsStore, 'getRawIcs').mockResolvedValue({ ics, etag: 'version1' })
+    try {
+      const view = render(
+        <EventPreviewPopup
+          event={cachedEvent}
+          position={mockPosition}
+          clickedEventId={cachedEvent.id}
+        />
+      )
+      expect(await screen.findByRole('link', { name: 'Legacy' })).toHaveAttribute(
+        'href',
+        'https://example.com/legacy'
+      )
+      view.rerender(
+        <EventPreviewPopup
+          event={{ ...cachedEvent, etag: 'version2' }}
+          position={mockPosition}
+          clickedEventId={cachedEvent.id}
+        />
+      )
+      expect(screen.queryByRole('link', { name: 'Legacy' })).not.toBeInTheDocument()
+      await waitFor(() => expect(read).toHaveBeenCalledTimes(2))
+      expect(screen.queryByRole('link', { name: 'Legacy' })).not.toBeInTheDocument()
+    } finally {
+      read.mockRestore()
+    }
+  })
+
+  it('never renders a conference link for a task even if stale metadata is present', () => {
+    render(
+      <EventPreviewPopup
+        event={{ ...mockTask, conferenceProperties: ['CONFERENCE:https://example.com/meeting'] }}
+        position={mockPosition}
+        clickedEventId={mockTask.id}
+      />
+    )
+    expect(screen.queryByRole('link', { name: 'Join meeting' })).not.toBeInTheDocument()
   })
 
   it('renders event title', () => {

@@ -26,6 +26,9 @@ import { useCalDAV } from '@/features/caldav/hooks/useCalDAV'
 import { DeleteDialog } from './DeleteDialog'
 import { RecurrenceDialog } from './RecurrenceDialog'
 import { LocationLink } from './LocationLink'
+import { conferencePropertiesFromResource, meetingLink } from '@/lib/conferenceLinks'
+import { getRawIcs } from '@/lib/rawIcsStore'
+import { recurrenceIdICALString } from '@/features/caldav/adapter/icalTypeMapping'
 import { MarkdownView } from '@/lib/markdown'
 import { RecurringIcon } from '@/components/common/icons'
 import { EventBackground } from '@/components/common/EventBackground'
@@ -139,6 +142,40 @@ export function EventPreviewPopup({
       : toEventInstant(event.originalEnd || event.end, event.timezone)
   )
   const isTask = event.type === 'task'
+  const [cachedConference, setCachedConference] = useState<{ key: string; lines?: string[] }>()
+  const conferenceCacheKey = JSON.stringify([
+    event.resourceHref,
+    event.etag,
+    event.uid,
+    event.id,
+    event.recurrenceId,
+    event.timezone,
+    event.isAllDay,
+  ])
+  const isMeetingEvent = event.type !== 'task' && event.type !== 'journal'
+  useEffect(() => {
+    if (!isMeetingEvent || event.conferenceProperties || !event.resourceHref || !event.etag) return
+    let active = true
+    void getRawIcs(event.resourceHref)
+      .then((raw) => {
+        if (active && raw?.ics && raw.etag === event.etag) {
+          setCachedConference({
+            key: conferenceCacheKey,
+            lines: conferencePropertiesFromResource(raw.ics, event, recurrenceIdICALString(event)),
+          })
+        }
+      })
+      .catch(() => {})
+    return () => {
+      active = false
+    }
+  }, [event, isMeetingEvent, conferenceCacheKey])
+  const conference = isMeetingEvent
+    ? meetingLink(
+        event.conferenceProperties ??
+          (cachedConference?.key === conferenceCacheKey ? cachedConference.lines : undefined)
+      )
+    : undefined
   const currentTask = useMemo(() => {
     const storedTask = events.find((candidate) => candidate.id === event.id) ?? event
     if (!isTask || !occurrenceStartISO) return storedTask
@@ -1037,6 +1074,34 @@ export function EventPreviewPopup({
                         iconOnly
                       />
                     </div>
+                  )}
+
+                  {conference && (
+                    <a
+                      data-component="conference-link"
+                      className={styles.conferenceLink}
+                      href={conference.url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      title={conference.url}
+                      onClick={(e) => e.stopPropagation()}
+                    >
+                      <svg
+                        aria-hidden="true"
+                        width="16"
+                        height="16"
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="currentColor"
+                        strokeWidth="2"
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                      >
+                        <rect x="2" y="5" width="14" height="14" rx="2" />
+                        <path d="m16 10 6-4v12l-6-4" />
+                      </svg>
+                      <span>{conference.label || t('modals.eventPreview.joinMeeting')}</span>
+                    </a>
                   )}
 
                   {event.travelDuration !== undefined && event.travelDuration > 0 && (

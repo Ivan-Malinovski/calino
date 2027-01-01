@@ -354,6 +354,7 @@
       "emailAttendeesCount_other": "Enviar correo a {{count}} asistentes",
       "endMustBeAfterStart": "La hora de finalización debe ser posterior a la de inicio.",
       "failedToUpdateOccurrence": "No se pudo actualizar esta ocurrencia. Se conservó el evento original.",
+      "joinMeeting": "Unirse a la reunión",
       "markComplete": "Marcar «{{title}}» como completado",
       "markCompleteShort": "Marcar como completado",
       "markIncomplete": "Marcar «{{title}}» como incompleto",
