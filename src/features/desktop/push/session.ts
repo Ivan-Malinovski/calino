@@ -67,7 +67,8 @@ export function startSession(options: Options) {
   let expires = 0
   let renewAt = 0
   let connected = false
-  let catchUp = false
+  // Registration is not retroactive: reconcile changes before first readiness too.
+  let catchUp = true
   let failures = 0
   let stream: AbortController | undefined
   let listening: Promise<void> | undefined

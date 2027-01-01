@@ -186,6 +186,10 @@ it('opts in once and delivers encrypted hints to the normal account sync, includ
   const box = await enable()
   expect(JSON.stringify([...stored]) + serializeSettings()).not.toContain(origin)
   expect(JSON.stringify([...stored]) + serializeSettings()).not.toContain('auth-secret')
+  await waitFor(() => expect(fake.fetchEvents).toHaveBeenCalledTimes(1), { timeout: 3000 })
+  expect(fake.fetchCalendars).toHaveBeenCalledTimes(1)
+  fake.fetchCalendars.mockClear()
+  fake.fetchEvents.mockClear()
   let finish!: () => void
   fake.fetchCalendars.mockImplementationOnce(
     () =>
@@ -214,11 +218,12 @@ it('opts in once and delivers encrypted hints to the normal account sync, includ
   })
   fireEvent.click(box)
   await screen.findByText('Listening for changes')
+  await waitFor(() => expect(fake.fetchCalendars).toHaveBeenCalledTimes(3), { timeout: 3000 })
   stale()
   await act(async () => {
     await new Promise((resolve) => setTimeout(resolve, 900))
   })
-  expect(fake.fetchCalendars).toHaveBeenCalledTimes(2)
+  expect(fake.fetchCalendars).toHaveBeenCalledTimes(3)
 }, 10000)
 
 it.each(['lock', 'remove', 'handover', 'unmount'] as const)('tears down on %s', async (action) => {

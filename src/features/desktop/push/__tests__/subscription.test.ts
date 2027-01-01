@@ -137,6 +137,41 @@ it('does no work for readers, stale accounts, proxies, or unselected collections
   expect(requests).not.toHaveBeenCalled()
 })
 
+it('catches up one selected account after initial registration even if no notification arrives', async () => {
+  let finishRegistration!: () => void
+  let remoteVersion = 0
+  let localVersion = 0
+  requests
+    .mockResolvedValueOnce(new Response(null, { headers: { DAV: 'webdav-push' } }))
+    .mockResolvedValueOnce(new Response(props, { status: 207 }))
+    .mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          finishRegistration = () => resolve(registered())
+        })
+    )
+  sync.mockImplementationOnce(async () => {
+    localVersion = remoteVersion
+  })
+  const stop = begin()
+  await vi.waitFor(() => expect(methods()).toContain('POST'))
+  // A DAV write occurred after the last normal read but before registration.
+  // The provider cannot send a notification for that pre-registration write.
+  remoteVersion = 1
+  await vi.advanceTimersByTimeAsync(1000)
+  expect(sync).not.toHaveBeenCalled()
+  expect(localVersion).toBe(0)
+  finishRegistration()
+  await vi.waitFor(() => expect(status).toHaveBeenLastCalledWith('listening'))
+  await vi.advanceTimersByTimeAsync(750)
+  expect(sync).toHaveBeenCalledExactlyOnceWith('a')
+  expect(localVersion).toBe(1)
+  message(JSON.stringify({ event: 'open', topic }))
+  await vi.advanceTimersByTimeAsync(1000)
+  expect(sync).toHaveBeenCalledTimes(1)
+  await stop()
+})
+
 it('uses only DAV for auth, renews before expiry, reconnects and cleans up after removal', async () => {
   const stop = begin()
   await vi.waitFor(() => expect(status).toHaveBeenCalledWith('listening'))
@@ -151,6 +186,9 @@ it('uses only DAV for auth, renews before expiry, reconnects and cleans up after
   expect(body).toContain('aes128gcm')
   expect(body).not.toContain('synthetic')
   expect(sync).not.toHaveBeenCalled()
+  await vi.advanceTimersByTimeAsync(750)
+  expect(sync).toHaveBeenCalledExactlyOnceWith('a')
+  sync.mockClear()
   disconnect()
   await vi.advanceTimersByTimeAsync(500)
   expect(status).toHaveBeenLastCalledWith('retrying')
@@ -223,6 +261,10 @@ it('debounces bursts and retains one invalidation during a slow sync', async () 
 it('authenticates active messages and schedules a fresh account read after an existing poll', async () => {
   const stop = begin()
   await vi.waitFor(() => expect(status).toHaveBeenCalledWith('listening'))
+  await vi.advanceTimersByTimeAsync(750)
+  expect(sync).toHaveBeenCalledExactlyOnceWith('a')
+  sync.mockClear()
+  state.snapshot.mockClear()
   const registration = requests.mock.calls[2][1].body as string
   const send = (name: string, provider = topic) => {
     const xml = `<push-message xmlns="${ns}"><topic>${name}</topic><content-update>
