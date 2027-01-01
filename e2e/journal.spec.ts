@@ -749,11 +749,21 @@ test.describe('Journal view', () => {
         date: day(15),
       })
 
+      // Let the first full listing see the move before the debounced create.
+      // The local entry is not missing from the server because it was deleted.
+      let release!: () => void
+      const gate = new Promise<void>((resolve) => (release = resolve))
+      await page.route('**/mock-caldav/dav/calendars/user/', async (route) => {
+        if (route.request().method() === 'PROPFIND') await gate
+        await route.continue()
+      })
+
       await page.goto('/journal')
       await expect(page.getByText('Offline thought').first()).toBeVisible()
 
       await page.getByText('Offline thought').first().dblclick()
       await pickJournalCalendar(page, 'j-work')
+      release()
       await expect(page.locator('[data-component="journal-save-status"]')).toContainText(
         /Saved|saved locally/,
         { timeout: 15_000 }
