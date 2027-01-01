@@ -123,6 +123,12 @@ const inFlightDeletes = new Set<string>()
 // promise instead of starting a second run.
 const inFlightSyncs = new Map<string, Promise<void>>()
 
+// A push can arrive after the current run read the server's sync token.
+// Wait for that snapshot to finish before invoking the normal sync path.
+export function currentAccountSync(accountId: string): Promise<void> | undefined {
+  return inFlightSyncs.get(accountId)
+}
+
 const rollingWriteQueues = new Map<string, Promise<unknown>>()
 
 function enqueueRollingWrite<T>(key: string, task: () => Promise<T>): Promise<T> {
