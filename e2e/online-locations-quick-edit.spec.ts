@@ -69,6 +69,9 @@ test('inline editor: accessible pinned attribution, selected place commits, canc
   const menu = page.locator('[data-component="location-picker-options"]')
   const attribution = page.locator('[data-component="location-picker-attribution"]')
   await expect(page.getByRole('option')).toHaveCount(5)
+  await expect(
+    page.getByRole('option', { name: address }).locator('[data-component="location-query-match"]')
+  ).toHaveText('Test Street')
   await expect(attribution).toBeVisible()
   const menuBox = (await menu.boundingBox())!
   const attributionBox = (await attribution.boundingBox())!
@@ -93,6 +96,23 @@ test('inline editor: accessible pinned attribution, selected place commits, canc
   expect(calls.maps).toBe(0)
   await preview(page).getByRole('button', { name: 'Show map' }).click()
   await expect(preview(page).locator('canvas')).toBeVisible()
+  const credits = preview(page).locator('[data-component="location-map-attribution"]')
+  const info = credits.locator('summary')
+  await expect(info).toBeVisible()
+  await expect(credits.getByRole('link')).toHaveCount(0)
+  await info.focus()
+  await page.keyboard.press('Enter')
+  await expect(credits.getByRole('link', { name: 'OpenFreeMap' })).toBeVisible()
+  await expect(credits.getByRole('link', { name: 'OpenMapTiles' })).toHaveAttribute(
+    'href',
+    'https://openmaptiles.org/'
+  )
+  await expect(credits.getByRole('link', { name: 'OpenStreetMap' })).toHaveAttribute(
+    'href',
+    'https://www.openstreetmap.org/copyright'
+  )
+  await page.keyboard.press('Enter')
+  await expect(credits.getByRole('link')).toHaveCount(0)
   await expect.poll(() => calls.maps).toBeGreaterThan(0)
   await preview(page).getByRole('button', { name: 'Hide map' }).click()
 
@@ -221,4 +241,55 @@ test('remote date and ETag changes invalidate a selected point awaiting recurren
     () => JSON.parse(localStorage.getItem('calino-location-settings') || '{}').state?.places || []
   )
   expect(places).toEqual([])
+})
+
+test('matching history and online results remain distinguishable in full and quick editors', async ({
+  page,
+}) => {
+  await clearState(page)
+  const calls = await setup(page)
+  const modal = page.getByRole('dialog')
+  const card = (title: string) =>
+    page.locator('[data-component="event-card"]', { hasText: title }).first()
+  await page.keyboard.press('c')
+  await expect(modal.locator('[data-component="event-title-input"]')).toBeFocused()
+  await modal.locator('[data-component="event-title-input"]').fill('History source')
+  await modal.locator('[data-component="event-location-input"]').fill(address)
+  await modal.locator('[data-component="modal-save"]').click()
+  await card('History source').click()
+  await expect(preview(page).getByRole('button', { name: 'Show map' })).toHaveCount(0)
+  await page.keyboard.press('Escape')
+
+  await page.keyboard.press('c')
+  await expect(modal.locator('[data-component="event-title-input"]')).toBeFocused()
+  await modal.locator('[data-component="event-title-input"]').fill('Full online duplicate')
+  await modal.locator('[data-component="event-location-input"]').fill('Test Street')
+  const local = page.getByRole('option', { name: address, exact: true })
+  const online = page.getByRole('option', { name: address + ', Online result', exact: true })
+  await expect(local.locator('[data-component="location-query-match"]')).toHaveText('Test Street')
+  await expect(online.locator('[data-component="location-query-match"]')).toHaveText('Test Street')
+  await online.click()
+  await modal.locator('[data-component="modal-save"]').click()
+  await card('Full online duplicate').click()
+  await expect(preview(page).getByRole('button', { name: 'Show map' })).toBeVisible()
+  await page.keyboard.press('Escape')
+
+  await page.keyboard.press('c')
+  await expect(modal.locator('[data-component="event-title-input"]')).toBeFocused()
+  await modal.locator('[data-component="event-title-input"]').fill('Quick online duplicate')
+  await modal.locator('[data-component="modal-save"]').click()
+  await card('Quick online duplicate').click()
+  await edit(page)
+  await input(page).fill('Test Street')
+  await expect(online).toBeVisible()
+  await local.click()
+  await save(page)
+  await expect(preview(page).getByRole('button', { name: 'Show map' })).toHaveCount(0)
+  await edit(page)
+  await input(page).fill('Test Street')
+  await expect(online).toBeVisible()
+  await online.click()
+  await save(page)
+  await expect(preview(page).getByRole('button', { name: 'Show map' })).toBeVisible()
+  expect(calls.maps).toBe(0)
 })

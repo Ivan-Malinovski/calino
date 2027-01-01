@@ -344,6 +344,7 @@
     },
     "locationSearch": {
       "onlineSource": "온라인 결과",
+      "mapCredits": "지도 출처",
       "showMap": "지도 표시 (OpenFreeMap 온라인 로드)",
       "hideMap": "지도 숨기기",
       "unavailable": "온라인 위치 서비스를 사용할 수 없습니다"

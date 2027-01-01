@@ -344,6 +344,7 @@
     },
     "locationSearch": {
       "onlineSource": "在线结果",
+      "mapCredits": "地图署名",
       "showMap": "显示地图（在线加载 OpenFreeMap）",
       "hideMap": "隐藏地图",
       "unavailable": "在线位置服务不可用"

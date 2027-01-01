@@ -344,6 +344,7 @@
     },
     "locationSearch": {
       "onlineSource": "Résultat en ligne",
+      "mapCredits": "Crédits de la carte",
       "showMap": "Afficher la carte (charge OpenFreeMap en ligne)",
       "hideMap": "Masquer la carte",
       "unavailable": "Service de localisation indisponible"

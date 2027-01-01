@@ -33,6 +33,56 @@ interface MenuPosition {
   placement: 'above' | 'below'
 }
 
+// Match literal case-insensitive text, keeping original code point boundaries
+// even when a case fold expands to more than one UTF-16 code unit.
+function highlightedLabel(label: string, value: string): JSX.Element | string {
+  const needle = Array.from(value.trim(), (char) => char.toLowerCase()).join('')
+  if (!needle) return label
+  let folded = ''
+  let offset = 0
+  const starts: number[] = []
+  const ends: number[] = []
+  for (const char of label) {
+    const lower = char.toLowerCase()
+    for (let i = 0; i < lower.length; i++) {
+      starts.push(offset)
+      ends.push(offset + char.length)
+    }
+    folded += lower
+    offset += char.length
+  }
+  const spans: Array<{ start: number; end: number }> = []
+  for (let from = 0; from < folded.length;) {
+    const position = folded.indexOf(needle, from)
+    if (position === -1) break
+    const start = starts[position]
+    const end = ends[position + needle.length - 1]
+    const previous = spans.at(-1)
+    if (previous && start <= previous.end) previous.end = Math.max(previous.end, end)
+    else spans.push({ start, end })
+    from = position + needle.length
+  }
+  if (!spans.length) return label
+  let cursor = 0
+  return (
+    <>
+      {spans.map(({ start, end }) => {
+        const prefix = label.slice(cursor, start)
+        cursor = end
+        return (
+          <span key={start}>
+            {prefix}
+            <strong data-component="location-query-match" className={styles.locationMatch}>
+              {label.slice(start, end)}
+            </strong>
+          </span>
+        )
+      })}
+      {label.slice(cursor)}
+    </>
+  )
+}
+
 export function LocationPicker({
   value,
   events,
@@ -117,9 +167,7 @@ export function LocationPicker({
     const dialog = containerRef.current?.closest(
       '[role="dialog"], [data-component="event-preview"]'
     )
-    const footer = dialog?.querySelector(
-      '[data-component="modal-footer"], [data-preview-footer]'
-    )
+    const footer = dialog?.querySelector('[data-component="modal-footer"], [data-preview-footer]')
     const footerTop = footer?.getBoundingClientRect().top ?? window.innerHeight
     const gap = 4
     const spaceBelow = Math.max(0, Math.min(window.innerHeight, footerTop) - rect.bottom - gap)
@@ -309,6 +357,11 @@ export function LocationPicker({
                     tabIndex={-1}
                     id={`${listboxId}-option-${index}`}
                     aria-selected={index === highlightedIndex}
+                    aria-label={
+                      suggestion.duplicate
+                        ? `${suggestion.label}, ${t('modals.locationSearch.onlineSource')}`
+                        : suggestion.label
+                    }
                     className={`${styles.locationSuggestion} ${
                       index === highlightedIndex ? styles.locationSuggestionActive : ''
                     }`}
@@ -317,7 +370,7 @@ export function LocationPicker({
                     onMouseDown={(event) => event.preventDefault()}
                     onClick={() => selectSuggestion(suggestion)}
                   >
-                    {suggestion.label}
+                    {highlightedLabel(suggestion.label, value)}
                     {suggestion.duplicate && (
                       <small className={styles.locationOnlineBadge}>
                         {t('modals.locationSearch.onlineSource')}

@@ -695,6 +695,7 @@
 }
 .locationAttribution small { font-size: inherit; }
 .locationAttribution a { color: inherit; text-decoration: underline; }
+.locationMatch { font-weight: 650; color: var(--accent-strong, var(--color-accent, currentColor)); }
 .locationOnlineBadge {
   display: block;
   font-size: 10px;

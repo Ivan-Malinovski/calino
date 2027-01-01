@@ -109,5 +109,35 @@ describe('LocationPicker', () => {
 
     await user.type(screen.getByRole('combobox'), 'older')
     expect(screen.getByRole('option', { name: 'Older venue' })).toBeInTheDocument()
+    expect(
+      screen
+        .getByRole('option', { name: 'Older venue' })
+        .querySelector('[data-component=location-query-match]')
+    ).toHaveTextContent('Older')
+  })
+  it('highlights literal punctuation and multilingual matches without changing accessible labels', () => {
+    const label = 'İstanbul [A] 中文'
+    const { rerender } = render(
+      <LocationPicker
+        value="[a]"
+        events={[event('one', new Date().toISOString(), label)]}
+        onChange={vi.fn()}
+      />
+    )
+    fireEvent.focus(screen.getByRole('combobox'))
+    const option = screen.getByRole('option', { name: label })
+    expect(option.querySelector('[data-component=location-query-match]')).toHaveTextContent('[A]')
+    rerender(
+      <LocationPicker
+        value="中文"
+        events={[event('one', new Date().toISOString(), label)]}
+        onChange={vi.fn()}
+      />
+    )
+    expect(
+      screen
+        .getByRole('option', { name: label })
+        .querySelector('[data-component=location-query-match]')
+    ).toHaveTextContent('中文')
   })
 })

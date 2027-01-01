@@ -107,19 +107,27 @@ function Preview({ place }: { place: Place }) {
       {open && (
         <div className={styles.frame} data-component="location-map-frame">
           <div ref={ref} className={styles.map} data-component="location-map-preview" />
-          <small className={styles.attribution}>
-            <a href="https://openfreemap.org/" target="_blank" rel="noreferrer">
-              OpenFreeMap
-            </a>{' '}
-            · ©{' '}
-            <a href="https://openmaptiles.org/" target="_blank" rel="noreferrer">
-              OpenMapTiles
-            </a>{' '}
-            ·{' '}
-            <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">
-              OpenStreetMap
-            </a>
-          </small>
+          <details className={styles.attribution} data-component="location-map-attribution">
+            <summary
+              aria-label={t('modals.locationSearch.mapCredits')}
+              title={t('modals.locationSearch.mapCredits')}
+            >
+              <span aria-hidden="true">ⓘ</span>
+            </summary>
+            <small>
+              <a href="https://openfreemap.org/" target="_blank" rel="noreferrer">
+                OpenFreeMap
+              </a>{' '}
+              · ©{' '}
+              <a href="https://openmaptiles.org/" target="_blank" rel="noreferrer">
+                OpenMapTiles
+              </a>{' '}
+              ·{' '}
+              <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">
+                OpenStreetMap
+              </a>
+            </small>
+          </details>
         </div>
       )}
       {failed && <small role="status">{t('modals.locationSearch.unavailable')}</small>}

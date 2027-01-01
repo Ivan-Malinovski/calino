@@ -232,6 +232,7 @@
     },
     "locationSearch": {
       "onlineSource": "Onlineresultat",
+      "mapCredits": "Kortkreditering",
       "showMap": "Vis kort (indlæser OpenFreeMap online)",
       "hideMap": "Skjul kort",
       "unavailable": "Online lokationstjeneste utilgængelig"

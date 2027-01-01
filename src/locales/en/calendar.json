@@ -344,6 +344,7 @@
     },
     "locationSearch": {
       "onlineSource": "Online result",
+      "mapCredits": "Map credits",
       "showMap": "Show map (loads OpenFreeMap online)",
       "hideMap": "Hide map",
       "unavailable": "Online location service unavailable"
