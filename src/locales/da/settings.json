@@ -853,7 +853,7 @@
   "privacy": {
     "back": "← Tilbage",
     "title": "Privatlivspolitik",
-    "lastUpdated": "Senest opdateret: juli 2026",
+    "lastUpdated": "Senest opdateret: januar 2027",
     "section1": {
       "heading": "1. Dine data bliver på din enhed",
       "body": "Calino er en kalenderapp med data lokalt først. Alle dine kalenderbegivenheder, indstillinger og præferencer gemmes lokalt i browseren ved hjælp af IndexedDB og localStorage. Vi har ikke adgang til dine personlige data."
@@ -883,14 +883,22 @@
       "intro": "Calino bruger localStorage til at gemme:",
       "item1": "Dine præferencer og indstillinger",
       "item2": "Loginoplysninger til CalDAV-konti, sløret med en nøgle, der er gemt i selve appen. Det beskytter mod uformel inspektion af localStorage (f.eks. hvis et andet websted eller en udvidelse får adgang ved en fejl), men er ikke stærk kryptering mod en person med adgang til både appens kildekode og browserens lager.",
-      "outro": "Vi bruger ikke sporingscookies, analyseværktøjer eller tredjepartstjenester, der indsamler personlige oplysninger."
+      "outro": "Vi bruger ikke sporingscookies eller analyseværktøjer. Valgfrie funktioner kan bruge tredjepartstjenester som beskrevet i denne politik."
     },
     "section5": {
       "heading": "5. Ingen konto påkrævet",
       "body": "Calino kræver ikke registrering eller en konto. Du kan bruge appen med det samme uden at afgive personlige oplysninger."
     },
+    "locationServices": {
+      "heading": "6. Online adressesøgning og kortvisning (valgfrit)",
+      "intro": "Online adressesøgning er slået fra som standard. Du kan aktivere den i Indstillinger med din egen Geoapify-API-nøgle; manuel indtastning af steder og lokale forslag fungerer stadig uden den. Kortvisning kræver ikke en Geoapify-nøgle.",
+      "search": "Når du indtaster et sted med søgningen aktiveret, sender Calino din søgetekst og API-nøgle til Geoapify. Geoapify modtager også almindelige netværksoplysninger, f.eks. din IP-adresse. Calino sender ikke begivenhedstitler, noter, deltagere eller kalender-ID’er og slår ikke automatisk eksisterende begivenheder op.",
+      "storage": "Calino gemmer din API-nøgle og forbindelsen mellem et valgt sted og din gemte begivenhed på denne enhed. Nøglen og de lokalt gemte koordinater eksporteres eller synkroniseres ikke med din kalenderserver. Begivenhedens stedtekst synkroniseres stadig som normalt, hvis du bruger kalendersynkronisering. I Indstillinger kan du deaktivere onlinesøgning for at fjerne nøglen og separat rydde gemte kortplaceringer.",
+      "maps": "Kun når du klikker på Vis kort, anmoder Calino om kortindhold fra OpenFreeMap. Anmodninger om kortdata kan afsløre det viste område og almindelige netværksoplysninger, f.eks. din IP-adresse. Calino anmoder ikke om din enheds aktuelle placering og indlæser ikke kort blot ved at vise din kalender.",
+      "providers": "Disse tredjepartstjenester har deres egne privatlivspolitikker og metoder til behandling af data:"
+    },
     "section6": {
-      "heading": "6. Kontakt",
+      "heading": "7. Kontakt",
       "body": "Hvis du har spørgsmål om denne privatlivspolitik, bedes du kontakte:"
     }
   },

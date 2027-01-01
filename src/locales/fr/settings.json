@@ -853,7 +853,7 @@
   "privacy": {
     "back": "← Retour",
     "title": "Politique de confidentialité",
-    "lastUpdated": "Dernière mise à jour : juillet 2026",
+    "lastUpdated": "Dernière mise à jour : janvier 2027",
     "section1": {
       "heading": "1. Vos données restent sur votre appareil",
       "body": "Calino est une application de calendrier qui privilégie le stockage local. Tous vos événements, paramètres et préférences sont enregistrés localement dans votre navigateur avec IndexedDB et localStorage. Nous n’avons pas accès à vos données personnelles."
@@ -883,14 +883,22 @@
       "intro": "Calino utilise localStorage pour stocker :",
       "item1": "Vos préférences et paramètres.",
       "item2": "Les identifiants de votre compte CalDAV, rendus opaques à l’aide d’une clé intégrée à l’application. Cela protège contre une consultation fortuite du localStorage (par exemple, par un autre site ou une extension), mais ne constitue pas un chiffrement robuste contre une personne ayant accès au code de l’application et au stockage de votre navigateur.",
-      "outro": "Nous n’utilisons pas de cookies de suivi, d’outils d’analyse ni de services tiers qui recueillent des informations personnelles."
+      "outro": "Nous n’utilisons pas de cookies de suivi ni d’outils d’analyse. Les fonctionnalités facultatives peuvent utiliser des services tiers, comme décrit dans cette politique."
     },
     "section5": {
       "heading": "5. Aucun compte requis",
       "body": "Calino ne nécessite ni inscription ni compte. Vous pouvez utiliser l’application immédiatement sans fournir de renseignements personnels."
     },
+    "locationServices": {
+      "heading": "6. Recherche d’adresses en ligne et aperçu de carte (facultatifs)",
+      "intro": "La recherche d’adresses en ligne est désactivée par défaut. Vous pouvez l’activer dans les réglages avec votre propre clé API Geoapify ; la saisie manuelle des lieux et les suggestions locales restent utilisables sans celle-ci. Les aperçus de carte ne nécessitent pas de clé Geoapify.",
+      "search": "Lorsque vous saisissez une recherche de lieu avec la fonction activée, Calino envoie le texte de la recherche et votre clé API à Geoapify. Geoapify reçoit aussi des métadonnées réseau habituelles, comme votre adresse IP. Calino n’envoie pas les titres, notes, participants ou identifiants de calendrier et ne recherche pas automatiquement les événements existants.",
+      "storage": "Calino conserve votre clé API et l’association entre un lieu sélectionné et votre événement enregistré sur cet appareil. La clé et ces coordonnées mémorisées localement ne sont ni exportées ni synchronisées avec votre serveur de calendrier. Le texte du lieu de l’événement reste synchronisé normalement si vous utilisez la synchronisation du calendrier. Dans les réglages, vous pouvez désactiver la recherche en ligne pour supprimer la clé et effacer séparément les lieux de carte enregistrés.",
+      "maps": "Ce n’est que lorsque vous cliquez sur Afficher la carte que Calino demande du contenu cartographique à OpenFreeMap. Les requêtes de tuiles peuvent révéler la zone affichée et des métadonnées réseau habituelles, comme votre adresse IP. Calino ne demande pas la position actuelle de votre appareil et ne charge pas de carte simplement en affichant votre calendrier.",
+      "providers": "Ces services tiers ont leurs propres politiques de confidentialité et pratiques de traitement des données :"
+    },
     "section6": {
-      "heading": "6. Contact",
+      "heading": "7. Contact",
       "body": "Pour toute question sur cette politique de confidentialité, veuillez contacter :"
     }
   },

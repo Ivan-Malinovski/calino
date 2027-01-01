@@ -853,7 +853,7 @@
   "privacy": {
     "back": "← Back",
     "title": "Privacy Policy",
-    "lastUpdated": "Last updated: July 2026",
+    "lastUpdated": "Last updated: January 2027",
     "section1": {
       "heading": "1. Your Data Stays on Your Device",
       "body": "Calino is a local-first calendar application. All your calendar events, settings, and preferences are stored locally on this device using IndexedDB and localStorage. We do not have access to your personal data."
@@ -883,14 +883,22 @@
       "intro": "Calino uses localStorage to store:",
       "item1": "Your preferences and settings",
       "item2": "CalDAV account credentials, obfuscated with a key stored in the app itself. This protects against casual inspection of localStorage (e.g. another site or extension accessing it by mistake), but is not strong encryption against someone with access to both the app source and your browser storage.",
-      "outro": "We do not use tracking cookies, analytics, or third-party services that collect personal information."
+      "outro": "We do not use tracking cookies or analytics. Optional features may use third-party services as described in this policy."
     },
     "section5": {
       "heading": "5. No Account Required",
       "body": "Calino does not require registration or an account. You can use the app immediately without providing any personal information."
     },
+    "locationServices": {
+      "heading": "6. Online Address Search and Map Previews (Optional)",
+      "intro": "Online address search is off by default. You can enable it in Settings with your own Geoapify API key; manual locations and local suggestions still work without it. Map previews do not require a Geoapify key.",
+      "search": "When you type a location query with search enabled, Calino sends the typed query and your API key to Geoapify. Geoapify also receives ordinary network metadata, such as your IP address. Calino does not send event titles, notes, attendees or calendar IDs, and does not automatically look up existing events.",
+      "storage": "Calino stores your API key and the association between a selected location and your saved event on this device. The key and those locally remembered coordinates are not exported or synced to your calendar server. The event’s location text still syncs normally if you use calendar sync. In Settings, you can disable online search to remove the key and separately clear saved map locations.",
+      "maps": "Only when you click Show map does Calino request map content from OpenFreeMap. The tile requests can reveal the displayed area and ordinary network metadata, such as your IP address. Calino does not request your device’s current location or load maps just by displaying your calendar.",
+      "providers": "These are third-party services with their own privacy policies and data-handling practices:"
+    },
     "section6": {
-      "heading": "6. Contact",
+      "heading": "7. Contact",
       "body": "If you have questions about this privacy policy, please contact:"
     }
   },

@@ -853,7 +853,7 @@
   "privacy": {
     "back": "← Zurück",
     "title": "Datenschutzerklärung",
-    "lastUpdated": "Zuletzt aktualisiert: Juli 2026",
+    "lastUpdated": "Zuletzt aktualisiert: Januar 2027",
     "section1": {
       "heading": "1. Ihre Daten bleiben auf Ihrem Gerät",
       "body": "Calino ist eine lokale Kalenderanwendung. Alle Ihre Termine, Einstellungen und Präferenzen werden lokal auf diesem Gerät mithilfe von IndexedDB und localStorage gespeichert. Wir haben keinen Zugriff auf Ihre personenbezogenen Daten."
@@ -883,14 +883,22 @@
       "intro": "Calino verwendet localStorage zum Speichern von:",
       "item1": "Ihren Präferenzen und Einstellungen",
       "item2": "Anmeldedaten für CalDAV-Konten, die mit einem in der App selbst gespeicherten Schlüssel verschleiert werden. Dies schützt vor beiläufiger Einsicht in localStorage, etwa wenn eine andere Website oder Erweiterung versehentlich darauf zugreift, ist jedoch keine starke Verschlüsselung gegen Personen mit Zugriff auf den App-Quellcode und Ihren Browserspeicher.",
-      "outro": "Wir verwenden keine Tracking-Cookies, Analysedienste oder Drittanbieterdienste, die personenbezogene Daten erfassen."
+      "outro": "Wir verwenden keine Tracking-Cookies oder Analysedienste. Optionale Funktionen können wie in dieser Erklärung beschrieben Drittanbieterdienste nutzen."
     },
     "section5": {
       "heading": "5. Kein Konto erforderlich",
       "body": "Calino erfordert keine Registrierung und kein Konto. Sie können die App sofort verwenden, ohne personenbezogene Daten anzugeben."
     },
+    "locationServices": {
+      "heading": "6. Online-Adresssuche und Kartenvorschau (optional)",
+      "intro": "Die Online-Adresssuche ist standardmäßig deaktiviert. Sie können sie in den Einstellungen mit Ihrem eigenen Geoapify-API-Schlüssel aktivieren; manuelle Orteingaben und lokale Vorschläge funktionieren weiterhin ohne ihn. Für die Kartenvorschau ist kein Geoapify-Schlüssel erforderlich.",
+      "search": "Wenn Sie bei aktivierter Suche einen Ort eingeben, sendet Calino den eingegebenen Suchtext und Ihren API-Schlüssel an Geoapify. Geoapify erhält auch übliche Netzwerkmetadaten, etwa Ihre IP-Adresse. Calino übermittelt keine Termintitel, Notizen, Teilnehmer oder Kalender-IDs und sucht nicht automatisch nach bestehenden Terminen.",
+      "storage": "Calino speichert Ihren API-Schlüssel und die Zuordnung zwischen einem ausgewählten Ort und Ihrem gespeicherten Termin auf diesem Gerät. Der Schlüssel und diese lokal gespeicherten Koordinaten werden weder exportiert noch mit Ihrem Kalenderserver synchronisiert. Die Ortsangabe des Termins wird bei aktivierter Kalendersynchronisierung weiterhin wie gewohnt synchronisiert. In den Einstellungen können Sie die Online-Suche deaktivieren, um den Schlüssel zu entfernen, und gespeicherte Kartenorte separat löschen.",
+      "maps": "Erst wenn Sie auf Karte anzeigen klicken, ruft Calino Karteninhalte von OpenFreeMap ab. Die Kartenkachelanfragen können den angezeigten Bereich und übliche Netzwerkmetadaten, etwa Ihre IP-Adresse, offenlegen. Calino fragt nicht den aktuellen Standort Ihres Geräts ab und lädt keine Karte allein durch die Anzeige Ihres Kalenders.",
+      "providers": "Diese Drittanbieterdienste haben eigene Datenschutzerklärungen und Datenverarbeitungspraktiken:"
+    },
     "section6": {
-      "heading": "6. Kontakt",
+      "heading": "7. Kontakt",
       "body": "Wenn Sie Fragen zu dieser Datenschutzerklärung haben, wenden Sie sich bitte an:"
     }
   },
