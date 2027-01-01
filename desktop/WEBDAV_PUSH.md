@@ -1,12 +1,12 @@
 # WebDAV Push (#382)
 
 Push refreshes a CalDAV account as soon as its server reports a change. It works
-in an open browser tab and in experimental desktop builds. It is **off by
+in an open browser tab and in the desktop app (including when hidden in the tray). It is **off by
 default**: choose an ntfy server and turn on each account under **Settings →
 General → Push updates**. Calino has no default provider.
 
-Nothing runs after you close Calino. There is no service worker, no browser
-notification permission and no Android support.
+Nothing runs after you fully quit the desktop app or close the browser tab.
+There is no service worker, no browser notification permission and no Android support.
 
 ## Requirements
 
@@ -98,9 +98,10 @@ Limits:
 
 ## Desktop builds
 
-The native commands require the Cargo feature `experimental-webdav-push`, which
-standard builds leave out. Without it the settings are hidden. Keep the gate until
-the packaged app has passed a run with several accounts against real servers.
+The native commands use the Cargo feature `experimental-webdav-push`, enabled
+in standard desktop builds. Without it the settings are hidden. The feature
+is not enabled for any account until the user selects an ntfy provider and
+turns push on.
 
 `push.rs` uses its own HTTP client without cookies, redirects or a system proxy.
 It accepts only the main window on the app's own origin, limits streams, frame

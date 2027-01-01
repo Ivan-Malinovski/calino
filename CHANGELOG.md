@@ -6,7 +6,7 @@ All notable changes to Calino will be documented in this file.
 
 ### Added
 
-- **[Push updates for CalDAV](https://github.com/Ivan-Malinovski/calino/blob/main/desktop/WEBDAV_PUSH.md).** If your server supports WebDAV Push, an open Calino tab can refresh as soon as a calendar changes. Push is off by default. Choose an ntfy server you trust and turn on each account under **Settings → General**. The server sees when changes happen, not what they are ([#382](https://github.com/Ivan-Malinovski/calino/issues/382)).
+- **[Push updates for CalDAV](https://github.com/Ivan-Malinovski/calino/blob/main/desktop/WEBDAV_PUSH.md).** If your server supports WebDAV Push, an open Calino tab or the desktop app (even hidden in the tray) can refresh as soon as a calendar changes. Push is off by default. Choose an ntfy server you trust and turn on each account under **Settings → General**. The server sees when changes happen, not what they are ([#382](https://github.com/Ivan-Malinovski/calino/issues/382)).
 
 ### Changed
 
