@@ -55,6 +55,8 @@ don't block it as mixed content.
   request carries `X-Follow-Redirects: 1`, which Calino sends for discovery and
   the JMAP session request. Calino reads `X-Target-URL` (the final URL) for
   `.well-known` discovery.
+- Answers CORS preflights itself. Any other `OPTIONS` request is forwarded, and
+  the `DAV` response header is exposed, so Calino can check for WebDAV Push.
 - Exposes `ETag`, `Location`, `X-Target-URL`, `WWW-Authenticate` and
   `Retry-After`, and allows `POST` with JSON, so JMAP servers work through it as
   well as CalDAV/CardDAV. Live-update (EventSource) streams stay open: the

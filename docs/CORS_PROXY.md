@@ -73,7 +73,7 @@ const ALLOW_METHODS =
   'GET, POST, PUT, DELETE, PROPFIND, PROPPATCH, REPORT, OPTIONS, MKCOL, MKCALENDAR, COPY, MOVE'
 const ALLOW_HEADERS =
   'Authorization, Content-Type, Depth, Prefer, If-None-Match, If-Match, X-Follow-Redirects'
-const EXPOSE_HEADERS = 'Location, X-Target-URL, ETag, WWW-Authenticate, Retry-After'
+const EXPOSE_HEADERS = 'Location, DAV, X-Target-URL, ETag, WWW-Authenticate, Retry-After'
 
 // Authorization IS forwarded — Calino authenticates to its CalDAV server with
 // Basic auth through this proxy. Cookie and other headers are NOT forwarded.
@@ -149,8 +149,12 @@ export default {
       return new Response('Forbidden', { status: 403 })
     }
 
-    // CORS preflight.
-    if (request.method === 'OPTIONS') {
+    // CORS preflight. Any other OPTIONS request is a real DAV capability check.
+    if (
+      request.method === 'OPTIONS' &&
+      origin &&
+      request.headers.get('Access-Control-Request-Method')
+    ) {
       if (allowOrigin === null) return new Response('Forbidden', { status: 403 })
       const h = {
         'Access-Control-Allow-Origin': allowOrigin,

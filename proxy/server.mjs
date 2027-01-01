@@ -81,7 +81,7 @@ const ALLOW_METHODS =
 const ALLOW_HEADERS =
   'Authorization, Content-Type, Depth, Prefer, If-None-Match, If-Match, X-Follow-Redirects'
 
-const EXPOSE_HEADERS = 'ETag, Location, X-Target-URL, WWW-Authenticate, Retry-After'
+const EXPOSE_HEADERS = 'ETag, Location, DAV, X-Target-URL, WWW-Authenticate, Retry-After'
 
 const ALLOWED_ORIGINS_NORMALIZED = ALLOWED_ORIGINS
 const ALLOWED_TARGETS_ASCII = ALLOWED_TARGETS.map((s) => {
@@ -241,7 +241,13 @@ const server = createServer(async (req, res) => {
     // Handle CORS preflight. Reject with 403 (no CORS headers) if the
     // origin isn't allowed — never echo 'Access-Control-Allow-Origin: null',
     // which a sandboxed iframe could exploit.
-    if (req.method === 'OPTIONS') {
+    // A preflight always names a method. Any other OPTIONS request is a real
+    // DAV capability check and goes upstream like the rest.
+    if (
+      req.method === 'OPTIONS' &&
+      req.headers.origin &&
+      req.headers['access-control-request-method']
+    ) {
       const allowOrigin = getCorsAllowOrigin(req.headers.origin)
       if (allowOrigin === null) {
         res.writeHead(403, { 'Content-Type': 'text/plain' }).end('Forbidden')
@@ -344,6 +350,7 @@ const server = createServer(async (req, res) => {
     // WWW-Authenticate and Retry-After are for JMAP: Calino tells a rejected
     // password from "not a JMAP server" by the challenge on a 401, and honours
     // the server's rate-limit delay.
+    // DAV lists the server's capabilities, including WebDAV Push.
     outHeaders['access-control-expose-headers'] = EXPOSE_HEADERS
 
     // Strip any credentials from the URL we echo back. Even though the proxy
