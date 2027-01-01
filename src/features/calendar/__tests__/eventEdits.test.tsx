@@ -14,7 +14,13 @@ const day = (iso: string): string => format(parseISO(iso), 'yyyy-MM-dd')
 const time = (iso: string): string => format(parseISO(iso), 'HH:mm')
 
 function open(event: CalendarEvent, clickedEventId = event.id): void {
-  render(<EventPreviewPopup event={event} position={position} clickedEventId={clickedEventId} />)
+  render(
+    <EventPreviewPopup
+      event={stored(event.id)!}
+      position={position}
+      clickedEventId={clickedEventId}
+    />
+  )
 }
 // Opens the field showing `text`, then changes the input holding `value`.
 function edit(text: string | RegExp, value: string, next: string): void {
