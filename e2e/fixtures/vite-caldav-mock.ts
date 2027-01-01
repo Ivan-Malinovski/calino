@@ -236,6 +236,13 @@ const ACCOUNTS: MockAccount[] = [
         components: ['VEVENT', 'VTODO', 'VJOURNAL'],
       },
       {
+        // Owned by conference-links.spec.ts.
+        path: '/dav/calendars/user/conference-394/',
+        displayName: 'Conference',
+        color: '#0F9D58',
+        components: ['VEVENT'],
+      },
+      {
         // Owned by `event-color.spec.ts` (issue #205), which seeds events with
         // an RFC 7986 COLOR property and asserts the exact bytes after an edit.
         path: '/dav/calendars/user/ev-color/',

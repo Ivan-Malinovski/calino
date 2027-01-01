@@ -354,6 +354,7 @@
       "emailAttendeesCount_other": "{{count}} deelnemers e-mailen",
       "endMustBeAfterStart": "De eindtijd moet na de begintijd liggen",
       "failedToUpdateOccurrence": "Deze herhaling bijwerken mislukt. De oorspronkelijke gebeurtenis is behouden.",
+      "joinMeeting": "Deelnemen aan vergadering",
       "markComplete": "\"{{title}}\" markeren als voltooid",
       "markCompleteShort": "Markeren als voltooid",
       "markIncomplete": "\"{{title}}\" markeren als onvoltooid",

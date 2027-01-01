@@ -242,6 +242,7 @@
       "emailAttendeesCount_other": "E-mail {{count}} attendees",
       "endMustBeAfterStart": "Slut skal være efter start",
       "failedToUpdateOccurrence": "Mislykkedes to update this forekomst. The original begivenhed was kept.",
+      "joinMeeting": "Deltag i mødet",
       "markComplete": "Markér \"{{title}}\" som fuldført",
       "markCompleteShort": "Markér som fuldført",
       "markIncomplete": "Markér \"{{title}}\" som ikke fuldført",

@@ -354,6 +354,7 @@
       "emailAttendeesCount_other": "Invia un’email a {{count}} partecipanti",
       "endMustBeAfterStart": "La fine deve essere successiva all'inizio",
       "failedToUpdateOccurrence": "Impossibile aggiornare questa occorrenza. L'evento originale è stato mantenuto.",
+      "joinMeeting": "Partecipa alla riunione",
       "markComplete": "Contrassegna “{{title}}” come completata",
       "markCompleteShort": "Segna come completata",
       "markIncomplete": "Contrassegna “{{title}}” come non completata",

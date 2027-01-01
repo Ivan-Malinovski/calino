@@ -354,6 +354,7 @@
       "emailAttendeesCount_other": "给 {{count}} 位参与者发邮件",
       "endMustBeAfterStart": "结束时间必须晚于开始时间",
       "failedToUpdateOccurrence": "更新此次重复失败，原日程已保留。",
+      "joinMeeting": "加入会议",
       "markComplete": "将“{{title}}”标记为已完成",
       "markCompleteShort": "标记为已完成",
       "markIncomplete": "将“{{title}}”标记为未完成",

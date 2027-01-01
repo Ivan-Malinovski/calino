@@ -92,6 +92,8 @@ export interface CalendarEvent {
   title: string
   description?: string
   location?: string
+  /** Original VEVENT CONFERENCE / X-GOOGLE-CONFERENCE property lines, including parameters. */
+  conferenceProperties?: string[]
   start: string
   end: string
   isAllDay: boolean

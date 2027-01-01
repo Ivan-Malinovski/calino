@@ -354,6 +354,7 @@
       "emailAttendeesCount_other": "Envoyer un e-mail à {{count}} participants",
       "endMustBeAfterStart": "L’heure de fin doit être postérieure à celle de début",
       "failedToUpdateOccurrence": "Échec de la mise à jour de cette occurrence. L’événement d’origine a été conservé.",
+      "joinMeeting": "Rejoindre la réunion",
       "markComplete": "Marquer « {{title}} » comme terminé",
       "markCompleteShort": "Marquer comme terminé",
       "markIncomplete": "Marquer « {{title}} » comme inachevé",

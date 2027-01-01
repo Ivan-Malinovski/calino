@@ -21,6 +21,7 @@ import { formatHome, homeDayKey, homeTimezone, useHomeTimezone } from '@/lib/hom
 import { createUuid } from '@/lib/uuid'
 import { calendarMutesReminders, eventVersion, useCalendarStore } from '@/store/calendarStore'
 import { useCalDAV } from '@/features/caldav/hooks/useCalDAV'
+import { getEventConferenceProperties } from '@/features/caldav/adapter/conferenceMetadata'
 import { showToast } from '@/lib/toast'
 import { safeCalDAVUpdate } from '@/lib/caldavHelpers'
 import { buildRRuleString } from '@/lib/recurrence'
@@ -1437,8 +1438,10 @@ export function EventModal(): JSX.Element | null {
             ? storedInMasterFrame(masterEvent, originalOccurrenceDate)
             : originalOccurrenceDate
 
+          const sourceEvent = selectedStoredEvent?.recurrenceId ? selectedStoredEvent : masterEvent
+          const inheritedConference = getEventConferenceProperties(sourceEvent)
           const exceptionEvent: CalendarEvent = {
-            ...(selectedStoredEvent?.recurrenceId ? selectedStoredEvent : masterEvent),
+            ...sourceEvent,
             id: selectedStoredEvent?.recurrenceId
               ? selectedStoredEvent.id
               : `${originalEventId}-${originalOccurrenceDate}`,
@@ -1498,15 +1501,23 @@ export function EventModal(): JSX.Element | null {
             isTaskMode &&
             exceptionEvent.resourceHref &&
             exceptionEvent.resourceHref !== masterEvent.resourceHref
-          networkWrites.push(() =>
-            standalone
-              ? updateCalDAVEvent(masterEvent.calendarId, exceptionEvent)
-              : saveRecurrenceOverride(
-                  masterEvent.calendarId,
-                  masterWithoutLegacyExdate,
-                  exceptionEvent
-                )
-          )
+          networkWrites.push(async () => {
+            const conferenceProperties = await inheritedConference
+            const exception = { ...exceptionEvent, conferenceProperties }
+            if (
+              conferenceProperties !== undefined &&
+              exceptionEvent.conferenceProperties === undefined
+            ) {
+              updateEvent(exceptionEvent.id, { conferenceProperties })
+            }
+            if (standalone) await updateCalDAVEvent(masterEvent.calendarId, exception)
+            else
+              await saveRecurrenceOverride(
+                masterEvent.calendarId,
+                masterWithoutLegacyExdate,
+                exception
+              )
+          })
         } else if (mode === 'future' && originalEventId) {
           // "This and following events": split the series at the current
           // occurrence.  The master event keeps all past occurrences (ending
@@ -1531,13 +1542,16 @@ export function EventModal(): JSX.Element | null {
             rruleString: masterRruleString,
           } = buildMasterTruncation(masterEvent, originalOccurrenceDate)
 
+          // Start the local metadata read before truncating the source resource.
+          const inheritedConference = getEventConferenceProperties(masterEvent)
           updateEvent(originalEventId, {
             excludedDates: updatedExcludedDates,
             recurrence: masterRecurrence,
             rruleString: masterRruleString,
           })
-          networkWrites.push(() =>
-            safeCalDAVUpdate(
+          networkWrites.push(async () => {
+            await inheritedConference
+            await safeCalDAVUpdate(
               updateCalDAVEvent,
               masterEvent.calendarId,
               {
@@ -1551,12 +1565,13 @@ export function EventModal(): JSX.Element | null {
                 recurrence: masterRecurrence,
                 rruleString: masterRruleString,
               }
-            ).then(() => {})
-          )
+            )
+          })
 
           // Create the new series starting from the current occurrence
           const newSeriesEvent: CalendarEvent = {
             id: createUuid(),
+            conferenceProperties: isTaskMode ? undefined : masterEvent.conferenceProperties,
             calendarId: masterEvent.calendarId,
             title,
             description: description || undefined,
@@ -1592,7 +1607,18 @@ export function EventModal(): JSX.Element | null {
           if (attachments.length) saveAttachments(newSeriesEvent.id)
           networkWrites.push(async () => {
             try {
-              await createCalDAVEvent(masterEvent.calendarId, newSeriesEvent)
+              const conferenceProperties = await inheritedConference
+              if (
+                !isTaskMode &&
+                conferenceProperties !== undefined &&
+                newSeriesEvent.conferenceProperties === undefined
+              ) {
+                updateEvent(newSeriesEvent.id, { conferenceProperties })
+              }
+              await createCalDAVEvent(masterEvent.calendarId, {
+                ...newSeriesEvent,
+                conferenceProperties: isTaskMode ? undefined : conferenceProperties,
+              })
             } catch {
               // `createEvent` queues a pending change and marks the event
               // failed; the toast is what tells the user it did.

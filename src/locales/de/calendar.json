@@ -242,6 +242,7 @@
       "emailAttendeesCount_other": "Email {{count}} attendees",
       "endMustBeAfterStart": "Ende must be after start",
       "failedToUpdateOccurrence": "Failed to update this occurrence. The original event was kept.",
+      "joinMeeting": "Meeting beitreten",
       "markComplete": "Mark \"{{title}}\" as complete",
       "markCompleteShort": "Mark complete",
       "markIncomplete": "Mark \"{{title}}\" as incomplete",
