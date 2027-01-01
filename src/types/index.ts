@@ -477,6 +477,8 @@ export interface UserSettings {
   overlapSuggestions: boolean
   todayMotion: boolean
   todayLocation: import('@/features/calendar/lib/todaySky').Coordinates | null
+  /** How often this device fetches remote changes. Never synced. */
+  autoSyncMinutes: import('@/features/desktop/refresh').RefreshMinutes
   todayStartup: boolean
   todaySouthernSeasons: boolean
   todayHiddenSections: string[]

@@ -124,8 +124,16 @@ export async function getCredentialById(id: string): Promise<CalDAVCredentials |
   return credentials.find((c) => c.id === id)
 }
 
+// A password or header rotation can retain both the account and credential IDs.
+const revisions = new Map<string, number>()
+
+export function credentialRevision(id: string): number {
+  return revisions.get(id) ?? 0
+}
+
 export function deleteCredential(id: string): void {
   const stored = getAllStoredCredentials()
+  revisions.delete(id)
   const filtered = stored.filter((c) => c.id !== id)
   localStorage.setItem(CREDENTIALS_KEY, JSON.stringify(filtered))
 }
@@ -155,5 +163,6 @@ export async function updateCredential(
             ),
     }
     localStorage.setItem(CREDENTIALS_KEY, JSON.stringify(stored))
+    revisions.set(id, credentialRevision(id) + 1)
   }
 }

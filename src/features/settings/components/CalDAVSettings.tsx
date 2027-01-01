@@ -15,8 +15,50 @@ import { AddCalendarModal } from '@/features/calendar/components/AddCalendarModa
 import { SubscribeCalendarModal } from '@/features/calendar/components/SubscribeCalendarModal'
 import { useWebcalSubscriptions } from '@/features/webcal/hooks/useWebcalSubscriptions'
 import type { WebcalSubscription } from '@/features/webcal/types'
+import { Capacitor } from '@capacitor/core'
+import { normalizeRefresh, refreshMinutes } from '@/features/desktop/refresh'
+import { deferEdit } from '@/lib/tabSession'
 import { useConfigStore } from '@/store/configStore'
+import { useSettingsStore } from '@/store/settingsStore'
 import styles from './Settings.module.css'
+
+// Android has its own background sync setting.
+const isNative = Capacitor.isNativePlatform()
+
+export function AutoSyncSetting(): JSX.Element {
+  const { t } = useTranslation('settings')
+  const current = useSettingsStore((state) => state.autoSyncMinutes)
+  const optionLabel = (minutes: number): string => {
+    if (minutes === 0) return t('caldav.autoSync.off')
+    return minutes === 1 ? t('caldav.autoSync.minute') : t('caldav.autoSync.minutes', { minutes })
+  }
+  return (
+    <div className={styles.row} data-component="setting-row" data-setting="auto-sync">
+      <div className={styles.rowInfo}>
+        <div className={styles.rowLabel}>{t('caldav.autoSync.label')}</div>
+        <div className={styles.rowDesc}>{t('caldav.autoSync.desc')}</div>
+      </div>
+      <div className={styles.rowControl}>
+        <select
+          className={styles.select}
+          value={current}
+          aria-label={t('caldav.autoSync.label')}
+          onChange={(event) => {
+            const autoSyncMinutes = normalizeRefresh(Number(event.target.value))
+            const save = (): void => useSettingsStore.getState().updateSettings({ autoSyncMinutes })
+            if (!deferEdit(save)) save()
+          }}
+        >
+          {refreshMinutes.map((minutes) => (
+            <option key={minutes} value={minutes}>
+              {optionLabel(minutes)}
+            </option>
+          ))}
+        </select>
+      </div>
+    </div>
+  )
+}
 
 interface TestState {
   status: 'testing' | 'ok' | 'error'
@@ -312,6 +354,7 @@ export function CalDAVSettings({ searchControl }: { searchControl?: JSX.Element 
           </svg>
           {t('caldav.addAccount')}
         </button>
+        {!isNative && <AutoSyncSetting />}
       </div>
 
       <div className={styles.group} data-component="webcal-subscriptions">

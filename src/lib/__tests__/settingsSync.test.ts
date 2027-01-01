@@ -43,6 +43,16 @@ describe('settingsSync', () => {
     storage.reset()
   })
 
+  it('keeps the automatic sync interval local and resets it to five minutes', () => {
+    const { updateSettings, resetSettings } = useSettingsStore.getState()
+    updateSettings({ autoSyncMinutes: 0 })
+    expect(JSON.parse(serializeSettings()).settings).not.toHaveProperty('autoSyncMinutes')
+    applyRemotePayload({ settings: { autoSyncMinutes: 60 } })
+    expect(useSettingsStore.getState().autoSyncMinutes).toBe(0)
+    resetSettings()
+    expect(useSettingsStore.getState().autoSyncMinutes).toBe(5)
+  })
+
   it('keeps Today startup strictly local, including across disable and re-enable', () => {
     const { updateSettings } = useSettingsStore.getState()
     updateSettings({ defaultView: 'week' })

@@ -3,6 +3,7 @@ import { onDisplaySync, trackTabWork } from '@/lib/tabSession'
 import { CalDAVContext } from './calDAVContext'
 import { useCalDAVInstance } from './useCalDAV'
 import { useTabWriter } from '@/hooks/useTabWriter'
+import { useAutoSync } from './useAutoSync'
 import { useJmapPush } from './useJmapPush'
 
 /**
@@ -16,9 +17,17 @@ import { useJmapPush } from './useJmapPush'
  * viewport resize crossing the mobile breakpoint. Mount this once, near the
  * root, and every consumer reads the same state and callbacks.
  */
-export function CalDAVProvider({ children }: { children: ReactNode }): JSX.Element {
+export function CalDAVProvider({
+  children,
+  display = false,
+}: {
+  children: ReactNode
+  display?: boolean
+}): JSX.Element {
   const caldav = useCalDAVInstance()
   const writer = useTabWriter()
+  // DisplayAgenda owns its own provisioning, feed and calendar retry cycle.
+  useAutoSync(writer && !display, caldav)
   const refresh = useEffectEvent(async () => {
     if (caldav.syncState.status === 'syncing') return
     try {

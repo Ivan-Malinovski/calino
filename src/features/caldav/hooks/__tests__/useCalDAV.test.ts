@@ -3,7 +3,8 @@ import { renderHook, waitFor, act } from '@testing-library/react'
 import { useCalendarStore } from '@/store/calendarStore'
 import { useSettingsStore } from '@/store/settingsStore'
 import * as rawIcs from '@/lib/rawIcsStore'
-import { showToast } from '@/lib/toast'
+import { useConfigStore } from '@/store/configStore'
+import { showBrokenEventsNotification, showDuplicateUidNotification, showToast } from '@/lib/toast'
 import type { CalendarEvent } from '@/types'
 import type { CalDAVCalendar } from '../../types'
 import type { CalDAVClient } from '../../client/CalDAVClient'
@@ -43,7 +44,12 @@ vi.mock('../../sync/syncEngine', async (importOriginal) => {
 vi.mock('@/lib/uuid')
 vi.mock('@/lib/toast', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/lib/toast')>()
-  return { ...actual, showToast: vi.fn() }
+  return {
+    ...actual,
+    showToast: vi.fn(),
+    showBrokenEventsNotification: vi.fn(),
+    showDuplicateUidNotification: vi.fn(),
+  }
 })
 
 // ---------------------------------------------------------------------------
@@ -1363,6 +1369,21 @@ describe('useCalDAV', () => {
   // removeAccount
   // -----------------------------------------------------------------------
   describe('removeAccount', () => {
+    it('lets an automatic sync settle before removing its account', async () => {
+      mockAccountStorage.getAllAccounts.mockReturnValue([mockAccount])
+      mockAccountStorage.getAccountById.mockReturnValue(mockAccount)
+      mockAccountStorage.getCalendarsByAccountId.mockReturnValue([])
+      const { result } = renderHook(() => useCalDAV())
+      await waitFor(() => expect(result.current.accounts).toHaveLength(1))
+      await act(async () => {
+        const sync = result.current.syncAll({ active: () => true })
+        const removal = result.current.removeAccount(mockAccount.id)
+        expect(mockAccountStorage.deleteAccount).not.toHaveBeenCalled()
+        await Promise.all([sync, removal])
+      })
+      expect(mockAccountStorage.deleteAccount).toHaveBeenCalledWith(mockAccount.id)
+    })
+
     it('removes account, credentials, and associated calendars', async () => {
       mockAccountStorage.getAllAccounts.mockReturnValue([mockAccount])
       mockAccountStorage.getAllCalendars.mockReturnValue([mockCalendar])
@@ -2498,6 +2519,104 @@ describe('useCalDAV', () => {
   // syncAll
   // -----------------------------------------------------------------------
   describe('syncAll', () => {
+    it.each(['Off', 'narrow', 'locked', 'cancelled'])(
+      'handles a slow automatic sweep when %s',
+      async (mode) => {
+        const accounts = [mockAccount, { ...mockAccount, id: 'second' }]
+        mockAccountStorage.getAllAccounts.mockReturnValue(accounts)
+        mockAccountStorage.getAccountById.mockImplementation((id) =>
+          accounts.find((a) => a.id === id)
+        )
+        const { result } = renderHook(() => useCalDAV())
+        await waitFor(() => expect(result.current.accounts).toHaveLength(2))
+        let release!: () => void
+        const slow = new Promise<void>((resolve) => {
+          release = resolve
+        })
+        const second = {
+          ...mockCalendar,
+          accountId: 'second',
+          id: 'cal-2',
+          url: mockCalendar.url + 'second/',
+        }
+        mockAccountStorage.getCalendarsByAccountId.mockImplementation((id) => [
+          id === mockAccount.id ? mockCalendar : second,
+        ])
+        const fetchEvents = vi
+          .fn()
+          .mockResolvedValueOnce(slow.then(() => []))
+          .mockResolvedValue([])
+        mockCalDAVClient.createCalDAVClient.mockResolvedValue({
+          fetchEvents,
+          fetchCalendars: vi.fn().mockResolvedValue([]),
+        } as unknown as Awaited<ReturnType<typeof CalDAVClientModule.createCalDAVClient>>)
+        const previous = useConfigStore.getState().runtimeSignIn
+        try {
+          await act(async () => {
+            let enabled = true
+            const automatic = result.current.syncAll({
+              active: () => enabled,
+              accountIds: mode === 'narrow' ? [mockAccount.id] : undefined,
+            })
+            await waitFor(() => expect(fetchEvents).toHaveBeenCalledTimes(1))
+            const manual = mode === 'cancelled' ? automatic : result.current.syncAll()
+            enabled = mode === 'narrow'
+            if (mode === 'locked') useConfigStore.setState({ runtimeSignIn: 'required' })
+            expect(mockAccountStorage.updateAccountLastSync).not.toHaveBeenCalled()
+            release()
+            const [, outcome] = await Promise.allSettled([automatic, manual])
+            expect(outcome.status).toBe(
+              mode === 'locked' || mode === 'cancelled' ? 'rejected' : 'fulfilled'
+            )
+          })
+          expect(fetchEvents.mock.calls.map(([url]) => url)).toEqual(
+            mode === 'locked' || mode === 'cancelled'
+              ? [mockCalendar.url]
+              : [mockCalendar.url, second.url]
+          )
+        } finally {
+          useConfigStore.setState({ runtimeSignIn: previous })
+        }
+      }
+    )
+
+    it('shares the entire automatic sweep with concurrent manual and display requests', async () => {
+      const accounts = [mockAccount, { ...mockAccount, id: 'second' }]
+      mockAccountStorage.getAllAccounts.mockReturnValue(accounts)
+      mockAccountStorage.getAccountById.mockImplementation((id) =>
+        accounts.find((a) => a.id === id)
+      )
+      mockAccountStorage.getCalendarsByAccountId.mockReturnValue([])
+      const { result } = renderHook(() => useCalDAV())
+      await waitFor(() => expect(result.current.accounts.length).toBe(2))
+      await act(async () => {
+        const automatic = result.current.syncAll({ active: () => true })
+        await Promise.all([automatic, result.current.syncAll()])
+      })
+      expect(mockAccountStorage.updateAccountLastSync).toHaveBeenCalledTimes(2)
+    })
+
+    it('preserves manual sync of local accounts when runtime configuration is unavailable', async () => {
+      mockAccountStorage.getAllAccounts.mockReturnValue([mockAccount])
+      mockAccountStorage.getAllCalendars.mockReturnValue([])
+      mockAccountStorage.getAccountById.mockReturnValue(mockAccount)
+      mockAccountStorage.getCalendarsByAccountId.mockReturnValue([])
+      const { result } = renderHook(() => useCalDAV())
+      await waitFor(() => expect(result.current.accounts).toHaveLength(1))
+      const previous = useConfigStore.getState().runtimeConfigFailed
+      try {
+        useConfigStore.setState({ runtimeConfigFailed: true })
+        await act(async () => {
+          await result.current.syncAll()
+        })
+        expect(
+          mockAccountStorage.updateAccountLastSync.mock.calls.map((call) => call[0])
+        ).toContain(mockAccount.id)
+      } finally {
+        useConfigStore.setState({ runtimeConfigFailed: previous })
+      }
+    })
+
     it('syncs all accounts', async () => {
       mockAccountStorage.getAllAccounts.mockReturnValue([mockAccount])
       mockAccountStorage.getAllCalendars.mockReturnValue([])
@@ -2945,6 +3064,30 @@ describe('useCalDAV', () => {
       expect(issue.resources).toHaveLength(2)
       expect(issue.resources.find((r) => r.kept)?.title).toBe('Event A')
       expect(issue.resources.find((r) => !r.kept)?.title).toBe('Event B')
+    })
+
+    it('keeps background issue summaries quiet and reports them on manual sync', async () => {
+      await wireCollidingServer()
+      const { result } = renderHook(() => useCalDAV())
+      await waitFor(() => expect(result.current.accounts).toHaveLength(1))
+      const previous = useCalendarStore.getState().brokenEvents
+      useCalendarStore.setState({
+        brokenEvents: [{ event: eventA, reason: 'invalid', detectedAt: '2024-01-01' }],
+      })
+      try {
+        await act(async () => {
+          await result.current.syncAll({ active: () => true })
+          await result.current.syncAll({ active: () => true })
+        })
+        expect(useCalendarStore.getState().duplicateUidIssues).toHaveLength(1)
+        expect(showBrokenEventsNotification).not.toHaveBeenCalled()
+        expect(showDuplicateUidNotification).not.toHaveBeenCalled()
+        await act(() => result.current.syncAll())
+        expect(showBrokenEventsNotification).toHaveBeenCalledWith(1)
+        expect(showDuplicateUidNotification).toHaveBeenCalledWith(1)
+      } finally {
+        useCalendarStore.setState({ brokenEvents: previous })
+      }
     })
 
     it('stays stable across repeated syncs (no flip-flop, no duplicate issues)', async () => {

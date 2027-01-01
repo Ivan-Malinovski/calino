@@ -10,6 +10,7 @@ vi.mock('@/features/caldav/hooks/useCalDAV', () => ({
   useCalDAV: () => ({
     accounts: [],
     syncAccount: vi.fn(),
+    syncAll: vi.fn().mockResolvedValue(undefined),
     syncState: { status: 'idle' },
     updateCalendar: mockUpdateCalDAVCalendar,
     deleteCalendarFromServer: vi.fn(),

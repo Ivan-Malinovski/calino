@@ -629,7 +629,14 @@
     "confirmRemoveSubscription": "移除该日历订阅？其日程将从本地删除。",
     "confirmRemoveAccount": "确定要移除该账户吗？日历数据会保留在本地。",
     "credentialsNotFound": "未找到凭证",
-    "accountProtocol": "账户协议"
+    "accountProtocol": "账户协议",
+    "autoSync": {
+      "label": "自动同步",
+      "desc": "Calino 打开时从账户获取更改的频率。仅适用于此设备。",
+      "off": "关闭",
+      "minute": "每分钟",
+      "minutes": "每 {{minutes}} 分钟"
+    }
   },
   "data": {
     "webmcp": {

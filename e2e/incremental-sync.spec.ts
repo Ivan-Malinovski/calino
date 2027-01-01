@@ -117,6 +117,77 @@ test.describe('incremental sync (RFC 6578)', () => {
     })
   })
 
+  test('desktop refresh can be disabled locally without disabling manual sync', async ({
+    page,
+    baseURL,
+  }) => {
+    await page.addInitScript(() => {
+      Object.assign(window, { __TAURI__: { core: { invoke: async () => undefined } } })
+    })
+    await page.clock.install()
+    await page.goto('/settings?tab=caldav')
+    const interval = page.getByRole('combobox', { name: 'Automatic sync' })
+    await expect(interval).toHaveValue('5')
+    await interval.selectOption('0')
+    await page.reload()
+    await expect(interval).toHaveValue('0')
+    const mock = new Mock(page, baseURL!)
+    await mock.put(`${INC}off.ics`, ics('off', 'Startup event', dayStamp(1)))
+    await page.goto('/month')
+    await expect.poll(() => storedEventTitles(page)).toContain('Startup event')
+    await mock.put(`${INC}off.ics`, ics('off', 'Manual edit', dayStamp(1)))
+    const before = (await mock.requests(HOME)).length
+    await page.clock.fastForward(601_000)
+    expect(await mock.requests(HOME)).toHaveLength(before)
+    await syncAll(page)
+    await expect.poll(() => storedEventTitles(page)).toContain('Manual edit')
+  })
+
+  test('a hidden browser tab waits and catches up when it is shown again', async ({
+    page,
+    baseURL,
+  }) => {
+    await page.clock.install()
+    const mock = new Mock(page, baseURL!)
+    const put = (title: string) => mock.put(`${INC}tab.ics`, ics('inc-tab', title, dayStamp(1)))
+    const show = (state: string) =>
+      page.evaluate((value) => {
+        Object.defineProperty(document, 'visibilityState', { configurable: true, value })
+        document.dispatchEvent(new Event('visibilitychange'))
+      }, state)
+    await put('Before hiding')
+    await page.goto('/month')
+    await expect.poll(() => storedEventTitles(page)).toContain('Before hiding')
+    await page.waitForLoadState('networkidle')
+    await show('hidden')
+    await put('Changed while hidden')
+    const before = (await mock.requests(HOME)).length
+    await page.clock.fastForward(601_000)
+    expect(await mock.requests(HOME)).toHaveLength(before)
+    await show('visible')
+    await expect.poll(() => storedEventTitles(page)).toContain('Changed while hidden')
+  })
+
+  test('hidden desktop main imports remote edits without a pending write', async ({
+    page,
+    baseURL,
+  }) => {
+    await page.addInitScript(() => {
+      Object.assign(window, { __TAURI__: { core: { invoke: async () => undefined } } })
+      Object.defineProperty(document, 'hidden', { value: true })
+      Object.defineProperty(document, 'visibilityState', { value: 'hidden' })
+    })
+    await page.clock.install()
+    const mock = new Mock(page, baseURL!)
+    const put = (title: string) => mock.put(`${INC}tray.ics`, ics('inc-tray', title, dayStamp(1)))
+    await put('Before refresh')
+    await page.goto('/month')
+    await expect.poll(() => storedEventTitles(page)).toContain('Before refresh')
+    await put('After refresh')
+    await page.clock.fastForward(301_000)
+    await expect.poll(() => storedEventTitles(page)).toContain('After refresh')
+  })
+
   test('a first sync stores the collection cursors it will sync against next time', async ({
     page,
     baseURL,
