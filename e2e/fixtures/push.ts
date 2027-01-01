@@ -58,18 +58,27 @@ export async function seedPushAccount(
 export class PushServer {
   readonly registrations = new Map<string, Call>()
   readonly posts: string[] = []
+  readonly removals: string[] = []
   refuseRemoval = false
+  /** Removes the registration, but the answer never reaches the page. */
+  loseRemoval = false
+  /** Removals are answered once this settles. */
+  holdRemoval?: Promise<void>
   private next = 1
   private readonly added: string[] = []
 
   constructor(private readonly page: Page) {}
 
   /** `null` passes the request on to the mock CalDAV server. */
-  private answer({ method, url, body }: Call): Answer | null {
+  private async answer({ method, url, body }: Call): Promise<Answer | null> {
     const { pathname } = new URL(url)
     if (method === 'DELETE' && pathname.startsWith('/push_subscription/')) {
+      this.removals.push(url)
+      await this.holdRemoval
       if (this.refuseRemoval) return { status: 503 }
-      return { status: this.registrations.delete(url) ? 204 : 404 }
+      const status = this.registrations.delete(url) ? 204 : 404
+      if (this.loseRemoval) throw new Error('Connection lost')
+      return { status }
     }
     if (method === 'OPTIONS') return { status: 200, headers: { DAV: '1, webdav-push' } }
     if (method === 'PROPFIND' && body.includes(ns))

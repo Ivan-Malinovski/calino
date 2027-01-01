@@ -29,7 +29,7 @@ const disk = vi.hoisted(() => ({
 const copy = (record: PushRecord): PushRecord => ({
   ...record,
   scope: { ...record.scope },
-  registrations: record.registrations.map((r) => ({ ...r, locations: [...r.locations] })),
+  registrations: structuredClone(record.registrations),
 })
 vi.mock('../store', () => ({
   loadConfig: async () => ({ ...disk.config, accounts: [...disk.config.accounts] }),

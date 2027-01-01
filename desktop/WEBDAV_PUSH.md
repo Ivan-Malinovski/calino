@@ -62,8 +62,17 @@ replaces them after about a week.
   or resetting Calino** removes the registration, using the credentials that
   created it. Only a validated `/push_subscription/<id>` on the calendar server is
   ever deleted.
+- **Every address has its own expiry**, and only the one the server confirmed
+  counts as registered. Addresses awaiting removal are dropped from the list when
+  they expire.
 - **If removal fails**, Settings lists the count and expiry and offers **Try
-  again**. Calino also retries while it is open.
+  again**, also for a deselected calendar of an account that stays on. Calino
+  retries while it is open, after 1 minute at first and at most an hour apart.
+- **If a removal gets no answer**, the address no longer counts as registered.
+  Calino settles the removal before it registers that calendar again. Until then
+  Settings shows the calendar as not registered, and scheduled refresh continues.
+- **A reset** waits up to 20 seconds for removals. Answers that arrive later
+  can't store anything.
 - **If credentials change elsewhere**, for example in a mounted config, the old
   registrations can't be removed with the new ones. They remain until they expire.
 - **If a registration request gets no clear answer**, Calino waits for it to

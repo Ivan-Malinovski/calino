@@ -1,6 +1,6 @@
 import { SKEW, type DavClient } from './dav'
 import { decrypt } from './encryption'
-import { issueOf, type PushIssue } from './errors'
+import { issueOf, PushError, type PushIssue } from './errors'
 import { notificationTopic } from './protocol'
 import type { PushRecord, Registration } from './store'
 import type { Listen } from './stream'
@@ -69,32 +69,61 @@ export function invalidations(
   return notify
 }
 
+/** Failed removals. In memory only, so a restart tries again at once. */
+const removals = new WeakMap<Registration, { tries: number; next: number }>()
+const backoff = (first: number, tries: number) =>
+  Date.now() + Math.min(3600000, first * 2 ** Math.min(tries, 10))
+
+/** Addresses to remove. They never count as registered, whatever their expiry. */
+export const leftovers = ({ locations, active }: Registration) =>
+  locations.filter((location) => location !== active)
+export const removalFailed = (registration: Registration) => removals.has(registration)
+
+/** To be saved before the first DELETE: its answer may never arrive. */
+export function demote(registration: Registration): boolean {
+  if (!registration.active) return false
+  registration.active = undefined
+  removals.delete(registration)
+  return true
+}
+
 /**
- * Removes one collection's registrations. What cannot be removed stays listed,
- * so it can be retried or shown until the server lets it expire.
+ * Removes what is not in use. What cannot be removed stays listed until its own
+ * expiry. Returns whether there is anything to save or show.
  */
-export async function dropLocations(
+export async function removeLeftovers(
   registration: Registration,
   dav: DavClient,
-  keep?: string
-): Promise<PushIssue | undefined> {
-  let issue: PushIssue | undefined
-  const gone = registration.expires + SKEW < Date.now()
-  const results = await Promise.all(
-    registration.locations.map(async (location) => {
-      if (location === keep) return location
-      // A known expiry applies to the newest location; older ones end sooner.
-      if (gone) return
-      try {
-        await dav.remove(registration.collection, location)
-      } catch (error) {
-        issue = issueOf(error, 'davBlocked')
-        return location
+  force = false
+): Promise<boolean> {
+  const list = leftovers(registration)
+  if (!list.length) return false
+  const failed = removals.get(registration)
+  const due = force || !failed || failed.next <= Date.now()
+  const gone = new Set<string>()
+  await Promise.all(
+    list.map(async (location) => {
+      if (registration.ends[location] + SKEW >= Date.now()) {
+        if (!due) return
+        try {
+          await dav.remove(registration.collection, location)
+        } catch {
+          return
+        }
       }
+      gone.add(location)
     })
   )
-  registration.locations = results.filter((location) => location !== undefined)
-  return issue
+  registration.locations = registration.locations.filter((location) => !gone.has(location))
+  registration.ends = Object.fromEntries(
+    registration.locations.map((location) => [location, registration.ends[location]])
+  )
+  if (gone.size === list.length) removals.delete(registration)
+  else if (due) {
+    const tries = failed?.tries ?? 0
+    removals.set(registration, { tries: tries + 1, next: backoff(60000, tries) })
+  }
+  return due || gone.size > 0
 }
 
 export const unresolved = ({ locations, pending = 0 }: Registration) =>
@@ -123,13 +152,24 @@ export function startSession(options: Options) {
   let reconnect: number | undefined
   let maintaining: Promise<void> | undefined
   let again = false
+  // Also right after a start: an earlier removal may still be in doubt.
+  let force = true
+  /** Registrations that failed with a clear answer. */
+  const refused = new Map<string, { tries: number; next: number; issue: PushIssue }>()
 
   const find = (collection: string) => record.registrations.find((r) => r.collection === collection)
   const isLive = (registration?: Registration) =>
-    !!registration?.locations.length && registration.expires > Date.now()
-  const isDue = (collection: string) => {
+    !!registration?.active && registration.ends[registration.active] > Date.now()
+  const waiting = (collection: string) => (find(collection)?.pending ?? 0) > Date.now()
+  /** A removal without an answer could still hit a new registration. Settle it first. */
+  const inDoubt = (collection: string) => {
     const registration = find(collection)
-    if ((registration?.pending ?? 0) > Date.now()) return false
+    return !!registration && leftovers(registration).length > 0
+  }
+  const isDue = (collection: string) => {
+    if (waiting(collection) || inDoubt(collection)) return false
+    if ((refused.get(collection)?.next ?? 0) > Date.now()) return false
+    const registration = find(collection)
     return !isLive(registration) || registration!.renew <= Date.now()
   }
 
@@ -146,7 +186,7 @@ export function startSession(options: Options) {
   async function register(collection: string, topic: string) {
     let registration = find(collection)
     if (!registration) {
-      registration = { collection, topic, locations: [], expires: 0, renew: 0 }
+      registration = { collection, topic, locations: [], ends: {}, renew: 0 }
       record.registrations.push(registration)
     }
     registration.topic = topic
@@ -160,21 +200,35 @@ export function startSession(options: Options) {
       throw error
     }
     try {
-      const { location, expires } = await dav.register(collection, record.endpoint, receiver)
+      // Stopped or reset while saving: nothing has been sent yet.
+      if (!active()) throw new PushError('stale')
+      const { location, expires, confirmed } = await dav.register(
+        collection,
+        record.endpoint,
+        receiver
+      )
       registration.pending = undefined
       registration.locations = [...registration.locations.filter((l) => l !== location), location]
-      registration.expires = expires ?? Date.now() + 3600000
-      registration.renew = Date.now() + (registration.expires - Date.now()) * 0.8
-      await persist()
-      if (expires === undefined) {
-        // Never rely on a lifetime the server did not confirm.
-        await dropLocations(registration, dav)
-        davIssue = 'rejected'
-      } else {
-        // Some servers create a new resource on every renewal.
-        await dropLocations(registration, dav, location)
+      registration.ends = { ...registration.ends, [location]: expires }
+      if (confirmed) {
+        registration.active = location
+        registration.renew = Date.now() + (expires - Date.now()) * 0.8
+      } else if (registration.active === location) {
+        registration.active = undefined
       }
-      await persist()
+      removals.delete(registration)
+      try {
+        await persist()
+      } catch (error) {
+        // A reset came first and nothing will remember this address.
+        if (issueOf(error, 'storage') === 'stale')
+          await dav.remove(collection, location).catch(() => {})
+        throw error
+      }
+      // Some servers create a new resource on every renewal.
+      if (await removeLeftovers(registration, dav)) await persist()
+      // Never rely on a lifetime the server did not confirm.
+      if (!confirmed) throw new PushError('rejected')
     } catch (error) {
       if (issueOf(error, 'storage') !== 'uncertain' && registration.pending) {
         registration.pending = undefined
@@ -186,14 +240,22 @@ export function startSession(options: Options) {
 
   async function pass() {
     davIssue = undefined
-    for (const registration of record.registrations.filter((r) => !wanted.includes(r.collection))) {
+    const now = force
+    force = false
+    for (const registration of record.registrations) {
       if (!active()) return
+      // Read for each one: the selection can change during these requests.
+      const unwanted = !wanted.includes(registration.collection)
+      if (!unwanted && !leftovers(registration).length) continue
       await work(
         (async () => {
-          await dropLocations(registration, dav)
-          if (!unresolved(registration))
+          if (unwanted && demote(registration)) await persist()
+          let changed = await removeLeftovers(registration, dav, now)
+          if (unwanted && !unresolved(registration)) {
             record.registrations = record.registrations.filter((r) => r !== registration)
-          await persist()
+            changed = true
+          }
+          if (changed) await persist()
         })()
       )
     }
@@ -209,35 +271,45 @@ export function startSession(options: Options) {
       }
     }
     if (!active()) return
-    // An unanswered registration may well exist, so listen for it too.
-    const waiting = (c: string) => (find(c)?.pending ?? 0) > Date.now()
-    if (wanted.some(waiting)) davIssue ??= 'uncertain'
     // Do not contact the provider for a server without push support.
     if (!connected) {
+      // An unanswered registration may well exist, so listen for it too.
       if (topics.size || wanted.some((c) => isLive(find(c)) || waiting(c))) connect()
       return
     }
     for (const [collection, topic] of topics) {
       if (!active() || !connected) return
-      if (!wanted.includes(collection)) {
-        topics.delete(collection)
-        continue
-      }
+      topics.delete(collection)
+      if (!wanted.includes(collection) || !isDue(collection)) continue
       try {
         await work(register(collection, topic))
-        topics.delete(collection)
+        refused.delete(collection)
       } catch (error) {
         davIssue = issueOf(error, 'storage')
-        topics.delete(collection)
+        if (davIssue !== 'uncertain') {
+          const tries = refused.get(collection)?.tries ?? 0
+          // A minute while the current one still lasts, so it can be replaced in time.
+          const next = backoff(isLive(find(collection)) ? 60000 : 900000, tries)
+          refused.set(collection, { tries: tries + 1, next, issue: davIssue })
+        }
         if (davIssue === 'auth' || davIssue === 'stale' || davIssue === 'storage') break
       }
       // Let a waiting tab take over between two calendars.
       await new Promise((resolve) => setTimeout(resolve))
     }
-    if (wanted.some(waiting)) davIssue ??= 'uncertain'
     if (connected && catchUp && wanted.some((c) => isLive(find(c)) || waiting(c))) {
       catchUp = false
       notify()
+    }
+  }
+
+  /** Why a collection that was skipped this time is still not registered. */
+  function remainingIssue(): PushIssue | undefined {
+    for (const collection of wanted) {
+      if (waiting(collection)) return 'uncertain'
+      const issue = refused.get(collection)?.issue
+      if (issue) return issue
+      if (!isLive(find(collection)) && inDoubt(collection)) return 'uncertain'
     }
   }
 
@@ -245,11 +317,19 @@ export function startSession(options: Options) {
     window.clearTimeout(timer)
     if (!active()) return
     const now = Date.now()
-    const times = wanted.map((collection) => {
+    const times = wanted.flatMap((collection) => {
       const registration = find(collection)
-      if ((registration?.pending ?? 0) > now) return registration!.pending!
-      return isLive(registration) ? registration!.renew : now + 900000
+      if (waiting(collection)) return registration!.pending!
+      if (!isLive(registration)) return refused.get(collection)?.next ?? now + 900000
+      const end = registration!.ends[registration!.active!]
+      return [Math.max(registration!.renew, refused.get(collection)?.next ?? 0), end]
     })
+    for (const registration of record.registrations) {
+      const list = leftovers(registration)
+      if (!list.length) continue
+      times.push(removals.get(registration)?.next ?? now)
+      times.push(...list.map((location) => registration.ends[location] + SKEW + 1))
+    }
     // A failed renewal is due already. Do not repeat it in a tight loop.
     timer = window.setTimeout(maintain, Math.max(60000, Math.min(...times, now + 3600000) - now))
   }
@@ -267,12 +347,13 @@ export function startSession(options: Options) {
         } catch (error) {
           davIssue = issueOf(error, 'storage')
         }
+        davIssue ??= remainingIssue()
         report()
       } while (again && active())
-    })().finally(() => {
+      // In the same step as the check above, so no request for another pass is lost.
       maintaining = undefined
       schedule()
-    })
+    })()
     return maintaining
   }
 
@@ -316,10 +397,7 @@ export function startSession(options: Options) {
       if (
         wanted.some((collection) => {
           const registration = find(collection)
-          return (
-            registration?.topic === topic &&
-            (isLive(registration) || (registration?.pending ?? 0) > Date.now())
-          )
+          return registration?.topic === topic && (isLive(registration) || waiting(collection))
         })
       )
         notify()
@@ -354,7 +432,14 @@ export function startSession(options: Options) {
       if (collections.length === wanted.length && collections.every((c) => wanted.includes(c)))
         return
       wanted = collections
+      // A calendar selected again must not wait for the next removal attempt.
+      force = true
       void maintain()
+    },
+    /** Retries removals now, after whatever is being sent. */
+    retry() {
+      force = true
+      return maintain()
     },
     /** Called when the network or the page comes back. */
     wake() {

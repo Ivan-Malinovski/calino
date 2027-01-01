@@ -155,8 +155,10 @@ export function davClient(scope: Scope, authorize: () => Promise<CalDAVCredentia
         if (![201, 204].includes(status)) throw new Error('Unexpected status')
         const location = registrationUrl(collection, result.headers.get('Location') ?? '')
         const expires = Date.parse(result.headers.get('Expires') ?? '')
-        const valid = expires >= Date.now() + SKEW && expires <= requested + SKEW
-        return { location, expires: valid ? Math.min(requested, expires) : undefined }
+        const confirmed = expires >= Date.now() + SKEW && expires <= requested + SKEW
+        if (confirmed) return { location, confirmed, expires: Math.min(requested, expires) }
+        // Not to be used. Then this only says how long it may need removing.
+        return { location, confirmed, expires: expires > Date.now() ? expires : requested }
       } catch {
         // Created, but without a usable address. Only the server can expire it.
         throw new PushError('uncertain')

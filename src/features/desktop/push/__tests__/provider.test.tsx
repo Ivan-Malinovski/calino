@@ -47,7 +47,7 @@ vi.mock('../store', () => {
   const records = new Map<string, PushRecord>()
   const copy = (record: PushRecord): PushRecord => ({
     ...record,
-    registrations: record.registrations.map((r) => ({ ...r, locations: [...r.locations] })),
+    registrations: structuredClone(record.registrations),
   })
   return {
     loadConfig: async () => ({ ...config }),

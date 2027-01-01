@@ -129,6 +129,66 @@ test('turning it off removes the registrations, and says so if that fails', asyn
   expect(server.registrations.size).toBe(0)
 })
 
+test('"Try again" also removes a deselected calendar of an account that stays on', async ({
+  page,
+  server,
+}) => {
+  await seed(page)
+  await server.install()
+  await enable(page)
+  server.refuseRemoval = true
+  await page.evaluate(
+    (work) => {
+      const accounts = JSON.parse(localStorage.getItem('calino_caldav_accounts')!)
+      const office = accounts.find(({ id }: { id: string }) => id === 'push-a')
+      office.collections = { calendars: [work] }
+      localStorage.setItem('calino_caldav_accounts', JSON.stringify(accounts))
+    },
+    collection('a', 'work')
+  )
+  await page.reload()
+  await expect(panel(page)).toContainText('On for 1 of 1 calendars.')
+  const cleanup = page.locator('[data-component="push-cleanup"]')
+  await expect(cleanup).toContainText('Office: 1 registration')
+  expect(server.registrations.size).toBe(2)
+
+  server.refuseRemoval = false
+  await cleanup.getByRole('button', { name: 'Try again' }).click()
+  await expect(cleanup).toHaveCount(0)
+  expect([...server.registrations.values()].map(({ url }) => url)).toEqual([
+    collection('a', 'work'),
+  ])
+  await expect(panel(page)).toContainText('On for 1 of 1 calendars.')
+  expect(server.posts).toHaveLength(2)
+})
+
+test('registers anew after a removal whose answer was lost', async ({ page, server }) => {
+  await seed(page)
+  await server.install()
+  await enable(page)
+  const before = [...server.registrations.keys()]
+  server.loseRemoval = true
+  await setPush(page, 'Office', false)
+  await expect(page.locator('[data-component="push-cleanup"]')).toContainText(
+    'Office: 2 registrations not removed from the server.'
+  )
+  expect(server.registrations.size).toBe(0)
+
+  // The old addresses look usable here, but the server no longer has them.
+  server.loseRemoval = false
+  await setPush(page, 'Office', true)
+  await expect(panel(page)).toContainText('On for 2 of 2 calendars.')
+  await expect(page.locator('[data-component="push-cleanup"]')).toHaveCount(0)
+  expect(server.registrations.size).toBe(2)
+  expect(server.posts).toHaveLength(4)
+  for (const location of before) expect(server.registrations.has(location)).toBe(false)
+  await openCalendar(page, 1)
+  const title = unique('After a lost answer')
+  await server.addEvent('a', 'work', title)
+  await server.notify(page, collection('a', 'work'))
+  await expect(grid(page).getByText(title).first()).toBeVisible()
+})
+
 test('moves to the tab that edits, without registering again', async ({
   page,
   context,
