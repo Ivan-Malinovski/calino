@@ -55,6 +55,7 @@
     },
     "connecting": "Connecting to server…",
     "addAccountFailed": "Failed to add account",
+    "calendarAccountCollision": "A calendar is already linked to another account. Select it in only one account.",
     "syncFailed": "Sync failed",
     "accountNotFound": "Account not found",
     "credentialsNotFound": "Credentials not found",

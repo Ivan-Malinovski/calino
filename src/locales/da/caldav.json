@@ -55,6 +55,7 @@
     },
     "connecting": "Forbinder til server …",
     "addAccountFailed": "Kontoen kunne ikke tilføjes",
+    "calendarAccountCollision": "En kalender er allerede knyttet til en anden konto. Vælg den kun på én konto.",
     "syncFailed": "Synkronisering mislykkedes",
     "accountNotFound": "Kontoen blev ikke fundet",
     "credentialsNotFound": "Legitimationsoplysningerne blev ikke fundet",

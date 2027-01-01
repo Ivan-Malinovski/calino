@@ -55,6 +55,7 @@
     },
     "connecting": "正在连接服务器…",
     "addAccountFailed": "添加账户失败",
+    "calendarAccountCollision": "某个日历已关联到另一个账户。请仅在一个账户中选择该日历。",
     "syncFailed": "同步失败",
     "accountNotFound": "找不到该账户",
     "credentialsNotFound": "找不到账号密码",

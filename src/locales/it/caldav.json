@@ -55,6 +55,7 @@
     },
     "connecting": "Connessione al server…",
     "addAccountFailed": "Impossibile aggiungere l’account",
+    "calendarAccountCollision": "Un calendario è già collegato a un altro account. Selezionalo in un solo account.",
     "syncFailed": "Sincronizzazione non riuscita",
     "accountNotFound": "Account non trovato",
     "credentialsNotFound": "Credenziali non trovate",
