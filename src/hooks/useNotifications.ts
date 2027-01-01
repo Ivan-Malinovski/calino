@@ -6,6 +6,8 @@ import { useCalendarStore } from '@/store/calendarStore'
 import { useSettingsStore } from '@/store/settingsStore'
 import { withBase } from '@/lib/basePath'
 import {
+  NOTIFICATION_PERMISSION_CHANGE,
+  getNotificationPermission,
   showNotification,
   createNotificationId,
   getDueSnoozedReminders,
@@ -113,6 +115,7 @@ export function useNotifications(): void {
   // alarm already shown in the last 12 hours would be announced again after upgrading.
   const legacyChecked = useRef(false)
   const legacyCatchUpFloor = useRef(0)
+  const hadPermission = useRef(false)
 
   // Native: real OS-scheduled notifications (fire even with the app closed),
   // replacing the setInterval-based polling below, which only runs while the
@@ -179,14 +182,13 @@ export function useNotifications(): void {
     if (Capacitor.isNativePlatform()) return
 
     if (!enableNotifications) {
+      hadPermission.current = false
       // Stop checking but do NOT clear the map — preserve already-fired
       // reminders so they don't duplicate when re-enabled.
       return
     }
 
-    if (!('Notification' in window) || Notification.permission !== 'granted') {
-      return
-    }
+    if (!isDesktop && getNotificationPermission() !== 'granted') return
 
     const checkReminders = (): void => {
       const now = new Date()
@@ -301,14 +303,20 @@ export function useNotifications(): void {
     }
 
     const poll = (): void => {
+      // The OS can revoke permission without a visibility or Settings event.
+      // Neither shown history nor the destructive snooze read may run then.
+      if (isDesktop && getNotificationPermission() !== 'granted') return
       checkReminders()
       checkSnoozed()
     }
     // The desktop owner can start hidden. Keep exactly one timer in the tray.
     // A normal browser tab can suspend this work until it becomes visible.
     let intervalId: ReturnType<typeof setInterval> | undefined
-    const handleVisibilityChange = (): void => {
-      if (document.hidden && !isDesktop) {
+    const refreshPolling = (): void => {
+      // After a grant keep checking permission across silent revocations,
+      // including when event edits recreate this effect in the tray.
+      if (isDesktop && getNotificationPermission() === 'granted') hadPermission.current = true
+      if (isDesktop ? !hadPermission.current : document.hidden) {
         clearInterval(intervalId)
         intervalId = undefined
       } else {
@@ -316,12 +324,20 @@ export function useNotifications(): void {
         intervalId ??= setInterval(poll, CHECK_INTERVAL_MS)
       }
     }
-    handleVisibilityChange()
-    document.addEventListener('visibilitychange', handleVisibilityChange)
+    refreshPolling()
+    if (isDesktop) {
+      window.addEventListener('focus', refreshPolling)
+      window.addEventListener(NOTIFICATION_PERMISSION_CHANGE, refreshPolling)
+    }
+    document.addEventListener('visibilitychange', refreshPolling)
 
     return () => {
       clearInterval(intervalId)
-      document.removeEventListener('visibilitychange', handleVisibilityChange)
+      if (isDesktop) {
+        window.removeEventListener('focus', refreshPolling)
+        window.removeEventListener(NOTIFICATION_PERMISSION_CHANGE, refreshPolling)
+      }
+      document.removeEventListener('visibilitychange', refreshPolling)
     }
   }, [reminderEvents, enableNotifications])
 }

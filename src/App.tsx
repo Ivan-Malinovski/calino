@@ -107,6 +107,7 @@ const CommandPalette = lazy(() =>
     default: m.CommandPalette,
   }))
 )
+const DesktopReminders = lazy(() => import('./components/DesktopReminders'))
 const DeferredCalendarIntegrations = lazy(() => import('./components/DeferredCalendarIntegrations'))
 const OverdueTaskBadge = lazy(() => import('./components/OverdueTaskBadge'))
 
@@ -326,6 +327,10 @@ function PreviewPopupWrapper(): JSX.Element | null {
   return (
     <EventPreviewPopup event={event} position={previewPosition} clickedEventId={previewEventId} />
   )
+}
+
+function usesDesktopReminders(): boolean {
+  return isDesktop && !Capacitor.isNativePlatform()
 }
 
 function CalendarApp(): JSX.Element {
@@ -928,7 +933,7 @@ function CalendarApp(): JSX.Element {
       {writer && integrationsMounted && (
         <ErrorBoundary fallback={null}>
           <Suspense fallback={null}>
-            <DeferredCalendarIntegrations />
+            <DeferredCalendarIntegrations reminders={!usesDesktopReminders()} />
           </Suspense>
         </ErrorBoundary>
       )}
@@ -997,6 +1002,7 @@ function CalendarSurface({ children }: { children: React.ReactNode }): JSX.Eleme
   const { search } = useLocation()
   const agenda = useMatch(VIEW_ROUTES.agenda)
   const setup = useMatch('/setup')
+  const writer = useTabWriter()
   const locked = useConfigStore(
     (s) =>
       s.runtimeSignIn === 'required' ||
@@ -1016,6 +1022,14 @@ function CalendarSurface({ children }: { children: React.ReactNode }): JSX.Eleme
   }
   return (
     <CalDAVProvider>
+      {/* Settings replaces CalendarApp, but a desktop writer can still be running in the tray. */}
+      {usesDesktopReminders() && writer && !locked && !setup && (
+        <ErrorBoundary fallback={null}>
+          <Suspense fallback={null}>
+            <DesktopReminders />
+          </Suspense>
+        </ErrorBoundary>
+      )}
       {children}
       {!Capacitor.isNativePlatform() && !setup && <CookieConsent />}
     </CalDAVProvider>

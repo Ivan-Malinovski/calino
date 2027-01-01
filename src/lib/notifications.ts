@@ -1,3 +1,4 @@
+import { isDesktop } from '@/features/desktop/tauri'
 import { addMinutes, parseISO } from 'date-fns'
 import { withBase } from '@/lib/basePath'
 import { toEventInstant } from '@/lib/datetime'
@@ -101,6 +102,8 @@ export function reminderBody(event: CalendarEvent, referenceTime = new Date()): 
     : i18n.t('errors:reminder.startingOnAt', { date, time })
 }
 
+export const NOTIFICATION_PERMISSION_CHANGE = 'calino:notification-permission-change'
+
 export async function requestNotificationPermission(): Promise<NotificationPermissionStatus> {
   if (!('Notification' in window)) {
     console.warn('Notifications not supported')
@@ -116,7 +119,9 @@ export async function requestNotificationPermission(): Promise<NotificationPermi
   }
 
   const permission = await Notification.requestPermission()
-  return permission as NotificationPermissionStatus
+  // Settings Test can grant permission without changing the enabled setting.
+  if (isDesktop) window.dispatchEvent(new Event(NOTIFICATION_PERMISSION_CHANGE))
+  return permission
 }
 
 export function getNotificationPermission(): NotificationPermissionStatus {

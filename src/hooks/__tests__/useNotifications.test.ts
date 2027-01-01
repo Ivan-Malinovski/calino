@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { renderHook, act } from '@testing-library/react'
 import { parseISO } from 'date-fns'
 import { useNotifications } from '../useNotifications'
+import { requestNotificationPermission } from '@/lib/notifications'
 import { toEventInstant, formatTime } from '@/lib/datetime'
 import type { CalendarEvent } from '@/types'
 import { createLocalStorageMock } from '@/test/storageMock'
@@ -10,6 +11,9 @@ import { createLocalStorageMock } from '@/test/storageMock'
 
 const mockShowNotification = vi.fn()
 const mockToast = vi.fn()
+const mockDueSnoozes = vi.fn(
+  () => [] as { title: string; eventId: string; eventDate: string; body: string }[]
+)
 const platform = vi.hoisted(() => ({ isDesktop: false }))
 vi.mock('@/features/desktop/tauri', () => platform)
 
@@ -24,7 +28,7 @@ vi.mock('@/lib/notifications', async (importOriginal) => {
     showNotification: (...args: unknown[]) => mockShowNotification(...args),
     createNotificationId: (eventId: string, reminder: { minutesBefore: number; method: string }) =>
       `calino-${eventId}-${reminder.minutesBefore}-${reminder.method}`,
-    getDueSnoozedReminders: () => [],
+    getDueSnoozedReminders: () => mockDueSnoozes(),
     snoozeReminder: vi.fn(),
     getEffectiveReminders: (event: CalendarEvent) => event.reminders ?? [],
   }
@@ -111,6 +115,74 @@ describe('useNotifications - Bug #81+90: shownReminders behavior', () => {
     platform.isDesktop = false
     vi.restoreAllMocks()
     vi.useRealTimers()
+  })
+
+  it('keeps browser permission changes tied to the calendar mount', async () => {
+    Object.assign(Notification, {
+      permission: 'default',
+      requestPermission: async () => {
+        Object.assign(Notification, { permission: 'granted' })
+        return 'granted'
+      },
+    })
+    const { unmount } = renderHook(() => useNotifications())
+    await requestNotificationPermission()
+    window.dispatchEvent(new Event('focus'))
+    document.dispatchEvent(new Event('visibilitychange'))
+    expect(vi.getTimerCount()).toBe(0)
+    unmount()
+    renderHook(() => useNotifications())
+    expect(vi.getTimerCount()).toBe(1)
+  })
+
+  it('starts one timer when Test grants permission with reminders already enabled', async () => {
+    platform.isDesktop = true
+    Object.assign(Notification, {
+      permission: 'default',
+      requestPermission: async () => {
+        Object.assign(Notification, { permission: 'granted' })
+        return 'granted'
+      },
+    })
+    currentEvents = [makeEvent('tray', new Date(Date.now() + 18 * 60_000))]
+    const { unmount } = renderHook(() => useNotifications())
+    expect(vi.getTimerCount()).toBe(0)
+    await requestNotificationPermission()
+    expect(vi.getTimerCount()).toBe(1)
+    vi.spyOn(document, 'hidden', 'get').mockReturnValue(true)
+    document.dispatchEvent(new Event('visibilitychange'))
+    expect(vi.getTimerCount()).toBe(1)
+    act(() => vi.advanceTimersByTime(4 * 60_000))
+    expect(mockShowNotification).toHaveBeenCalledTimes(1)
+    unmount()
+    expect(vi.getTimerCount()).toBe(0)
+  })
+
+  it('leaves due reminders and snoozes untouched until a silent tray permission regrant', () => {
+    platform.isDesktop = true
+    vi.spyOn(document, 'hidden', 'get').mockReturnValue(true)
+    const requestPermission = vi.fn()
+    currentEvents = [makeEvent('tray', new Date(Date.now() + 18 * 60_000))]
+    renderHook(() => useNotifications())
+    mockDueSnoozes
+      .mockClear()
+      .mockReturnValueOnce([
+        { title: 'Snoozed', eventId: 'old', eventDate: currentEvents[0].start, body: '' },
+      ])
+    Object.assign(Notification, { permission: 'denied', requestPermission })
+    act(() => vi.advanceTimersByTime(4 * 60_000))
+    expect(mockDueSnoozes).not.toHaveBeenCalled()
+    expect(mockShowNotification).not.toHaveBeenCalled()
+    expect(mockToast).not.toHaveBeenCalled()
+
+    Object.assign(Notification, { permission: 'granted' })
+    act(() => vi.advanceTimersByTime(4 * 60_000))
+    expect(mockShowNotification.mock.calls.map(([title]) => title)).toEqual([
+      'Event tray',
+      'Snoozed',
+    ])
+    expect(requestPermission).not.toHaveBeenCalled()
+    expect(vi.getTimerCount()).toBe(1)
   })
 
   it.each([true, false])('keeps one hidden timer only on desktop (desktop=%s)', (desktop) => {

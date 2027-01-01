@@ -5,6 +5,7 @@ import { SettingsPageHeading } from './SettingsPageHeading'
 import { toast } from 'sonner'
 import i18n from '@/lib/i18n'
 import { Capacitor } from '@capacitor/core'
+import { isDesktop } from '@/features/desktop/tauri'
 import { useSettingsStore } from '@/store/settingsStore'
 import {
   showTestNotification,
@@ -57,6 +58,11 @@ export function NotificationSettings({
   }, [])
 
   const handleEnableNotifications = async (): Promise<void> => {
+    // Stopping the desktop scheduler must not grant permission and wake it.
+    if (isDesktop && enableDesktopNotifications) {
+      updateSettings({ enableDesktopNotifications: false })
+      return
+    }
     if (permissionStatus === 'default') {
       const newPermission = isNative
         ? (await requestNativeReminderPermission())

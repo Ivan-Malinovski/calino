@@ -80,7 +80,13 @@ test('does not replay a shown browser reminder after reload while catching up a 
 async function seedReminder(
   page: import('@playwright/test').Page,
   now: Date,
-  event: { id: string; title: string; startOffsetMs: number; minutesBefore: number }
+  event: {
+    id: string
+    title: string
+    startOffsetMs: number
+    minutesBefore: number
+    requestPermission?: boolean
+  }
 ): Promise<void> {
   const { clearState, STORAGE_KEYS } = await import('./fixtures/localstorage')
   await clearState(page)
@@ -107,9 +113,23 @@ async function seedReminder(
           JSON.stringify({ ...data, state: { ...data.state, events: [...(data.state?.events ?? []), seeded] } })
         )
       }
+      let permission = event.requestPermission ? 'default' : 'granted'
       class MockNotification {
-        static permission = 'granted'
-        constructor(title: string) { sessionStorage.setItem('notification', title) }
+        static get permission() {
+          sessionStorage.setItem('permission-checked', 'yes')
+          return permission
+        }
+        static set permission(value: string) {
+          permission = value
+        }
+        static async requestPermission() {
+          this.permission = 'granted'
+          return this.permission
+        }
+        constructor(title: string) {
+          const shown = JSON.parse(sessionStorage.getItem('notifications') ?? '[]')
+          sessionStorage.setItem('notifications', JSON.stringify([...shown, title]))
+        }
         close() {}
       }
       Object.defineProperty(window, 'Notification', { value: MockNotification, configurable: true })
@@ -118,26 +138,108 @@ async function seedReminder(
   )
 }
 
-test('Calino still shows reminders after the desktop window goes to the tray', async ({ page }) => {
+for (const route of ['calendar', 'settings', 'direct settings', 'permission gain', 'permission restored']) {
+  test(`desktop tray shows a reminder exactly once from ${route}`, async ({ page }) => {
+    await seedReminder(page, new Date('2026-09-23T12:00:00'), {
+      id: 'tray',
+      requestPermission: route === 'permission gain',
+      title: 'Tray reminder',
+      startOffsetMs: 18 * 60_000,
+      minutesBefore: 15,
+    })
+    await page.addInitScript(() => {
+      Object.assign(window, { __TAURI__: { core: { invoke: async () => undefined } } })
+    })
+    await page.goto(route === 'direct settings' ? '/settings' : '/month')
+    if (route !== 'direct settings') {
+      // Wait until the lazy scheduler has read the initial permission before changing it.
+      await expect.poll(() => page.evaluate(() => sessionStorage.getItem('permission-checked'))).toBe('yes')
+    }
+    if (route !== 'calendar' && route !== 'direct settings') {
+      await page.getByRole('button', { name: 'Settings', exact: true }).click()
+    }
+    if (route === 'calendar') {
+      await page.locator('.app').waitFor()
+    } else {
+      await expect(page.locator('[data-component="settings-page"]')).toBeVisible()
+    }
+    const notifications = () => page.evaluate(() => JSON.parse(sessionStorage.getItem('notifications') ?? '[]'))
+    const expected: string[] = []
+    expect(await notifications()).toEqual([])
+    if (route === 'permission gain') {
+      await page.locator('[data-component="settings-nav-item"][data-tab="notifications"]').click()
+      const enabled = page.locator('[data-setting="desktop-notifications"] input')
+      await expect(enabled).toBeChecked()
+      await page.locator('[data-action="test-notification"]').click()
+      expected.push('Test Notification')
+      await expect.poll(notifications).toEqual(expected)
+      await expect(enabled).toBeChecked()
+    }
+    if (route === 'permission restored') {
+      // OS permission changes without a visibility event while Settings stays open.
+      await page.evaluate(() => { Object.assign(Notification, { permission: 'denied' }) })
+      await page.clock.runFor(4 * 60_000)
+      expect(await notifications()).toEqual([])
+      await page.evaluate(() => { Object.assign(Notification, { permission: 'granted' }) })
+    }
+    // No focus, navigation or visibility change to restart polling after a grant.
+    if (route !== 'permission gain' && route !== 'permission restored') {
+      await page.evaluate(() => {
+        Object.defineProperty(document, 'hidden', { value: true })
+        document.dispatchEvent(new Event('visibilitychange'))
+      })
+    }
+    await page.clock.runFor(4 * 60_000)
+    await expect.poll(notifications).toEqual([...expected, 'Tray reminder'])
+    await page.clock.runFor(60_000)
+    expect(await notifications()).toEqual([...expected, 'Tray reminder'])
+  })
+}
+
+test('desktop disabling reminders does not request permission or announce a pending reminder', async ({
+  page,
+}) => {
   await seedReminder(page, new Date('2026-09-23T12:00:00'), {
-    id: 'tray',
-    title: 'Tray reminder',
+    id: 'disable',
+    title: 'Pending reminder',
+    requestPermission: true,
     startOffsetMs: 18 * 60_000,
     minutesBefore: 15,
   })
   await page.addInitScript(() => {
     Object.assign(window, { __TAURI__: { core: { invoke: async () => undefined } } })
   })
-  await page.goto('/')
-  await page.locator('.app').waitFor()
-  await page.evaluate(() => {
-    Object.defineProperty(document, 'hidden', { value: true })
-    document.dispatchEvent(new Event('visibilitychange'))
-  })
+  await page.goto('/settings')
+  await page.locator('[data-component="settings-nav-item"][data-tab="notifications"]').click()
+  const enabled = page.locator('[data-setting="desktop-notifications"] input')
+  await expect(enabled).toBeChecked()
   await page.clock.runFor(4 * 60_000)
-  await expect
-    .poll(() => page.evaluate(() => sessionStorage.getItem('notification')))
-    .toBe('Tray reminder')
+  await page.locator('[data-component="toggle"][data-setting="desktop-notifications"]').click()
+  await expect(enabled).not.toBeChecked()
+  expect(await page.evaluate(() => Notification.permission)).toBe('default')
+  expect(
+    await page.evaluate(() => JSON.parse(sessionStorage.getItem('notifications') ?? '[]'))
+  ).toEqual([])
+  await page.clock.runFor(4 * 60_000)
+  expect(
+    await page.evaluate(() => JSON.parse(sessionStorage.getItem('notifications') ?? '[]'))
+  ).toEqual([])
+})
+
+test('web reminders pause in Settings and catch up on return to the calendar', async ({ page }) => {
+  await seedReminder(page, new Date('2026-09-23T12:00:00'), {
+    id: 'web', title: 'Web reminder', startOffsetMs: 18 * 60_000, minutesBefore: 15,
+  })
+  const notifications = () => page.evaluate(() => JSON.parse(sessionStorage.getItem('notifications') ?? '[]'))
+  await page.goto('/month')
+  await expect.poll(() => page.evaluate(() => sessionStorage.getItem('permission-checked'))).toBe('yes')
+  await page.getByRole('button', { name: 'Settings', exact: true }).click()
+  await expect(page.locator('[data-component="settings-page"]')).toBeVisible()
+  await page.clock.runFor(4 * 60_000)
+  expect(await notifications()).toEqual([])
+  await page.locator('[data-component="settings-sidebar"] button').first().click()
+  await page.locator('.app').waitFor()
+  await expect.poll(notifications).toEqual(['Web reminder'])
 })
 
 test('a CalDAV re-parse that assigns a new reminder id does not re-announce it', async ({ page }) => {
