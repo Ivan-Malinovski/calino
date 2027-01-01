@@ -1,4 +1,4 @@
-import { createDAVClient } from 'tsdav'
+import { connectCalendars } from './calendarHomes'
 import type {
   CalDAVCredentials,
   CalDAVCalendar,
@@ -336,7 +336,7 @@ export function unwrapFetchEvents(
 
 export class CalDAVClient implements CalendarBackend {
   readonly protocol = 'caldav' as const
-  private client: Awaited<ReturnType<typeof createDAVClient>> | null = null
+  private client: Awaited<ReturnType<typeof connectCalendars>> | null = null
   // Cache of raw DAV calendar objects from tsdav, keyed by URL matching.
   // Populated on the first fetchCalendars() call and reused by findCalendarByUrl().
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -364,7 +364,7 @@ export class CalDAVClient implements CalendarBackend {
   }
 
   async connect(): Promise<void> {
-    this.client = await createDAVClient({
+    this.client = await connectCalendars({
       serverUrl: this.serverUrl,
       credentials: {
         username: this.credentials.username,
@@ -380,6 +380,9 @@ export class CalDAVClient implements CalendarBackend {
         ? createProxyFetch(this.proxyUrl)
         : createDirectDavFetch(this.serverUrl, this.credentials.customHeaders, fetchWithTimeout),
     })
+    // Direct requests (owners, sync tokens, writes) can also use URLs
+    // originating in the additional homes.
+    if (this.client.primaryHome) this.proxyFetch = this.client.guardedFetch
   }
 
   private getClient() {
@@ -398,7 +401,7 @@ export class CalDAVClient implements CalendarBackend {
     // them out and add the Phase 4 extras: current-user-privilege-set (readOnly),
     // cs:subscribed and cs:calendar-order. `projectedProps` carries the raw
     // parsed extras onto the returned calendar objects.
-    const davCalendars = await client.fetchCalendars({
+    const davCalendars = await client.listCalendars({
       props: {
         'c:calendar-description': {},
         'c:calendar-timezone': {},
@@ -545,7 +548,7 @@ export class CalDAVClient implements CalendarBackend {
     // Lazily populate cache on first use after connect()
     if (this.cachedCalendars.length === 0) {
       const client = this.getClient()
-      this.cachedCalendars = await client.fetchCalendars()
+      this.cachedCalendars = await client.listCalendars()
     }
 
     let calendar = lookup()
@@ -553,7 +556,7 @@ export class CalDAVClient implements CalendarBackend {
       // The client is shared and long-lived, so its list can predate a
       // collection created since. List once more before calling it missing.
       const client = this.getClient()
-      this.cachedCalendars = await client.fetchCalendars()
+      this.cachedCalendars = await client.listCalendars()
       calendar = lookup()
     }
 
@@ -1023,6 +1026,7 @@ export class CalDAVClient implements CalendarBackend {
   }
 
   private async findCalendarHome(): Promise<string> {
+    if (this.client?.primaryHome) return this.client.primaryHome
     // Return cached result if available
     if (this.cachedCalendarHomeUrl) {
       return this.cachedCalendarHomeUrl

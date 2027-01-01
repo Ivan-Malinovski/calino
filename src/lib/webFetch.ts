@@ -103,7 +103,7 @@ async function nativeFetch(
     url: request.url,
     method: request.method,
     headers,
-    followRedirects: request.redirect !== 'error',
+    followRedirects: request.redirect === 'follow',
     ...(body ? { body } : {}),
   })
 

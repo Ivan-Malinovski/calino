@@ -1,4 +1,4 @@
-import { createDAVClient } from 'tsdav'
+import { connectCalendars } from './calendarHomes'
 import { webFetch } from '@/lib/webFetch'
 import { createDirectDavFetch, validateCustomHeaders, type CustomHeaders } from './customHeaders'
 import { basicAuthHeader } from './basicAuth'
@@ -382,7 +382,7 @@ export async function testConnection(
   try {
     const fetchFn = proxyUrl ? createProxyFetch(proxyUrl) : webFetch
 
-    const client = await createDAVClient({
+    const client = await connectCalendars({
       serverUrl,
       credentials: {
         username: credentials.username,
@@ -393,7 +393,7 @@ export async function testConnection(
       fetch: fetchFn,
     })
 
-    await client.fetchCalendars()
+    await client.listCalendars()
     return true
   } catch {
     return false

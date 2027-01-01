@@ -1,3 +1,4 @@
+import { IncompleteCalendarDiscovery } from '../client/calendarHomes'
 import { useProvisioning } from '@/hooks/useProvisioning'
 import {
   contactSyncs,
@@ -1754,6 +1755,7 @@ export function useCalDAVInstance(): UseCalDAVReturn {
           calendarsToSync = discoveredCalendars
           setCalendars(storage.getAllCalendars())
         } catch (error) {
+          if (error instanceof IncompleteCalendarDiscovery) throw error
           console.warn('[CalDAV] Could not refresh calendar collections:', error)
         }
 
