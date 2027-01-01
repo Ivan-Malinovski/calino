@@ -110,6 +110,7 @@ function parseHomes(xml: string, principal: string) {
 export async function connectCalendars(options: Parameters<typeof createDAVClient>[0]) {
   const { serverUrl, fetch: transport = fetch } = options
   let homes: string[] = []
+  let principal: string | undefined
   // Check before proxy rewriting and before tsdav probes each collection's
   // supported reports. Only tsdav's manual .well-known discovery handles 3xx.
   const guardedFetch: typeof fetch = async (input, init) => {
@@ -138,6 +139,7 @@ export async function connectCalendars(options: Parameters<typeof createDAVClien
         init.body.includes(':calendar-home-set')
       ) {
         homes = parseHomes(await response.clone().text(), url)
+        principal = url
       }
       if (
         homes.includes(url) &&
@@ -183,5 +185,5 @@ export async function connectCalendars(options: Parameters<typeof createDAVClien
   // order of calendar-home-set does not establish personal ownership.
   const primary = homes.length > 1 ? new URL(homes[0]) : undefined
   if (primary && !primary.pathname.endsWith('/')) primary.pathname += '/'
-  return { ...client, homes, listCalendars, primaryHome: primary?.href, guardedFetch }
+  return { ...client, homes, principal, listCalendars, primaryHome: primary?.href, guardedFetch }
 }

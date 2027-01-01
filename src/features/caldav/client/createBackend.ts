@@ -44,11 +44,15 @@ export async function createCalendarBackend(
 
   // Everything that shapes the connection is part of the key, so editing an
   // account (new password, new header, new proxy) never reuses the old client.
-  // The key lives only in memory.
   const key = signInKey(serverUrl, credentials, proxyUrl)
   const now = Date.now()
+  // A client holds its password. Drop all expired ones, including those of
+  // edited or removed accounts, which nobody asks for again.
+  for (const [pooledKey, { connectedAt }] of pool) {
+    if (now - connectedAt >= POOL_TTL_MS) pool.delete(pooledKey)
+  }
   const pooled = pool.get(key)
-  if (pooled && now - pooled.connectedAt < POOL_TTL_MS) return pooled.backend
+  if (pooled) return pooled.backend
 
   const backend: Promise<CalendarBackend> = createCalDAVClient(serverUrl, credentials, proxyUrl)
   const entry: PooledBackend = { backend, connectedAt: now }

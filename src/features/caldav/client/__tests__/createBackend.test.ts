@@ -6,6 +6,7 @@ vi.mock('../CalDAVClient', () => ({
 }))
 
 import { createCalendarBackend, resetBackendPool } from '../createBackend'
+import { backendPool } from '../backendPool'
 
 const credentials = {
   id: 'c1',
@@ -70,5 +71,14 @@ describe('createCalendarBackend pooling (#257)', () => {
     expect(await connect()).toBe(first)
     vi.advanceTimersByTime(2 * 60_000)
     expect(await connect()).not.toBe(first)
+  })
+
+  it('keeps no secrets in its keys and drops expired clients of old credentials', async () => {
+    vi.useFakeTimers()
+    await connect({ password: 'old-secret' })
+    expect([...backendPool.keys()].join()).not.toMatch(/old-secret|user|dav\.test/)
+    vi.advanceTimersByTime(6 * 60_000)
+    await connect({ password: 'new-secret' })
+    expect(backendPool.size).toBe(1)
   })
 })

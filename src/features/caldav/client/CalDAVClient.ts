@@ -335,6 +335,12 @@ export function unwrapFetchEvents(
   return result
 }
 
+/**
+ * `optional` marks a request for details the app can do without. A 401 for one
+ * of these does not count as a rejected sign-in.
+ */
+type DavRequestInit = RequestInit & { optional?: boolean }
+
 export class CalDAVClient implements CalendarBackend {
   readonly protocol = 'caldav' as const
   private client: Awaited<ReturnType<typeof connectCalendars>> | null = null
@@ -350,25 +356,40 @@ export class CalDAVClient implements CalendarBackend {
   // Cached calendar home URL — avoids re-discovery on every createCalendar
   private cachedCalendarHomeUrl: string | null = null
   // Proxy-aware fetch function (applied to all direct fetch calls)
-  private proxyFetch: (url: string | URL, init?: RequestInit) => Promise<Response>
+  private proxyFetch: (url: string | URL, init?: DavRequestInit) => Promise<Response>
   // Every request of this client, including tsdav's, passes through here.
-  private transport: typeof fetch
+  private transport: (input: RequestInfo | URL, init?: DavRequestInit) => Promise<Response>
+  // Opaque, and fixed for this client: its late 401 cannot blame a new password.
+  private signIn: string
   // Set when a request was answered with 401 while connecting.
   private refusedWhileConnecting = false
-  // Other people's principals. A server may answer 401 for those alone.
-  private otherPrincipals = new Set<string>()
 
   constructor(serverUrl: string, credentials: CalDAVCredentials, proxyUrl: string | null = null) {
     validateCustomHeaders(credentials.customHeaders ?? {}, proxyUrl)
     this.serverUrl = serverUrl
     this.proxyUrl = proxyUrl
     this.credentials = credentials
+    this.signIn = signInKey(serverUrl, credentials, proxyUrl)
     // UTF-8-safe Basic auth (btoa alone mangles non-ASCII credentials).
     this.authHeader = basicAuthHeader(credentials.username, credentials.password)
     const send = proxyUrl
       ? createProxyFetch(proxyUrl)
       : createDirectDavFetch(serverUrl, credentials.customHeaders, fetchWithTimeout)
     this.transport = async (input, init) => {
+      if (init && 'optional' in init) {
+        const { optional, ...request } = init
+        if (optional) return send(input, request)
+        init = request
+      }
+      // tsdav asks for the home only after a URL accepted the sign-in and named
+      // the principal. Earlier refusals were just wrong URLs.
+      if (
+        !this.client &&
+        typeof init?.body === 'string' &&
+        init.body.includes(':calendar-home-set')
+      ) {
+        this.refusedWhileConnecting = false
+      }
       const response = await send(input, init)
       if (response.status === 401) {
         this.noteRefusal(input instanceof Request ? input.url : String(input))
@@ -380,9 +401,8 @@ export class CalDAVClient implements CalendarBackend {
 
   /** Record a 401 here, because several callers swallow it or drop its status. */
   private noteRefusal(url: string): void {
-    if (this.otherPrincipals.has(url)) return
     if (this.client) {
-      noteRejection(signInKey(this.serverUrl, this.credentials, this.proxyUrl))
+      noteRejection(this.signIn)
     } else if (!new URL(url).pathname.startsWith('/.well-known/')) {
       this.refusedWhileConnecting = true
     }
@@ -395,9 +415,7 @@ export class CalDAVClient implements CalendarBackend {
     } catch (error) {
       // tsdav tries several URLs to find the principal. A 401 from one of them
       // says nothing about the sign-in when another one accepts it.
-      if (this.refusedWhileConnecting) {
-        noteRejection(signInKey(this.serverUrl, this.credentials, this.proxyUrl))
-      }
+      if (this.refusedWhileConnecting) noteRejection(this.signIn)
       throw error
     }
   }
@@ -1156,12 +1174,16 @@ export class CalDAVClient implements CalendarBackend {
    */
   async fetchCalendarUser(): Promise<CalendarUser | null> {
     try {
+      // Connecting already found it, maybe at another URL than the stored one.
+      const known = this.client?.principal
+      if (known) return await this.readCalendarUser(known)
       // The stored URL as discovered, trailing slash included: some servers
       // (Davis) answer PROPFIND only on the slashed form.
       const principalHref = await this.propfindFirstHref(
         this.serverUrl,
         'DAV:',
-        'current-user-principal'
+        'current-user-principal',
+        true
       )
       if (!principalHref) return null
       return await this.readCalendarUser(resolveDavHref(this.serverUrl, principalHref))
@@ -1177,6 +1199,7 @@ export class CalDAVClient implements CalendarBackend {
   private async readCalendarUser(principalUrl: string): Promise<CalendarUser | null> {
     try {
       const response = await this.proxyFetch(principalUrl, {
+        optional: true,
         method: 'PROPFIND',
         headers: {
           'Content-Type': 'application/xml; charset=utf-8',
@@ -1253,7 +1276,6 @@ export class CalDAVClient implements CalendarBackend {
       if (me && davUrlKey(ownerUrl) === davUrlKey(me)) continue
       let user = calendarOwnerCache.get(ownerUrl)
       if (user === undefined) {
-        this.otherPrincipals.add(ownerUrl)
         user = await this.readCalendarUser(ownerUrl)
         calendarOwnerCache.set(ownerUrl, user)
       }
@@ -1335,7 +1357,8 @@ export class CalDAVClient implements CalendarBackend {
   private async propfindFirstHref(
     url: string,
     namespace: string,
-    localName: 'current-user-principal' | 'calendar-home-set'
+    localName: 'current-user-principal' | 'calendar-home-set',
+    optional = false
   ): Promise<string | null> {
     const prop =
       localName === 'calendar-home-set'
@@ -1349,6 +1372,7 @@ export class CalDAVClient implements CalendarBackend {
 </d:propfind>`
 
     const response = await this.proxyFetch(url, {
+      optional,
       method: 'PROPFIND',
       headers: {
         'Content-Type': 'application/xml; charset=utf-8',

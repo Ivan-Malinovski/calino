@@ -8,7 +8,14 @@ import { CalDAVProvider } from '../CalDAVProvider'
 import { useCalDAV } from '../useCalDAV'
 import { updateCredential } from '../../client/credentials'
 import { createCalDAVClient } from '../../client/CalDAVClient'
-import { rejectionCount, signInKey } from '../../client/authRejections'
+import {
+  MAX_REJECTIONS,
+  clearRejection,
+  isRejected,
+  noteRejection,
+  rejectionCount,
+  signInKey,
+} from '../../client/authRejections'
 import * as storage from '../../sync/accountStorage'
 
 // The real client, tsdav included, against a synthetic server behind `fetch`.
@@ -456,5 +463,124 @@ describe('which 401 counts as a rejected sign-in', () => {
     await client.fetchCalendarOwners()
     expect(calls.some((call) => call.path === '/people/other/')).toBe(true)
     expect(count()).toBe(0)
+  })
+
+  it('ignores refused details about the user, but not a refused listing', async () => {
+    const { client, count } = await connect()
+    answer = (call) => (call.path === '/people/me/' ? 401 : undefined)
+    calls = []
+    expect(await client.fetchCalendarUser()).toBeNull()
+    expect(calls.map((call) => call.path)).toEqual(['/people/me/'])
+    expect(count()).toBe(0)
+
+    answer = (call) => (isHomeListing(call) ? 401 : undefined)
+    await expect(client.fetchCalendarOwners()).rejects.toThrow()
+    expect(count()).toBeGreaterThan(0)
+  })
+})
+
+describe('a server whose stored address refuses the sign-in', () => {
+  /** The stored address answers 401, while the root names the principal. */
+  async function fallback(): Promise<{ id: string; host: string }> {
+    const account = addAccount()
+    storage.updateAccount(account.id, { serverUrl: `https://${account.host}/dav/` })
+    await mount()
+    return account
+  }
+  const isHomeSet = (call: Call): boolean =>
+    call.path === '/people/me/' && call.body.includes('calendar-home-set')
+
+  it('syncs automatically when another address names the principal', async () => {
+    const { id, host } = await fallback()
+    answer = (call) => (call.path === '/dav/' ? 401 : undefined)
+    expect(await automatic(id)).toBeNull()
+    expect(sent(host).some((call) => call.path === '/dav/')).toBe(true)
+    const reports = sent(host).filter((call) => call.method === 'REPORT')
+    expect(new Set(reports.map((call) => call.path))).toEqual(new Set(['/home/a/', '/home/b/']))
+    expect(titles()).toHaveLength(2)
+
+    calls = []
+    expect(await automatic(id)).toBeNull()
+    expect(sent(host).some(isHomeListing)).toBe(true)
+  })
+
+  it('does not blame the sign-in when the calendar home is unavailable', async () => {
+    const { id, host } = await fallback()
+    answer = (call) => (call.path === '/dav/' ? 401 : isHomeSet(call) ? 503 : undefined)
+    expect(await automatic(id)).not.toBeNull()
+    expect(sent(host).some((call) => call.path === '/dav/')).toBe(true)
+    expect(sent(host).some(isHomeSet)).toBe(true)
+
+    answer = (call) => (call.path === '/dav/' ? 401 : undefined)
+    expect(await automatic(id)).toBeNull()
+    expect(titles()).toHaveLength(2)
+  })
+
+  it.each([
+    ['the calendar home is refused too', isHomeSet],
+    ['every address refuses it', (call: Call) => call.path === '/'],
+  ])('pauses when %s', async (_name, refused) => {
+    const { id, host } = await fallback()
+    answer = (call) => (call.path === '/dav/' || refused(call) ? 401 : undefined)
+    expect(await automatic(id)).not.toBeNull()
+    expect(sent(host).some(refused)).toBe(true)
+
+    calls = []
+    answer = () => undefined
+    expect(await automatic(id)).toContain('401')
+    expect(sent(host)).toHaveLength(0)
+  })
+})
+
+describe('sign-in identity', () => {
+  const server = 'https://identity.test/'
+  const credentials = {
+    id: 'identity',
+    serverUrl: server,
+    username: 'someone',
+    password: 'pässword',
+    customHeaders: { 'X-Token': 'header-secret' },
+  }
+
+  it('is opaque, stable and different for every change', () => {
+    const key = signInKey(server, credentials, null)
+    expect(key).toMatch(/^[0-9a-f]{64}$/)
+    expect(signInKey(server, { ...credentials }, undefined)).toBe(key)
+    const changed = [
+      signInKey(server, { ...credentials, password: 'other' }, null),
+      signInKey(server, { ...credentials, username: 'other' }, null),
+      signInKey(server, { ...credentials, customHeaders: { 'X-Token': 'other' } }, null),
+      signInKey('https://other.test/', credentials, null),
+      signInKey(server, credentials, PROXY),
+    ]
+    expect(new Set([key, ...changed]).size).toBe(6)
+  })
+
+  it('keeps a late refusal of the old password away from the new one', () => {
+    const old = signInKey(server, credentials, null)
+    const edited = signInKey(server, { ...credentials, password: 'new' }, null)
+    noteRejection(old)
+    expect(isRejected(old)).toBe(true)
+    expect(isRejected(edited)).toBe(false)
+  })
+
+  it('forgets a cleared refusal but still notices the next one', () => {
+    noteRejection('cleared')
+    const before = rejectionCount('cleared')
+    clearRejection('cleared')
+    expect(rejectionCount('cleared')).toBe(0)
+    noteRejection('cleared')
+    expect(rejectionCount('cleared')).toBeGreaterThan(before)
+  })
+
+  it('drops the oldest refusals once there are too many', () => {
+    noteRejection('oldest')
+    noteRejection('renewed')
+    for (let i = 0; i < MAX_REJECTIONS - 2; i++) noteRejection(`filler-${i}`)
+    noteRejection('renewed')
+    expect(isRejected('oldest')).toBe(true)
+    noteRejection('one more')
+    expect(isRejected('oldest')).toBe(false)
+    expect(isRejected('renewed')).toBe(true)
   })
 })
