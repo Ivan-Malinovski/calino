@@ -4,6 +4,10 @@ import { isAddressQuery, searchPlaces, validPoint } from '../onlineLocations'
 describe('optional address searching', () => {
   it.each([
     'https://zoom.us/join',
+    '//192.0.2.1/meeting-secret',
+    'meet.example.test)',
+    'Room 192.0.2.1',
+    'meet.example.test,',
     'Room https://example.com/join',
     'meet.google.com',
     'someone@example.org',

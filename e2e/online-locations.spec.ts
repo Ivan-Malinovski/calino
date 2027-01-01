@@ -64,6 +64,25 @@ test('online location lookup is explicit and optional; selected place map only l
   await preview.getByRole('button', { name: 'Hide map' }).click()
   await expect(preview.locator('[data-component="location-map-preview"]')).toHaveCount(0)
   expect(queries).toEqual(['Test Street'])
+
+  // A separate event with the same plain text must not borrow this point.
+  await page.goto('/settings')
+  await settings.getByRole('button', { name: 'Disable' }).click()
+  await expect(settings.getByRole('button', { name: 'Disable' })).toHaveCount(0)
+  await page.goto('/week')
+  await page.locator('[data-date]').first().waitFor()
+  await page.keyboard.press('c')
+  const manual = page.getByRole('dialog')
+  await expect(manual.locator('[data-component="event-title-input"]')).toBeFocused()
+  await manual.locator('[data-component="event-title-input"]').fill('Same text other event')
+  await manual.locator('[data-component="event-location-input"]').fill('Test Street, Test City')
+  await manual.locator('[data-component="modal-save"]').click()
+  await page
+    .locator('[data-component="event-card"]', { hasText: 'Same text other event' })
+    .first()
+    .click()
+  await expect(preview.getByRole('button', { name: /Show map/ })).toHaveCount(0)
+  expect(queries).toEqual(['Test Street'])
 })
 
 test('defaults stay offline, stale results and failed lookups do not block entry', async ({
@@ -74,7 +93,12 @@ test('defaults stay offline, stale results and failed lookups do not block entry
   await page.route('https://api.geoapify.com/**', async (route) => {
     const text = new URL(route.request().url()).searchParams.get('text') || ''
     queries.push(text)
-    if (text === 'Slow place') {
+    if (text === 'Cancel place') {
+      await route.fulfill({
+        json: { results: [{ formatted: 'Cancelled location', lat: 55, lon: 12 }] },
+        headers: { 'access-control-allow-origin': '*' },
+      })
+    } else if (text === 'Slow place') {
       await new Promise((resolve) => setTimeout(resolve, 1000))
       await route
         .fulfill({
@@ -105,6 +129,16 @@ test('defaults stay offline, stale results and failed lookups do not block entry
   const settings = page.locator('[data-setting="location-search"]')
   await settings.getByRole('button', { name: 'Enable' }).click()
   await expect(settings.getByRole('button', { name: 'Disable' })).toBeVisible()
+  await page.goto('/week')
+  await page.locator('[data-date]').first().waitFor()
+  await page.keyboard.press('c')
+  modal = page.getByRole('dialog')
+  await expect(modal.locator('[data-component="event-title-input"]')).toBeFocused()
+  await modal.locator('[data-component="event-location-input"]').fill('Cancel place')
+  await page.getByRole('option', { name: 'Cancelled location' }).click()
+  await modal.getByRole('button', { name: 'Cancel' }).click()
+  await page.goto('/settings')
+  await expect(settings.getByRole('button', { name: 'Clear saved map locations' })).toHaveCount(0)
   await page.goto('/week')
   await page.locator('[data-date]').first().waitFor()
   await page.keyboard.press('c')

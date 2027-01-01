@@ -44,6 +44,8 @@ import { TaskFormFields } from './TaskFormFields'
 import { OverlapHint } from './OverlapHint'
 import { EventFormFields } from './EventFormFields'
 import { LocationPicker } from './LocationPicker'
+import { useLocationSettingsStore, type EventPlace } from '@/store/locationSettingsStore'
+import type { Place } from '../lib/onlineLocations'
 import { RecurrenceDialog } from './RecurrenceDialog'
 import { DeleteDialog } from './DeleteDialog'
 import { UnsavedChangesDialog } from './UnsavedChangesDialog'
@@ -229,6 +231,7 @@ export function EventModal(): JSX.Element | null {
   const [title, setTitle] = useState(initialState.title)
   const [description, setDescription] = useState(initialState.description)
   const [location, setLocation] = useState(initialState.location)
+  const selectedPlaceRef = useRef<Place | undefined>(undefined)
   const [startDate, setStartDate] = useState(initialState.startDate)
   const [startTime, setStartTime] = useState(initialState.startTime)
   const [endDate, setEndDate] = useState(initialState.endDate)
@@ -509,6 +512,7 @@ export function EventModal(): JSX.Element | null {
   const applySuggestion = (ev: CalendarEvent): void => {
     setTitle(ev.title)
     setDescription(ev.description || '')
+    selectedPlaceRef.current = undefined
     setLocation(ev.location || '')
     setSelectedCategories(ev.categories || [])
     setRelatedTo(ev.relatedTo || [])
@@ -541,7 +545,10 @@ export function EventModal(): JSX.Element | null {
     } else {
       setEndDate(format(parsed.endDate ?? parsed.startDate, 'yyyy-MM-dd'))
     }
-    if (parsed.location) setLocation(parsed.location)
+    if (parsed.location) {
+      selectedPlaceRef.current = undefined
+      setLocation(parsed.location)
+    }
     if (parsed.recurrence) {
       setRecurring(true)
       setRecurrence(parsed.recurrence.frequency)
@@ -654,6 +661,7 @@ export function EventModal(): JSX.Element | null {
       const prefillLocation = pendingEventPrefill?.location
       setTitle(initialTitle ?? prefillTitle ?? formDefaults.title)
       setDescription(prefillDescription ?? formDefaults.description)
+      selectedPlaceRef.current = undefined
       setLocation(prefillLocation ?? formDefaults.location)
       setStartDate(formDefaults.startDate)
       setStartTime(formDefaults.startTime)
@@ -1219,9 +1227,20 @@ export function EventModal(): JSX.Element | null {
      * the next.
      */
     const networkWrites: Array<() => Promise<void>> = []
+    let committedPlace: EventPlace | undefined
+    const recordSelectedPlace = (id: string) => {
+      const place = selectedPlaceRef.current
+      const event = useCalendarStore.getState().events.find((e) => e.id === id)
+      if (place && event && place.label === event.location) {
+        committedPlace = useLocationSettingsStore.getState().rememberPlace(event, place)
+      }
+    }
     const taskProgress = isTaskMode ? taskStatusPatch(taskStatus, existingEventForMode) : {}
     try {
       if (isEditing && !hasChanges) {
+        // Explicit Save can associate a point even if the selected result has
+        // exactly the current address. No network write is needed.
+        if (!isRecurringEvent && selectedEventId) recordSelectedPlace(selectedEventId)
         closeModal()
         return
       }
@@ -1493,6 +1512,7 @@ export function EventModal(): JSX.Element | null {
             excludedDates: masterWithoutLegacyExdate.excludedDates,
           })
           addEvent({ ...exceptionEvent, syncStatus: 'pending' })
+          recordSelectedPlace(exceptionEvent.id)
           if (attachments.length) saveAttachments(exceptionEvent.id)
           const standalone =
             isTaskMode &&
@@ -1589,6 +1609,7 @@ export function EventModal(): JSX.Element | null {
           }
 
           addEvent(newSeriesEvent)
+          recordSelectedPlace(newSeriesEvent.id)
           if (attachments.length) saveAttachments(newSeriesEvent.id)
           networkWrites.push(async () => {
             try {
@@ -1666,6 +1687,7 @@ export function EventModal(): JSX.Element | null {
             organizer: savedOrganizer,
             attachments: attachments.length > 0 ? attachments : undefined,
           })
+          recordSelectedPlace(eventId!)
           const cascadedTasks =
             isTaskMode && completed && !events.find((event) => event.id === eventId)?.completed
               ? completeTask(eventId!, true)
@@ -1784,6 +1806,7 @@ export function EventModal(): JSX.Element | null {
           attachments: attachments.length > 0 ? attachments : undefined,
         }
         addEvent(newEvent)
+        recordSelectedPlace(newEvent.id)
         // Learn smart defaults from this creation: the calendar chosen and, for
         // timed single-day events, the length picked for this kind of title.
         if (newEvent.title.trim()) {
@@ -1815,7 +1838,11 @@ export function EventModal(): JSX.Element | null {
       // after this point may touch its state. Failures are reported by the
       // CalDAV layer (toast + `syncStatus: 'failed'` on the event) and by the
       // global progress pill, all of which outlive the modal.
-      void runNetworkWrites(networkWrites)
+      void runNetworkWrites(networkWrites).then(() => {
+        if (!committedPlace) return
+        const current = useCalendarStore.getState().events.find((e) => e.id === committedPlace!.eventId)
+        if (current) useLocationSettingsStore.getState().refreshPlace(committedPlace, current)
+      })
     } finally {
       // Released only when the save bailed out (a validation toast), so the
       // user can correct the form and submit again. On the accepted path the
@@ -2234,7 +2261,10 @@ export function EventModal(): JSX.Element | null {
                       placeholder={t('modals.eventModal.addLocationPlaceholder')}
                       value={location}
                       events={events}
-                      onChange={setLocation}
+                      onChange={(value, place) => {
+                        selectedPlaceRef.current = place
+                        setLocation(value)
+                      }}
                       data-component="event-location-input"
                     />
                   </div>

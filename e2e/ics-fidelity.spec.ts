@@ -194,5 +194,25 @@ test.describe('iCalendar fidelity through the UI', () => {
     // One resource, one event — patching must not duplicate the component.
     expect(stored.match(/BEGIN:VEVENT/g)).toHaveLength(1)
     expect(stored.match(/UID:fidelity-uid/g)).toHaveLength(1)
+
+    // An actual LOCATION change must not leave the old precise point in the
+    // authoritative new raw resource. The other unmodelled metadata stays.
+    const renamed = page
+      .locator('[data-component="event-card"]')
+      .filter({ hasText: 'Renamed by Calino' })
+      .first()
+    await renamed.click()
+    await preview.getByRole('button', { name: /Open event/i }).click()
+    await page.locator('[data-component="event-location-input"]').fill('New manual location')
+    await page.locator('[data-component="modal-save"]').click()
+    await expect
+      .poll(() => dump(page, baseURL!), { timeout: 15_000 })
+      .toContain('LOCATION:New manual location')
+    const changed = await dump(page, baseURL!)
+    expect(changed).not.toContain('GEO:')
+    for (const property of UNMODELLED.filter((p) => !p.startsWith('GEO:')))
+      expect(changed).toContain(property)
+    await renamed.click()
+    await expect(preview.getByRole('button', { name: /Show map/ })).toHaveCount(0)
   })
 })

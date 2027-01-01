@@ -1,3 +1,4 @@
+import { useLocationSettingsStore, eventPlaceIdentity } from '@/store/locationSettingsStore'
 import { findEventById } from '@/lib/events'
 import { visibleTaskRecords } from '@/lib/taskStatus'
 import { planRollingTaskCompletion } from '@/lib/rollingTaskCompletion'
@@ -821,6 +822,15 @@ export const useCalendarStore = create<CalendarStore>()(
         // expansion and serialization never see a mixed frame. Skipped when
         // the update explicitly clears the timezone.
         const existingForNormalization = get().events.find((e) => e.id === id)
+        if (existingForNormalization) {
+          const updated = { ...existingForNormalization, ...safeUpdates }
+          if (
+            updated.location !== existingForNormalization.location ||
+            eventPlaceIdentity(updated) !== eventPlaceIdentity(existingForNormalization)
+          ) {
+            useLocationSettingsStore.getState().forgetEvent(id)
+          }
+        }
         const effectiveTimezone =
           'timezone' in safeUpdates ? safeUpdates.timezone : existingForNormalization?.timezone
         if (effectiveTimezone) {
@@ -1074,6 +1084,7 @@ export const useCalendarStore = create<CalendarStore>()(
 
       deleteEvent: (id: string): void => {
         if (!isWriter()) return
+        useLocationSettingsStore.getState().forgetEvent(id)
         // Clean up attachments from IndexedDB (fire and forget)
         deleteAttachments(id).catch(() => {})
         // The raw ICS is keyed by resource href, not event id — a local-only

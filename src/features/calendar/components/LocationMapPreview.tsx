@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next'
 import type { CalendarEvent } from '@/types'
 import { canReadImportedPoint, readImportedPoint } from '../lib/importedEventPoint'
 import { validPoint, type Place } from '../lib/onlineLocations'
-import { useLocationSettingsStore } from '@/store/locationSettingsStore'
+import { matchingEventPlace, useLocationSettingsStore } from '@/store/locationSettingsStore'
 import styles from './LocationMapPreview.module.css'
 
 export function LocationMapPreview({ event }: { event: CalendarEvent }) {
@@ -27,7 +27,7 @@ export function LocationMapPreview({ event }: { event: CalendarEvent }) {
 }
 
 function EventPoint({ event }: { event: CalendarEvent }) {
-  const local = useLocationSettingsStore((s) => s.places.find((p) => p.label === event.location))
+  const local = useLocationSettingsStore((s) => matchingEventPlace(s.places, event))
   const [snapshot] = useState(event)
   const eligible = canReadImportedPoint(snapshot)
   const [imported, setImported] = useState<{ point?: Place } | null>(null)
@@ -42,7 +42,7 @@ function EventPoint({ event }: { event: CalendarEvent }) {
     }
   }, [snapshot, eligible])
   if (eligible && !imported) return null
-  const place = imported?.point ?? local
+  const place = local ?? imported?.point
   return place && validPoint(place.lat, place.lon) ? (
     <Preview key={JSON.stringify(place)} place={place} />
   ) : null

@@ -11,7 +11,7 @@ import { isAddressQuery, searchPlaces, type Place } from '../lib/onlineLocations
 interface LocationPickerProps {
   value: string
   events: CalendarEvent[]
-  onChange: (value: string) => void
+  onChange: (value: string, place?: Place) => void
   placeholder?: string
   id?: string
   /** Selector for the editable combobox input. */
@@ -144,10 +144,9 @@ export function LocationPicker({
     const place = local.includes(suggestion)
       ? undefined
       : active?.places.find((p) => p.label === suggestion)
-    if (place) useLocationSettingsStore.getState().rememberPlace(place)
     setTyped(false)
     setRemote(null)
-    onChange(suggestion)
+    onChange(suggestion, place)
     setOpen(false)
     setHighlightedIndex(-1)
   }
