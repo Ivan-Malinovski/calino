@@ -11,10 +11,7 @@ function localDate(offset = 0): string {
 /**
  * A day to move items to. The agenda only renders the month being viewed, so
  * on the last day of a month "tomorrow" is not on the page at all; use the
- * day before instead. That day already holds the seeded UTC-instant task
- * ("Agenda dragged task") in most time zones, which is why `dragToDate` drops
- * on the top edge of a day's zone: the middle of it can be a task row, and a
- * drop there would make a subtask instead of moving the day.
+ * day before instead.
  */
 function otherDate(): string {
   const tomorrow = localDate(1)
@@ -493,16 +490,17 @@ test('agenda uses a compact Tasks-style completion checkbox', async ({ page }) =
   await expect(checkbox.locator('svg')).toHaveCSS('opacity', '1')
 })
 
-test("agenda reads a task's due time from dueDate, not from start", async ({ page }) => {
+test('agenda groups tasks by their due day and shows their due time', async ({ page }) => {
   await clearState(page)
-  await seedAgendaItems(page)
+  // The dragged task starts on Dec 31 in UTC, outside the displayed month.
+  await page.clock.setFixedTime(new Date(2027, 0, 1, 12))
+  await seedAgendaItems(page, '2027-01-01')
   await page.goto('/agenda')
 
-  const today = localDate()
-  await expect(page.locator(`[data-date="${today}"]`)).toBeVisible()
-
+  const day = page.locator('[data-date="2027-01-01"]')
+  await expect(day).toBeVisible()
   const taskTime = (title: string) =>
-    page
+    day
       .locator('[data-component="agenda-task"]')
       .filter({ hasText: title })
       .locator('[class*="agendaTaskTime"]')
