@@ -1496,12 +1496,11 @@ describe('useCalDAV', () => {
         ctag: 'ctag-partial',
         syncToken: 'sync-partial',
       }
-      const storedCalendars = [
-        { ...completeCalendar, ctag: null, syncToken: null, accountId: mockAccount.id },
-        { ...partialCalendar, ctag: null, syncToken: null, accountId: mockAccount.id },
-      ]
       mockAccountStorage.saveAccount.mockReturnValue(mockAccount)
-      mockAccountStorage.getAllCalendars.mockReturnValue(storedCalendars)
+      // The import's calendars only exist after saveCalendar.
+      vi.mocked(accountStorage.getAllCalendars).mockImplementation(() =>
+        vi.mocked(accountStorage.saveCalendar).mock.calls.map(([calendar]) => calendar)
+      )
 
       const fetchEvents = vi
         .fn()
@@ -1545,9 +1544,11 @@ describe('useCalDAV', () => {
         ctag: 'ctag-parse-failure',
         syncToken: 'sync-parse-failure',
       }
-      const storedCalendar = { ...calendar, ctag: null, syncToken: null, accountId: mockAccount.id }
       mockAccountStorage.saveAccount.mockReturnValue(mockAccount)
-      mockAccountStorage.getAllCalendars.mockReturnValue([storedCalendar])
+      // The import's calendars only exist after saveCalendar.
+      vi.mocked(accountStorage.getAllCalendars).mockImplementation(() =>
+        vi.mocked(accountStorage.saveCalendar).mock.calls.map(([calendar]) => calendar)
+      )
       mockCalDAVClient.createCalDAVClient.mockResolvedValue({
         fetchCalendars: vi.fn().mockResolvedValue([calendar]),
         fetchEvents: vi.fn().mockResolvedValue({
@@ -3520,7 +3521,7 @@ describe('useCalDAV', () => {
       })
       // Set up initial accounts so hook mount finds them
       mockAccountStorage.getAllAccounts.mockReturnValue([mockAccount])
-      mockAccountStorage.getAllCalendars.mockReturnValue([mockCalendar])
+      mockAccountStorage.getAllCalendars.mockReturnValue([{ ...mockCalendar, id: 'existing-cal' }])
 
       mockCalDAVClient.createCalDAVClient.mockResolvedValue({
         fetchEvents: vi.fn().mockResolvedValue([

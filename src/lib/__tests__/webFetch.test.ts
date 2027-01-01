@@ -98,6 +98,19 @@ describe('webFetch', () => {
       expect(response.url).toBe('https://dav.example.com/dav.php/principals/ivan/')
     })
 
+    it('returns manual discovery redirects to the caller before following them', async () => {
+      nativeRequest.mockResolvedValue(
+        davResponse({ status: 302, statusText: 'Found', headers: { location: '/caldav/' } })
+      )
+      const response = await webFetch('https://dav.example.com/.well-known/caldav', {
+        redirect: 'manual',
+      })
+      expect(response.headers.get('location')).toBe('/caldav/')
+      expect(nativeRequest).toHaveBeenCalledWith(
+        expect.objectContaining({ followRedirects: false })
+      )
+    })
+
     it('blocks redirects when the caller forbids them', async () => {
       nativeRequest.mockResolvedValue(
         davResponse({

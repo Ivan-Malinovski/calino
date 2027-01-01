@@ -55,6 +55,7 @@
     },
     "connecting": "Verbinden met server…",
     "addAccountFailed": "Account toevoegen mislukt",
+    "calendarAccountCollision": "Een agenda is al aan een ander account gekoppeld. Selecteer deze in slechts één account.",
     "syncFailed": "Synchronisatie mislukt",
     "accountNotFound": "Account niet gevonden",
     "credentialsNotFound": "Inloggegevens niet gevonden",

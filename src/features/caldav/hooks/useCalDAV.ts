@@ -1,3 +1,4 @@
+import { IncompleteCalendarDiscovery } from '../client/calendarHomes'
 import { useProvisioning } from '@/hooks/useProvisioning'
 import {
   contactSyncs,
@@ -97,6 +98,34 @@ import {
 
 const selectCalDavDebugMode = (state: { caldavDebugMode: boolean }) => state.caldavDebugMode
 const selectConflictResolution = (state: { conflictResolution: string }) => state.conflictResolution
+
+class CalendarAccountCollision extends IncompleteCalendarDiscovery {}
+
+// CalDAV URLs double as global IDs for cached events and queued edits. Reserve
+// the whole selection across awaits so concurrent discoveries cannot both pass
+// before either account has stored its calendars.
+const reservedCalendars = new Set<string>()
+
+function reserveCalendars(
+  candidates: CalDAVCalendar[],
+  protocol: CalendarProtocol = 'caldav',
+  accountId?: string
+): (() => void) | undefined {
+  if (protocol !== 'caldav' || !candidates.length) return
+  const keys = new Set(candidates.flatMap(({ id, url }) => [id, url]))
+  if (
+    [...keys].some((key) => reservedCalendars.has(key)) ||
+    storage
+      .getAllCalendars()
+      .some((cal) => cal.accountId !== accountId && (keys.has(cal.id) || keys.has(cal.url)))
+  ) {
+    throw new CalendarAccountCollision(i18n.t('caldav:ui.calendarAccountCollision'))
+  }
+  for (const key of keys) reservedCalendars.add(key)
+  return () => {
+    for (const key of keys) reservedCalendars.delete(key)
+  }
+}
 
 // Bug 23 fix: ref to prevent concurrent processPendingChanges execution
 const isProcessingRef = { current: false }
@@ -1119,6 +1148,7 @@ export function useCalDAVInstance(): UseCalDAVReturn {
       const reportProgress = (patch: { label?: string; done?: number; total?: number }): void =>
         useProgressStore.getState().update(progressId, patch)
 
+      let releaseCalendars: (() => void) | undefined
       try {
         console.log('[CalDAV] addAccount: probing server...', serverUrl)
         // probeConnection handles discovery, the PROPFIND, and the base-URL
@@ -1176,6 +1206,7 @@ export function useCalDAVInstance(): UseCalDAVReturn {
         )
         console.log('[CalDAV] addAccount: found', serverCalendars.length, 'calendars')
 
+        releaseCalendars = reserveCalendars(serverCalendars, detectedProtocol)
         const credential = await saveCredentials(draft)
         const newAccount = storage.saveAccount({
           collections: options.collections,
@@ -1220,6 +1251,8 @@ export function useCalDAVInstance(): UseCalDAVReturn {
           }
         }
 
+        releaseCalendars?.()
+        releaseCalendars = undefined
         const storedCalendars = storage.getAllCalendars()
         const allCalendarsInStore = useCalendarStore.getState().calendars
         // Exclude the hidden Calino Settings calendar — it's never added to
@@ -1543,6 +1576,7 @@ export function useCalDAVInstance(): UseCalDAVReturn {
         useCalDAVSyncStore.getState().setStatus('idle')
         throw error
       } finally {
+        releaseCalendars?.()
         useProgressStore.getState().end(progressId)
       }
     },
@@ -1583,6 +1617,7 @@ export function useCalDAVInstance(): UseCalDAVReturn {
       // Resources that could not be read this cycle, keyed for the dedupe set.
       const unreadableThisSync: string[] = []
 
+      let collision = false
       try {
         const credential = await getCredentialById(account.credentialId)
         if (!credential) {
@@ -1595,9 +1630,7 @@ export function useCalDAVInstance(): UseCalDAVReturn {
           account.proxyUrl,
           account.protocol
         )
-        // Accounts stored before the address was kept, or whose principal
-        // changed, have not been asked yet.
-        if (account.calendarUserAddress === undefined) {
+        if (account.protocol === 'jmap' && account.calendarUserAddress === undefined) {
           await rememberCalendarUser(client, accountId)
         }
         const accountCalendars = selectedCollections(
@@ -1615,11 +1648,14 @@ export function useCalDAVInstance(): UseCalDAVReturn {
 
         // Re-discover collections on every sync. This migrates capabilities
         // saved by older versions and picks up calendars created elsewhere.
+        let releaseCalendars: (() => void) | undefined
         try {
           const serverCalendars = selectedCollections(
             await client.fetchCalendars(),
             account.collections?.calendars
           )
+
+          releaseCalendars = reserveCalendars(serverCalendars, account.protocol, accountId)
 
           // A PROPFIND that comes back empty almost always means a transient
           // failure, an auth/scope hiccup, or a misbehaving server response —
@@ -1754,7 +1790,15 @@ export function useCalDAVInstance(): UseCalDAVReturn {
           calendarsToSync = discoveredCalendars
           setCalendars(storage.getAllCalendars())
         } catch (error) {
+          if (error instanceof IncompleteCalendarDiscovery) throw error
           console.warn('[CalDAV] Could not refresh calendar collections:', error)
+        } finally {
+          releaseCalendars?.()
+        }
+
+        // Defer CalDAV principal metadata until discovery rules out a collision.
+        if (account.protocol !== 'jmap' && account.calendarUserAddress === undefined) {
+          await rememberCalendarUser(client, accountId)
         }
 
         const start = '1970-01-01T00:00:00.000Z'
@@ -2211,6 +2255,7 @@ export function useCalDAVInstance(): UseCalDAVReturn {
           console.warn('[CalDAV] Settings pull after sync failed:', err)
         }
       } catch (error) {
+        collision = error instanceof CalendarAccountCollision
         setSyncState((prev) => ({
           ...prev,
           status: 'error',
@@ -2219,9 +2264,9 @@ export function useCalDAVInstance(): UseCalDAVReturn {
         useCalDAVSyncStore.getState().setStatus('idle')
         throw error
       } finally {
-        // Drain the queue even when the sync itself failed: a queued edit
-        // must not wait for a fully successful sync.
-        await processPendingChanges()
+        // Ordinary sync failures still allow replay. Leave queued edits
+        // untouched when discovery could not establish calendar ownership.
+        if (!collision) await processPendingChanges()
       }
 
       if (syncErrors.length > 0) {
@@ -2375,15 +2420,46 @@ export function useCalDAVInstance(): UseCalDAVReturn {
           )
             throw new Error(i18n.t('calendar:collections.busy'))
         }
+        const discoverPrincipalCalendars = async () => {
+          const freshCredential = {
+            ...credential,
+            serverUrl: resolvedUrl,
+            username: updates.username,
+            password: effectivePassword,
+            customHeaders: effectiveHeaders,
+          }
+          reportProgress({ label: i18n.t('caldav:progress.lookingForCalendars') })
+          const client = await createCalendarBackend(
+            resolvedUrl,
+            freshCredential,
+            proxyUrl,
+            account.protocol
+          )
+          return selectedCollections(await client.fetchCalendars(), updates.collections?.calendars)
+        }
+
+        // Check the proposed principal before replacing credentials or
+        // removing any disabled collections. JMAP keeps its existing order.
+        const checkedCalendars =
+          principalChanged && account.protocol !== 'jmap'
+            ? await discoverPrincipalCalendars()
+            : undefined
         ensureIdle()
-        await updateCredential(account.credentialId, {
-          serverUrl: resolvedUrl,
-          username: updates.username,
-          // updateCredential re-encrypts only when this is truthy, so a blank
-          // password leaves the stored one untouched.
-          password: updates.password || undefined,
-          customHeaders: effectiveHeaders,
-        })
+        const releaseCalendars =
+          checkedCalendars && reserveCalendars(checkedCalendars, account.protocol, accountId)
+        try {
+          await updateCredential(account.credentialId, {
+            serverUrl: resolvedUrl,
+            username: updates.username,
+            // updateCredential re-encrypts only when this is truthy, so a blank
+            // password leaves the stored one untouched.
+            password: updates.password || undefined,
+            customHeaders: effectiveHeaders,
+          })
+        } finally {
+          // Reconciliation below is synchronous for the preflighted listing.
+          releaseCalendars?.()
+        }
         ensureIdle()
         storage.updateAccount(accountId, {
           collections,
@@ -2408,28 +2484,7 @@ export function useCalDAVInstance(): UseCalDAVReturn {
         }
         for (const book of disabledBooks) contacts.deleteAddressBook(book.id)
         if (principalChanged) {
-          // syncAccount only walks calendars already stored for the account, so
-          // it can never discover the new principal's calendars. Re-fetch and
-          // reconcile by url here, before handing off to it for the event pull.
-          const freshCredential = {
-            ...credential,
-            serverUrl: resolvedUrl,
-            username: updates.username,
-            password: effectivePassword,
-            customHeaders: effectiveHeaders,
-          }
-          reportProgress({ label: i18n.t('caldav:progress.lookingForCalendars') })
-          const client = await createCalendarBackend(
-            resolvedUrl,
-            freshCredential,
-            proxyUrl,
-            account.protocol
-          )
-          const serverCalendars = selectedCollections(
-            await client.fetchCalendars(),
-            updates.collections?.calendars
-          )
-
+          const serverCalendars = checkedCalendars ?? (await discoverPrincipalCalendars())
           const storedCalendars = storage.getCalendarsByAccountId(accountId)
           const serverUrls = new Set(serverCalendars.map((c) => c.url))
           const storedUrls = new Set(storedCalendars.map((c) => c.url))
@@ -3629,8 +3684,12 @@ export function useCalDAVInstance(): UseCalDAVReturn {
       // calendar-color will report the default, which must not replace it.
       if (options.color !== undefined) newCalendar.serverColor = DEFAULT_CALENDAR_COLOR
 
-      // Save to local storage
-      storage.saveCalendar(newCalendar)
+      const releaseCalendars = reserveCalendars([newCalendar], account.protocol, accountId)
+      try {
+        storage.saveCalendar(newCalendar)
+      } finally {
+        releaseCalendars?.()
+      }
       storeAddCalendar({
         id: newCalendar.id,
         name: newCalendar.name,
