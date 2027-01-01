@@ -1,6 +1,8 @@
+import { PushSettings } from './push/PushSettings'
 import { useEffect, useRef, useState, type JSX } from 'react'
 import { useTranslation } from 'react-i18next'
 import styles from '@/features/settings/components/Settings.module.css'
+import { isOpenPage } from './openPage'
 import { invoke } from './tauri'
 import { applyEffects, useWindowEffects, type Material } from './windowEffects'
 
@@ -149,11 +151,12 @@ function Effects(): JSX.Element | null {
 }
 
 export function DesktopSettings(): JSX.Element | null {
-  if (!invoke) return null
+  if (!isOpenPage()) return null
   return (
     <>
-      <Startup />
-      <Effects />
+      {invoke && <Startup />}
+      <PushSettings />
+      {invoke && <Effects />}
     </>
   )
 }

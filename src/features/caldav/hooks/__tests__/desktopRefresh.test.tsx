@@ -115,6 +115,7 @@ it('only schedules the interactive writer and respects Off and changes of interv
   const view = render(provider())
   await vi.advanceTimersByTimeAsync(5 * minute)
   state.writer = true
+  state.desktop = true
   view.rerender(<CalDAVProvider display>{null}</CalDAVProvider>)
   await vi.advanceTimersByTimeAsync(5 * minute)
   expect(state.syncAll).not.toHaveBeenCalled()
@@ -315,4 +316,22 @@ it('applies the sync setting to the mounted provider and persists Off', async ()
     'calino-settings',
     expect.stringContaining('"autoSyncMinutes":0')
   )
+})
+
+it('refreshes a browser tab only while it is visible and catches up once', async () => {
+  state.desktop = false
+  setVisible(true)
+  render(provider())
+  await vi.advanceTimersByTimeAsync(5 * minute)
+  expect(state.syncAll).toHaveBeenCalledTimes(1)
+  setVisible(false)
+  await vi.advanceTimersByTimeAsync(20 * minute)
+  expect(state.syncAll).toHaveBeenCalledTimes(1)
+  setVisible(true)
+  document.dispatchEvent(new Event('visibilitychange'))
+  window.dispatchEvent(new Event('focus'))
+  await vi.advanceTimersByTimeAsync(minute)
+  expect(state.syncAll).toHaveBeenCalledTimes(2)
+  await vi.advanceTimersByTimeAsync(4 * minute)
+  expect(state.syncAll).toHaveBeenCalledTimes(3)
 })

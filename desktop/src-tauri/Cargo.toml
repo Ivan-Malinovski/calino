@@ -16,7 +16,12 @@ crate-type = ["staticlib", "cdylib", "rlib"]
 [build-dependencies]
 tauri-build = { version = "2.8.0", features = [] }
 
+[features]
+experimental-webdav-push = []
+
 [dependencies]
+reqwest = { version = "0.12", default-features = false, features = ["rustls-tls"] }
+tokio = { version = "1", features = ["sync", "macros", "time"] }
 serde_json = "1"
 tauri = { version = "2.13.0", features = ["tray-icon"] }
 tauri-plugin-global-shortcut = "2"
@@ -39,4 +44,3 @@ gdkwayland-sys = "0.19"
 wayland-client = { version = "0.31.15", features = ["system"] }
 wayland-protocols = { version = "0.32.13", features = ["client", "staging"] }
 libloading = "0.8"
-tokio = { version = "1", features = ["sync", "macros"] }

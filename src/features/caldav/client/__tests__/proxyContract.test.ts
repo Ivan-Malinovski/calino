@@ -6,7 +6,7 @@ import corsProxyDoc from '../../../../../docs/CORS_PROXY.md?raw'
 // are separate copies of one contract. These are the headers Calino's CalDAV
 // and JMAP clients rely on; if a copy drops one, JMAP breaks in ways that look
 // like a server problem.
-const EXPOSED = ['ETag', 'Location', 'X-Target-URL', 'WWW-Authenticate', 'Retry-After']
+const EXPOSED = ['ETag', 'Location', 'DAV', 'X-Target-URL', 'WWW-Authenticate', 'Retry-After']
 
 function constantValue(source: string, name: string): string {
   const match = source.match(new RegExp(`const ${name} =\\s*'([^']+)'`))
@@ -41,5 +41,12 @@ describe.each([
   it('exposes the response headers the clients read', () => {
     const exposed = constantValue(load(), 'EXPOSE_HEADERS').split(/,\s*/)
     for (const header of EXPOSED) expect(exposed).toContain(header)
+  })
+
+  it('answers only named preflights itself', () => {
+    // A plain OPTIONS is how clients read the DAV capability header.
+    expect(load()).toMatch(
+      /method === 'OPTIONS' &&[^{]*origin[^{]*access-control-request-method/i
+    )
   })
 })

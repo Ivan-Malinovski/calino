@@ -1,6 +1,7 @@
 import type { JSX } from 'react'
 import { Capacitor } from '@capacitor/core'
 import { useTranslation } from 'react-i18next'
+import { resetPush } from '@/features/desktop/push/control'
 import { SettingsPageHeading } from './SettingsPageHeading'
 import { WebMCPSettings } from './WebMCPSettings'
 import { useState, useRef } from 'react'
@@ -288,6 +289,7 @@ export function DataSettings({ searchControl }: { searchControl?: JSX.Element })
   const handleClearData = async (): Promise<void> => {
     if (!confirm(t('data.resetApp.confirm'))) return
     try {
+      await resetPush()
       await clearCacheStorage()
     } catch (error) {
       reportStorageError('calino-cache', error)

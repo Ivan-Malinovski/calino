@@ -1,3 +1,5 @@
+import { sha256 } from '@noble/hashes/sha2.js'
+import { bytesToHex, utf8ToBytes } from '@noble/hashes/utils.js'
 import type { CalDAVCredentials } from '../types'
 import { createUuid } from '@/lib/uuid'
 import { validateCustomHeaders } from './customHeaders'
@@ -129,6 +131,26 @@ const revisions = new Map<string, number>()
 
 export function credentialRevision(id: string): number {
   return revisions.get(id) ?? 0
+}
+
+/**
+ * Identifies one stored version of a credential. Editing an account keeps the
+ * credential id, so the id alone cannot tell that the password was replaced.
+ * Covers the encrypted entry only, which has a random IV, so it reveals nothing.
+ */
+export async function pushCredentialRevision(id: string): Promise<string | undefined> {
+  const find = () => getAllStoredCredentials().find((c) => c.id === id)
+  const entry = find()
+  if (entry && !isEncryptedPassword(entry.password)) {
+    await getCredentialById(id) // migrates the legacy plaintext format
+  }
+  return storedRevision(id)
+}
+
+export function storedRevision(id: string): string | undefined {
+  const entry = getAllStoredCredentials().find((c) => c.id === id)
+  if (!entry || !isEncryptedPassword(entry.password)) return
+  return bytesToHex(sha256(utf8ToBytes(JSON.stringify(entry))))
 }
 
 export function deleteCredential(id: string): void {

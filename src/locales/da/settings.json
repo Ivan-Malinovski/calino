@@ -18,6 +18,40 @@
     "blur": "Sløret baggrund",
     "disabled": "Systemet har deaktiveret vindueseffekter."
   },
+  "push": {
+    "title": "Pushopdateringer",
+    "desc": "Opdater en konto, så snart serveren melder om en ændring. Virker, mens Calino er åben, med CalDAV-servere, der understøtter WebDAV Push. Automatisk synkronisering følger din indstilling, også hvis den er slået fra.",
+    "privacy": "Push går gennem en ntfy-server, som du vælger og har tillid til. Den ser en tilfældig adresse, din IP-adresse og tidspunktet for ændringer. Kalenderindhold er krypteret. Kalenderserveren modtager den tilfældige adresse. Indstillingerne bliver på denne enhed.",
+    "origin": "ntfy-server",
+    "originHint": "HTTPS-adresse uden sti, brugernavn eller adgangskode.",
+    "originLocked": "Slå push fra for alle konti for at skifte server.",
+    "originInvalid": "Angiv en HTTPS-adresse uden sti, brugernavn eller adgangskode.",
+    "sameOrigin": "Brug en anden server end din kalenderserver eller proxy.",
+    "enable": "Pushopdateringer for {{account}}",
+    "noAccounts": "Tilføj en CalDAV-konto med en HTTPS-adresse for at bruge push.",
+    "accountLimit": "Push understøtter op til {{max}} konti ad gangen.",
+    "calendarLimit": "Push dækker de første {{max}} kalendere. Resten bruger planlagt opdatering.",
+    "cleanup": "{{account}}: {{number}} registreringer er ikke fjernet fra serveren. De udløber senest {{date}}.",
+    "removedAccount": "Fjernet konto",
+    "retry": "Prøv igen",
+    "state": {
+      "connecting": "Opretter forbindelse…",
+      "listening": "Aktiv for {{live}} af {{total}} kalendere.",
+      "retrying": "Forbindelsen blev afbrudt. Prøver igen om lidt.",
+      "failed": "Push er ikke tilgængelig."
+    },
+    "issue": {
+      "unsupported": "Kalenderserveren understøtter ikke WebDAV Push.",
+      "davBlocked": "Kalenderserveren kunne ikke nås, eller den tillader ikke pushanmodninger fra browseren.",
+      "auth": "Kalenderserveren afviste login.",
+      "rejected": "Kalenderserveren afviste registreringen.",
+      "uncertain": "Kalenderserveren bekræftede ikke en registrering. Calino venter på, at den udløber, før der prøves igen.",
+      "providerBlocked": "ntfy-serveren kunne ikke nås, eller den tillader ikke anmodninger fra browseren.",
+      "provider": "ntfy-serveren lukkede forbindelsen eller sendte et ugyldigt svar.",
+      "storage": "Pushindstillingerne kunne ikke gemmes på denne enhed.",
+      "stale": "Kontoen er ændret. Push opretter forbindelse igen."
+    }
+  },
   "nav": {
     "title": "Indstillinger",
     "general": "Generelt",

@@ -14,7 +14,7 @@ const IS_PARALLEL_RUNNER = process.env.PLAYWRIGHT_PARALLEL_RUNNER === '1'
 // Only these specs import/intercept unbundled Vite source modules. Run them
 // separately in the release runner, never exclude them from the normal suite.
 const sourceSpecs =
-  /[\\/](carddav-incremental-sync|event-cache-storage|native-controls-theme|notifications)\.spec\.ts$/
+  /[\\/](carddav-incremental-sync|event-cache-storage|native-controls-theme|notifications|push-storage)\.spec\.ts$/
 const bundled = process.env.E2E_PHASE === 'bundle'
 const source = process.env.E2E_PHASE === 'source'
 
