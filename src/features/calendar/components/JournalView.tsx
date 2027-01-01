@@ -649,6 +649,7 @@ export function JournalView(): JSX.Element {
         (calendar) => calendar.id === entry.calendarId
       )
       if (!targetCalendar || (entry.calendarId === 'default' && !existing?.resourceHref)) {
+        if (unsentDraftIdsRef.current.delete(id)) releaseDraft(id)
         syncBaseRef.current.set(id, { ...entry })
         setStatus(id, 'saved')
         return
@@ -668,6 +669,7 @@ export function JournalView(): JSX.Element {
           .catch(() => setStatus(id, 'error'))
         return
       }
+      const wasUnsent = unsentDraftIdsRef.current.delete(id)
       syncJournalEntryToServer({
         existing,
         targetCalendarId: entry.calendarId,
@@ -678,14 +680,18 @@ export function JournalView(): JSX.Element {
         showToast: (message) => {
           showToast(message)
         },
-      }).then((synced) => {
-        if (!synced) {
-          setStatus(id, 'error')
-          return
-        }
-        syncBaseRef.current.set(id, { ...entry })
-        setStatus(id, 'saved')
       })
+        .finally(() => {
+          if (wasUnsent) releaseDraft(id)
+        })
+        .then((synced) => {
+          if (!synced) {
+            setStatus(id, 'error')
+            return
+          }
+          syncBaseRef.current.set(id, { ...entry })
+          setStatus(id, 'saved')
+        })
     },
     [createCalDAVEvent, deleteCalDAVEventByHref, setStatus, updateCalDAVEvent]
   )
@@ -842,6 +848,16 @@ export function JournalView(): JSX.Element {
       if (!draftIdsRef.current.has(activeId) && !syncBaseRef.current.has(activeId)) {
         const entry = eventsRef.current.find((event) => event.id === activeId)
         if (entry) syncBaseRef.current.set(activeId, { ...entry })
+      }
+      // The first full listing can run between changing calendarId and the
+      // debounced PUT. Like a new draft, an Offline entry has no remote copy yet.
+      if (
+        updates.calendarId &&
+        updates.calendarId !== 'default' &&
+        syncBaseRef.current.get(activeId)?.calendarId === 'default'
+      ) {
+        unsentDraftIdsRef.current.add(activeId)
+        protectDraft(activeId)
       }
       const safeUpdates: Partial<CalendarEvent> = {
         ...updates,
