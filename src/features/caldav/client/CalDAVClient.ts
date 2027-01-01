@@ -341,6 +341,21 @@ export function unwrapFetchEvents(
  */
 type DavRequestInit = RequestInit & { optional?: boolean }
 
+/** tsdav awaits authentication even for warm clients. Check authority at the
+ * actual request boundary, without mutating a shared client. */
+function guardedWriteOptions(
+  guardedFetch: typeof fetch,
+  beforeWrite?: () => void
+): { fetch?: typeof fetch } {
+  if (!beforeWrite) return {}
+  return {
+    fetch: (input, init) => {
+      beforeWrite()
+      return guardedFetch(input, init)
+    },
+  }
+}
+
 export class CalDAVClient implements CalendarBackend {
   readonly protocol = 'caldav' as const
   private client: Awaited<ReturnType<typeof connectCalendars>> | null = null
@@ -819,8 +834,8 @@ export class CalDAVClient implements CalendarBackend {
     // #110, "Failed to sync deletion. It will be retried."
     const eventUrl = new URL(filename, calendar.url).href
 
-    beforeWrite?.()
     const result = await client.createCalendarObject({
+      ...guardedWriteOptions(client.guardedFetch, beforeWrite),
       calendar,
       filename,
       iCalString,
@@ -954,8 +969,8 @@ export class CalDAVClient implements CalendarBackend {
     const client = this.getClient()
     await this.findCalendarByUrl(calendarUrl)
 
-    beforeWrite?.()
     const result = await client.updateCalendarObject({
+      ...guardedWriteOptions(client.guardedFetch, beforeWrite),
       calendarObject: { url: eventUrl, etag, data: iCalString },
     })
     await this.assertResponseOk(result, 'PUT', eventUrl)
@@ -969,8 +984,8 @@ export class CalDAVClient implements CalendarBackend {
     }
     const client = this.getClient()
 
-    beforeWrite?.()
     const response = await client.deleteCalendarObject({
+      ...guardedWriteOptions(client.guardedFetch, beforeWrite),
       calendarObject: { url: eventUrl, etag },
     })
     // 404/410 mean the resource is already gone — the outcome a delete wants.

@@ -9,6 +9,8 @@ import { deleteRawIcs } from '@/lib/rawIcsStore'
 import * as tabSession from '@/lib/tabSession'
 import { CalDAVClient } from '../../client/CalDAVClient'
 import { JmapClient } from '@/features/jmap/client/JmapClient'
+import { JMAP_CORE, JMAP_CALENDARS, type JsonObject } from '@/features/jmap/types'
+import { eventEtag } from '@/features/jmap/backend/eventData'
 import { useCalDAVSyncStore } from '@/store/caldavSyncStore'
 import { CalDAVProvider } from '../CalDAVProvider'
 import { useCalDAV } from '../useCalDAV'
@@ -820,3 +822,144 @@ describe('an incomplete manual sync', () => {
     expect(await manual(a.id)).toBeNull()
   })
 })
+
+// Independent request-dispatch regressions; use the real DAV/JMAP clients.
+it.each(['lock', 'replace'])('DAV post guard %s', async (mode) => {
+  const a = addAccount()
+  await mount()
+  await manual(a.id)
+  const id = queue(a, 'original-body')
+  const calendarId = storage.getCalendarsByAccountId(a.id)[0].id
+  const orig = CalDAVClient.prototype.createEvent
+  let changed = false,
+    after = false
+  vi.spyOn(CalDAVClient.prototype, 'createEvent').mockImplementation(function (this: CalDAVClient, ...args) {
+    const result = orig.apply(this, args)
+    queueMicrotask(() => {
+      changed = true
+      if (mode === 'lock') lock()
+      else
+        storage.addPendingChange({
+          calendarId,
+          eventId: id,
+          type: 'update',
+          data: JSON.stringify(makeEvent({ calendarId, id, title: 'replacement' })),
+        })
+    })
+    return result
+  })
+  answer = (c) => {
+    if (c.method === 'PUT') after = changed
+  }
+  calls = []
+  await automatic(a.id)
+  expect(changed).toBe(false)
+  await manual(a.id)
+  expect(changed).toBe(true)
+  console.info(mode, after, writes().length, storage.getPendingChanges().length)
+  expect(writes()).toHaveLength(0)
+})
+it.each(['get', 'retry', 'success', 'move-retry', 'move-retry-open'])(
+  'JMAP HTTP %s',
+  async (mode) => {
+    const a = addAccount(),
+      b = addAccount()
+    await mount()
+    await manual(a.id, b.id)
+    storage.updateAccount(b.id, { protocol: 'jmap' })
+    const cal = storage.getCalendarsByAccountId(b.id)[0]
+    const url = 'https://' + b.host + '/.jmap/ac/cal/'
+    storage.updateCalendar(cal.id, { url })
+    const previous: JsonObject = {
+      id: 'x',
+      uid: 'x',
+      '@type': 'Event',
+      title: 'old',
+      start: '2031-02-01T10:00:00',
+      duration: 'PT1H',
+      calendarIds: mode.startsWith('move') ? { src: true } : { cal: true },
+      participants: {
+        p: { name: 'p', email: 'p@example.test', sendTo: { imip: 'mailto:p@example.test' } },
+      },
+    }
+    if (mode.startsWith('move')) {
+      const target = { ...cal, id: 'src', url: url.replace('cal/', 'src/') }
+      storage.saveCalendar(target)
+      const ev = makeEvent({ calendarId: cal.id, id: 'x', title: 'new-title' })
+      storage.addPendingChange({
+        calendarId: cal.id,
+        eventId: 'x',
+        type: 'move',
+        data: JSON.stringify({
+          events: [ev],
+          sourceCalendarId: target.id,
+          sourceHref: target.url + 'x',
+          sourceEtag: eventEtag(previous),
+        }),
+      })
+    } else
+      storage.addPendingChange({
+        calendarId: cal.id,
+        eventId: 'x',
+        type: 'delete-href',
+        data: JSON.stringify({ href: url + 'x', etag: '', memberIds: ['x'] }),
+      })
+    const methods: string[] = []
+    vi.stubGlobal('fetch', async (input: RequestInfo | URL, init: RequestInit = {}) => {
+      if (!String(input).includes(b.host)) return serve(input, init)
+      if (init.method === 'GET')
+        return Response.json({
+          state: 's',
+          username: 'me',
+          apiUrl: '/api',
+          uploadUrl: '/upload',
+          downloadUrl: '/download',
+          eventSourceUrl: '/events',
+          capabilities: { [JMAP_CORE]: {}, [JMAP_CALENDARS]: {} },
+          primaryAccounts: { [JMAP_CALENDARS]: 'ac' },
+          accounts: {
+            ac: {
+              name: 'me',
+              isPersonal: true,
+              isReadOnly: false,
+              accountCapabilities: { [JMAP_CALENDARS]: {} },
+            },
+          },
+        })
+      const [[m, args, id]] = JSON.parse(String(init.body)).methodCalls
+      methods.push(m)
+      console.info(
+        m,
+        args.sendSchedulingMessages,
+        useConfigStore.getState().hasPreconfiguredAccounts
+      )
+      const get = m.endsWith('/get')
+      if (get && mode === 'get') lock()
+      const retry = mode.includes('retry') && args.sendSchedulingMessages
+      if (retry) {
+        await settle()
+        if (!mode.endsWith('open')) lock()
+      }
+      if (!get && !retry && mode.startsWith('move')) previous.calendarIds = { cal: true }
+      const data = get ? { list: [previous] } : { destroyed: ['x'], updated: { x: null } }
+      return Response.json({
+        sessionState: 's',
+        methodResponses: [[retry ? 'error' : m, retry ? { type: 'invalidArguments' } : data, id]],
+      })
+    })
+    await automatic(a.id)
+    expect(methods).toEqual([])
+    await manual(a.id)
+    console.info(mode, methods, storage.getPendingChanges().length)
+    expect(methods).toEqual(
+      mode.endsWith('open')
+        ? ['CalendarEvent/get', 'CalendarEvent/set', 'CalendarEvent/set', 'CalendarEvent/get']
+        : mode === 'get'
+          ? ['CalendarEvent/get']
+          : ['CalendarEvent/get', 'CalendarEvent/set']
+    )
+    expect(storage.getPendingChanges()).toHaveLength(
+      mode === 'success' || mode.endsWith('open') ? 0 : 1
+    )
+  }
+)

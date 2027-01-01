@@ -758,9 +758,12 @@ export function useCalDAVInstance(): UseCalDAVReturn {
         const ready = () => hasSyncAccess() && current() && connected() && sourceConnected()
         if (!ready()) continue
         let started = false
+        let atomicMove = false
         const beforeWrite = () => {
-          // A move must finish cleanup or UID-conflict recovery once started.
-          if (started && change.type === 'move') return
+          // A two-step move must finish cleanup or UID-conflict recovery once
+          // started. An atomic move has no source cleanup; a rejected attempt
+          // does not authorize another write after losing access.
+          if (started && change.type === 'move' && !atomicMove) return
           if (!ready()) throw cancelledReplay
           started = true
         }
@@ -907,6 +910,11 @@ export function useCalDAVInstance(): UseCalDAVReturn {
               if (!ready()) continue
               const sourceEngine = await engineForCalendar(sourceCalendar, client, account.id, ready)
               if (!sourceEngine || !ready()) continue
+              atomicMove = Boolean(
+                parsed.sourceHref &&
+                engine.supportsAtomicMove &&
+                engine.sharesBackendWith(sourceEngine)
+              )
 
               let result: MoveResult
               try {
