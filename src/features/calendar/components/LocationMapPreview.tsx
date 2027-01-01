@@ -14,6 +14,7 @@ export function LocationMapPreview({ event }: { event: CalendarEvent }) {
     <EventPoint
       key={JSON.stringify([
         event.id,
+        event.calendarId,
         event.uid,
         event.resourceHref,
         event.etag,

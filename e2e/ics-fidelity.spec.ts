@@ -149,6 +149,69 @@ test.describe('iCalendar fidelity through the UI', () => {
     await eventCard.click()
     const preview = page.locator('[data-component="event-preview"]')
     await expect(preview.getByRole('button', { name: /Show map/ })).toBeVisible()
+    // Model a second authenticated account having cached the identical href,
+    // UID, ETag and location, but a different GEO. Mutate only this isolated
+    // browser's real raw-ICS IndexedDB fixture, never the server resource.
+    await page.keyboard.press('Escape')
+    await expect(preview).toHaveCount(0)
+    const originalRaw = await page.evaluate(async () => {
+      const open = indexedDB.open('calino-raw-ics')
+      const db = await new Promise<IDBDatabase>((resolve, reject) => {
+        open.onsuccess = () => resolve(open.result)
+        open.onerror = () => reject(open.error)
+      })
+      try {
+        const tx = db.transaction('rawIcs', 'readwrite')
+        const store = tx.objectStore('rawIcs')
+        const request = store.getAll()
+        const records = await new Promise<
+          Array<{ href: string; calendarId: string; ics: string; etag: string }>
+        >((resolve, reject) => {
+          request.onsuccess = () => resolve(request.result)
+          request.onerror = () => reject(request.error)
+        })
+        const original = records.find((record) => record.href.includes('fidelity-resource.ics'))
+        if (!original) throw new Error('Missing fixture raw iCalendar cache')
+        store.put({
+          ...original,
+          calendarId: 'other-authenticated-calendar',
+          ics: original.ics.replace('GEO:52.52;13.405', 'GEO:55;12'),
+        })
+        await new Promise<void>((resolve, reject) => {
+          tx.oncomplete = () => resolve()
+          tx.onerror = () => reject(tx.error)
+        })
+        return original
+      } finally {
+        db.close()
+      }
+    })
+    await eventCard.click()
+    // The lookup is asynchronous. Let the IDB result and React update settle.
+    await page.waitForTimeout(500)
+    await expect(preview.getByRole('button', { name: /Show map/ })).toHaveCount(0)
+    expect(tileRequests).toBe(0)
+    await page.keyboard.press('Escape')
+    await expect(preview).toHaveCount(0)
+    await page.evaluate(async (record) => {
+      const open = indexedDB.open('calino-raw-ics')
+      const db = await new Promise<IDBDatabase>((resolve, reject) => {
+        open.onsuccess = () => resolve(open.result)
+        open.onerror = () => reject(open.error)
+      })
+      try {
+        const tx = db.transaction('rawIcs', 'readwrite')
+        tx.objectStore('rawIcs').put(record)
+        await new Promise<void>((resolve, reject) => {
+          tx.oncomplete = () => resolve()
+          tx.onerror = () => reject(tx.error)
+        })
+      } finally {
+        db.close()
+      }
+    }, originalRaw)
+    await eventCard.click()
+    await expect(preview.getByRole('button', { name: /Show map/ })).toBeVisible()
     expect(tileRequests).toBe(0)
     await preview.getByRole('button', { name: /Show map/ }).click()
     await expect(preview.locator('[data-component="location-map-preview"] canvas')).toBeVisible()

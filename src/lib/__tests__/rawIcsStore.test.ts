@@ -85,6 +85,36 @@ describe('rawIcsStore', () => {
     expect(await getRawIcs('/cal/a.ics')).toEqual({ ics: ICS, etag: 'etag-1' })
   })
 
+  it('scopes an optional calendar read without changing legacy raw-cache callers', async () => {
+    await putRawIcs('/cal/a.ics', 'cal-1', ICS, 'etag-1')
+    expect(await getRawIcs('/cal/a.ics', 'cal-2')).toBeUndefined()
+    expect(await getRawIcs('/cal/a.ics', 'cal-1')).toEqual({ ics: ICS, etag: 'etag-1' })
+    expect(await getRawIcs('/cal/a.ics')).toEqual({ ics: ICS, etag: 'etag-1' })
+  })
+
+  it('never displays imported GEO cached by another calendar with the same href, UID, ETag and location', async () => {
+    const { readImportedPoint } = await import('@/features/calendar/lib/importedEventPoint')
+    const href = 'https://dav.example.test/cal/current/event.ics'
+    const raw =
+      'BEGIN:VCALENDAR\r\nVERSION:2.0\r\nBEGIN:VEVENT\r\nUID:shared\r\nLOCATION:Office\r\nGEO:52;13\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n'
+    const event = {
+      id: 'my-event',
+      calendarId: 'cal-mine',
+      uid: 'shared',
+      resourceHref: href,
+      etag: '"v1"',
+      location: 'Office',
+      title: 'Meeting',
+      start: '2027-01-01T10:00:00Z',
+      end: '2027-01-01T11:00:00Z',
+      isAllDay: false,
+    }
+    await putRawIcs(href, 'cal-other-user', raw, '"v1"')
+    expect(await readImportedPoint(event)).toBeUndefined()
+    await putRawIcs(href, 'cal-mine', raw.replace('GEO:52;13', 'GEO:55;12'), '"v1"')
+    expect(await readImportedPoint(event)).toEqual({ label: 'Office', lat: 55, lon: 12 })
+  })
+
   it('returns undefined for a resource it has never seen', async () => {
     expect(await getRawIcs('/cal/missing.ics')).toBeUndefined()
   })

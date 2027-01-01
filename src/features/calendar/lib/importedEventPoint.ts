@@ -10,6 +10,7 @@ export function canReadImportedPoint(event: CalendarEvent): boolean {
     event.type !== 'task' &&
     event.type !== 'journal' &&
     event.uid &&
+    event.calendarId &&
     event.resourceHref &&
     event.etag &&
     !event.recurrence &&
@@ -66,7 +67,7 @@ export function pointFromRaw(
 export async function readImportedPoint(event: CalendarEvent): Promise<Place | undefined> {
   if (!canReadImportedPoint(event) || !event.resourceHref) return
   try {
-    return pointFromRaw(event, await getRawIcs(event.resourceHref))
+    return pointFromRaw(event, await getRawIcs(event.resourceHref, event.calendarId))
   } catch {
     return undefined
   }
