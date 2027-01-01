@@ -23,6 +23,60 @@ function collectionKey(href: string) {
   return url.href
 }
 
+// Match tsdav's collection-relative resolution even for slashless homes.
+export function resolveHomeHref(home: string, href: string) {
+  const base = new URL(home)
+  if (!base.pathname.endsWith('/')) base.pathname += '/'
+  return trustedUrl(href, base.href).href
+}
+
+function directChild(item: Element, name: string) {
+  return Array.from(item.children).find((child) => child.localName === name)
+}
+
+function responseStatus(item: Element) {
+  const line = directChild(item, 'status')?.textContent?.trim() ?? ''
+  return /^HTTP\/\S+\s+(\d{3})\b/i.exec(line)?.[1]
+}
+
+// A Depth:1 result can omit the home itself when listing its children. Each
+// response must still describe the requested home or a direct child; an
+// unrelated resource cannot make the result authoritative for this home.
+export function validateHomeListing(doc: Document, home: string) {
+  const root = doc.documentElement
+  const invalid = (status?: string) =>
+    new IncompleteCalendarDiscovery(
+      'Invalid calendar home listing' + (status ? ` (${status})` : '')
+    )
+  if (root.namespaceURI !== 'DAV:' || root.localName !== 'multistatus') throw invalid()
+  const responses = []
+  for (const item of Array.from(root.children)) {
+    if (item.localName !== 'response') continue
+    if (item.namespaceURI !== 'DAV:') throw invalid()
+    const href = directChild(item, 'href')?.textContent?.trim() ?? ''
+    const url = resolveHomeHref(home, href)
+    const parent = new URL('.', collectionKey(url)).href
+    if (collectionKey(url) !== collectionKey(home) && collectionKey(parent) !== collectionKey(home))
+      throw invalid()
+
+    if (directChild(item, 'status') && !responseStatus(item)?.startsWith('2'))
+      throw invalid(responseStatus(item))
+    let success = false
+    for (const stat of Array.from(item.children)) {
+      if (stat.localName !== 'propstat') continue
+      const code = responseStatus(stat)
+      // A missing optional property is common in successful PROPFINDs.
+      if (code === '404') continue
+      if (!code?.startsWith('2') || !directChild(stat, 'prop')) throw invalid(code)
+      success = true
+    }
+    if (!success) throw invalid()
+    responses.push({ item, url })
+  }
+  if (!responses.length) throw invalid()
+  return responses
+}
+
 // RFC 4791 §6.2.1 allows multiple DAV:href children. Keep the principal's
 // original response during login, before tsdav reduces the set to one URL.
 function parseHomes(xml: string, principal: string) {
@@ -85,21 +139,18 @@ export async function connectCalendars(options: Parameters<typeof createDAVClien
       ) {
         homes = parseHomes(await response.clone().text(), url)
       }
-      // tsdav accepts an empty multistatus as an empty listing. A Depth:1
-      // PROPFIND must at least include the home itself, even with no children.
       if (
-        homes.length > 1 &&
         homes.includes(url) &&
-        response.ok &&
-        new Headers(init?.headers).get('depth') === '1'
+        init?.method === 'PROPFIND' &&
+        new Headers(init.headers).get('depth') === '1' &&
+        (homes.length > 1 || String(init.body).includes('cs:source'))
       ) {
-        const xml = new DOMParser().parseFromString(
-          await response.clone().text(),
-          'application/xml'
+        if (!response.ok)
+          throw new IncompleteCalendarDiscovery(`Calendar home listing failed: ${response.status}`)
+        validateHomeListing(
+          new DOMParser().parseFromString(await response.clone().text(), 'application/xml'),
+          url
         )
-        if (!xml.getElementsByTagNameNS('DAV:', 'response').length) {
-          throw new IncompleteCalendarDiscovery('Invalid calendar home listing')
-        }
       }
       return response
     },
@@ -128,9 +179,9 @@ export async function connectCalendars(options: Parameters<typeof createDAVClien
     }
     return [...calendars.values()]
   }
-  // Creation and settings stay on the original home, including when it
-  // has no calendars and the first visible one belongs to a group.
+  // Preserve the previous first-href target for creation and settings; the
+  // order of calendar-home-set does not establish personal ownership.
   const primary = homes.length > 1 ? new URL(homes[0]) : undefined
   if (primary && !primary.pathname.endsWith('/')) primary.pathname += '/'
-  return { ...client, listCalendars, primaryHome: primary?.href, guardedFetch }
+  return { ...client, homes, listCalendars, primaryHome: primary?.href, guardedFetch }
 }

@@ -1,4 +1,4 @@
-import { connectCalendars } from './calendarHomes'
+import { connectCalendars, resolveHomeHref, validateHomeListing } from './calendarHomes'
 import type {
   CalDAVCredentials,
   CalDAVCalendar,
@@ -475,15 +475,30 @@ export class CalDAVClient implements CalendarBackend {
    * Collections the server holds as subscriptions to an external ICS feed
    * (Radicale `VSUBSCRIBED`: resourcetype `cs:subscribed`, feed URL in
    * `cs:source`). tsdav's `fetchCalendars` keeps only `calendar` collections, so
-   * these are invisible to it; one more PROPFIND on the calendar home finds
+   * these are invisible to it; a PROPFIND on each calendar home finds
    * them. Throws on a failed listing so callers can tell "none" from "unknown".
    */
   async fetchSubscribedCollections(): Promise<ServerSubscription[]> {
     if (!navigator.onLine) {
       throw new Error('No network connection. Please check your internet connection.')
     }
+    const subscriptions = new Map<string, ServerSubscription>()
+    for (const homeUrl of await this.calendarHomes()) {
+      for (const subscription of await this.subscriptionsInHome(homeUrl)) {
+        const key = davUrlKey(subscription.url)
+        if (!subscriptions.has(key)) subscriptions.set(key, subscription)
+      }
+    }
+    return [...subscriptions.values()]
+  }
+
+  private async calendarHomes() {
+    const { homes } = this.getClient()
+    return homes.length ? homes : [await this.findCalendarHome()]
+  }
+
+  private async subscriptionsInHome(homeUrl: string) {
     const client = this.getClient()
-    const homeUrl = await this.findCalendarHome()
     const responses = await client.propfind({
       url: homeUrl,
       depth: '1',
@@ -495,8 +510,10 @@ export class CalDAVClient implements CalendarBackend {
       },
     })
 
+    if (!responses.length) throw new Error('Empty subscription listing')
     const subscriptions: ServerSubscription[] = []
     for (const response of responses) {
+      if (response.ok === false || !response.href) throw new Error('Failed subscription listing')
       const props = (response.props ?? {}) as Record<string, unknown>
       const resourceTypes = props.resourcetype
       if (resourceTypes == null || typeof resourceTypes !== 'object') continue
@@ -511,10 +528,10 @@ export class CalDAVClient implements CalendarBackend {
           : rawSource != null && typeof rawSource === 'object'
             ? (rawSource as { href?: unknown }).href
             : undefined
-      if (typeof source !== 'string' || !source.trim() || !response.href) continue
+      if (typeof source !== 'string' || !source.trim()) continue
 
       subscriptions.push({
-        url: resolveDavHref(homeUrl, response.href),
+        url: resolveHomeHref(homeUrl, response.href),
         name:
           typeof props.displayname === 'string' && props.displayname
             ? props.displayname
@@ -1181,7 +1198,35 @@ export class CalDAVClient implements CalendarBackend {
     if (!navigator.onLine) {
       throw new Error('No network connection. Please check your internet connection.')
     }
-    const homeUrl = await this.findCalendarHome()
+    const homes = await this.calendarHomes()
+    const owned = new Map<string, { calendarUrl: string; ownerUrl: string }>()
+    let me: string | undefined
+    for (const homeUrl of homes) {
+      const listing = await this.ownersInHome(homeUrl)
+      me ??= listing.me
+      for (const entry of listing.owned) {
+        const key = davUrlKey(entry.calendarUrl)
+        if (!owned.has(key)) owned.set(key, entry)
+      }
+    }
+
+    const owners: CalendarOwner[] = []
+    for (const { calendarUrl, ownerUrl } of owned.values()) {
+      if (homes.some((home) => davUrlKey(calendarUrl) === davUrlKey(home))) continue
+      if (me && davUrlKey(ownerUrl) === davUrlKey(me)) continue
+      let user = calendarOwnerCache.get(ownerUrl)
+      if (user === undefined) {
+        user = await this.readCalendarUser(ownerUrl)
+        calendarOwnerCache.set(ownerUrl, user)
+      }
+      if (user?.address) {
+        owners.push({ calendarUrl, address: user.address, displayName: user.displayName })
+      }
+    }
+    return owners
+  }
+
+  private async ownersInHome(homeUrl: string) {
     const response = await this.proxyFetch(homeUrl, {
       method: 'PROPFIND',
       headers: {
@@ -1210,41 +1255,21 @@ export class CalDAVClient implements CalendarBackend {
       )
       return href?.textContent?.trim() || undefined
     }
-    const responses = Array.from(doc.getElementsByTagName('*')).filter(
-      (el) => el.localName === 'response'
-    )
-    const sameUrl = (a: string, b: string): boolean => davUrlKey(a) === davUrlKey(b)
-
+    const responses = validateHomeListing(doc, homeUrl)
     let me: string | undefined
     const owned: { calendarUrl: string; ownerUrl: string }[] = []
-    for (const item of responses) {
-      const href = Array.from(item.children).find((el) => el.localName === 'href')
-      const ownHref = href?.textContent?.trim()
-      if (!ownHref) continue
+    for (const { item, url } of responses) {
       const principal = childHref(item, 'current-user-principal')
-      if (principal) me ??= resolveDavHref(homeUrl, principal)
+      if (principal) me ??= resolveHomeHref(homeUrl, principal)
       const owner = childHref(item, 'owner')
       if (!owner) continue
       owned.push({
-        calendarUrl: resolveDavHref(homeUrl, ownHref),
-        ownerUrl: resolveDavHref(homeUrl, owner),
+        calendarUrl: url,
+        ownerUrl: resolveHomeHref(homeUrl, owner),
       })
     }
 
-    const owners: CalendarOwner[] = []
-    for (const { calendarUrl, ownerUrl } of owned) {
-      if (sameUrl(calendarUrl, homeUrl)) continue
-      if (me && sameUrl(ownerUrl, me)) continue
-      let user = calendarOwnerCache.get(ownerUrl)
-      if (user === undefined) {
-        user = await this.readCalendarUser(ownerUrl)
-        calendarOwnerCache.set(ownerUrl, user)
-      }
-      if (user?.address) {
-        owners.push({ calendarUrl, address: user.address, displayName: user.displayName })
-      }
-    }
-    return owners
+    return { me, owned }
   }
 
   /**
