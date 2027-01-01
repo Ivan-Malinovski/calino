@@ -196,6 +196,36 @@ for (const route of ['calendar', 'settings', 'direct settings', 'permission gain
   })
 }
 
+test('desktop disabling reminders does not request permission or announce a pending reminder', async ({
+  page,
+}) => {
+  await seedReminder(page, new Date('2026-09-23T12:00:00'), {
+    id: 'disable',
+    title: 'Pending reminder',
+    requestPermission: true,
+    startOffsetMs: 18 * 60_000,
+    minutesBefore: 15,
+  })
+  await page.addInitScript(() => {
+    Object.assign(window, { __TAURI__: { core: { invoke: async () => undefined } } })
+  })
+  await page.goto('/settings')
+  await page.locator('[data-component="settings-nav-item"][data-tab="notifications"]').click()
+  const enabled = page.locator('[data-setting="desktop-notifications"] input')
+  await expect(enabled).toBeChecked()
+  await page.clock.runFor(4 * 60_000)
+  await enabled.uncheck()
+  await expect(enabled).not.toBeChecked()
+  expect(await page.evaluate(() => Notification.permission)).toBe('default')
+  expect(
+    await page.evaluate(() => JSON.parse(sessionStorage.getItem('notifications') ?? '[]'))
+  ).toEqual([])
+  await page.clock.runFor(4 * 60_000)
+  expect(
+    await page.evaluate(() => JSON.parse(sessionStorage.getItem('notifications') ?? '[]'))
+  ).toEqual([])
+})
+
 test('web reminders pause in Settings and catch up on return to the calendar', async ({ page }) => {
   await seedReminder(page, new Date('2026-09-23T12:00:00'), {
     id: 'web', title: 'Web reminder', startOffsetMs: 18 * 60_000, minutesBefore: 15,
