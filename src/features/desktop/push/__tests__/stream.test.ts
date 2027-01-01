@@ -72,3 +72,37 @@ it('repeats an early stop with the same id and cancels retries on acknowledgemen
     vi.useRealTimers()
   }
 })
+
+it('keeps cancelling a delayed start past shutdown without stopping its successor', async () => {
+  vi.useFakeTimers()
+  try {
+    vi.stubGlobal('__TAURI__', { core: { Channel: class {} } })
+    const pending = new Map<string, () => void>()
+    invoke.mockImplementation(async (cmd: string, { id }: { id: string }) => {
+      if (cmd === 'ntfy_stream')
+        return new Promise<void>((resolve) => {
+          window.setTimeout(() => pending.set(id, resolve), 4200)
+        })
+      pending.get(id)?.()
+      pending.delete(id)
+    })
+    const first = new AbortController()
+    const next = new AbortController()
+    const endpoint = 'https://notify.invalid/up0123456789_-'
+    const old = listen(endpoint, first.signal, vi.fn())
+    first.abort()
+    await vi.advanceTimersByTimeAsync(3100)
+    const current = listen(endpoint, next.signal, vi.fn())
+    const nextId = invoke.mock.calls.at(-1)![1].id
+    await vi.advanceTimersByTimeAsync(5000)
+    expect([...pending.keys()]).toEqual([nextId])
+    await old
+    expect(vi.getTimerCount()).toBe(0)
+    next.abort()
+    await current
+    expect(pending.size).toBe(0)
+    expect(vi.getTimerCount()).toBe(0)
+  } finally {
+    vi.useRealTimers()
+  }
+})

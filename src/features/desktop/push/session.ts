@@ -67,6 +67,7 @@ export function startSession(options: Options) {
   let expires = 0
   let renewAt = 0
   let connected = false
+  let catchUp = false
   let failures = 0
   let stream: AbortController | undefined
   let listening: Promise<void> | undefined
@@ -77,6 +78,12 @@ export function startSession(options: Options) {
     if (!active()) return
     const receiver = await createReceiver()
 
+    function ready() {
+      status('listening')
+      // ntfy does not replay frames missed while disconnected.
+      if (catchUp) notify()
+      catchUp = false
+    }
     function register() {
       if (!active() || !connected || registering) return
       window.clearTimeout(renewal)
@@ -85,7 +92,7 @@ export function startSession(options: Options) {
         .then((until) => {
           if (!active()) return
           expires = until
-          if (connected) status('listening')
+          if (connected) ready()
           renewAt = Date.now() + (expires - Date.now()) * 0.8
           renewal = window.setTimeout(register, renewAt - Date.now())
         })
@@ -118,7 +125,7 @@ export function startSession(options: Options) {
           window.clearTimeout(timeout)
           connected = true
           if (Date.now() >= renewAt) register()
-          else status('listening')
+          else ready()
           return
         }
         if (
@@ -144,6 +151,7 @@ export function startSession(options: Options) {
         window.clearTimeout(timeout)
         connection.abort()
         if (connected && Date.now() - started > 60000) failures = 0
+        if (connected) catchUp = true
         connected = false
         if (active()) {
           status('retrying')

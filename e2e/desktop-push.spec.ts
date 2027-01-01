@@ -14,6 +14,7 @@ test('desktop WebDAV Push is session-only and cleans up on disable', async ({ pa
   await page.route('https://*.invalid/**', (route) => route.abort())
   await page.addInitScript(() => {
     let close: () => void
+    window.addEventListener('fixture-disconnect', () => close())
     class Channel {
       send: (value: string) => void
       constructor(send: (value: string) => void) {
@@ -49,6 +50,8 @@ test('desktop WebDAV Push is session-only and cleans up on disable', async ({ pa
         sessionStorage.setItem('test-deleted', 'yes')
         return new Response(null, { status: 204 })
       }
+      if (sessionStorage.getItem('test-posted') && init?.method === 'PROPFIND')
+        sessionStorage.setItem('test-refresh', 'yes')
       if (url.pathname !== '/dav/work/') return new Response(null, { status: 404 })
       if (init?.method === 'OPTIONS') return new Response(null, { headers: { DAV: 'webdav-push' } })
       if (init?.method === 'PROPFIND')
@@ -86,6 +89,13 @@ test('desktop WebDAV Push is session-only and cleans up on disable', async ({ pa
   expect(await page.evaluate(() => JSON.stringify(localStorage).includes('notify.invalid'))).toBe(
     false
   )
+  await page.evaluate(() => {
+    sessionStorage.removeItem('test-refresh')
+    window.dispatchEvent(new Event('fixture-disconnect'))
+  })
+  await expect(section.getByRole('status')).toContainText('Connection lost')
+  await expect(section.getByRole('status')).toHaveText('Listening for changes')
+  await expect.poll(() => page.evaluate(() => sessionStorage.getItem('test-refresh'))).toBe('yes')
   await toggle.uncheck()
   await expect(section.getByRole('status')).toHaveText('Off')
   expect(await page.evaluate(() => sessionStorage.getItem('test-deleted'))).toBe('yes')

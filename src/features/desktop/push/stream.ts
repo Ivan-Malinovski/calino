@@ -15,14 +15,16 @@ export const listen: Listen = async (endpoint, signal, onData) => {
   const call = invoke
   if (!call || !core?.Channel || signal.aborted) throw new Error('Desktop stream unavailable')
   const id = crypto.randomUUID()
-  const events = new core.Channel(onData)
+  const events = new core.Channel((data) => {
+    if (!signal.aborted) onData(data)
+  })
   // Native commands run asynchronously. An immediate disable can overtake
-  // stream setup. Retry within the three-second shutdown window.
+  // stream setup. The DAV shutdown deadline does not end ownership of
+  // this id. Only settlement of the stream command does.
   let retry: number | undefined
-  let attempts = 0
   const stop = () => {
     void call('stop_ntfy', { id }).catch(() => {})
-    if (++attempts < 3) retry = window.setTimeout(stop, 1000)
+    retry = window.setTimeout(stop, 1000)
   }
   signal.addEventListener('abort', stop, { once: true })
   try {

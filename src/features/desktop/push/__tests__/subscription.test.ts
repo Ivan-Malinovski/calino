@@ -150,12 +150,17 @@ it('uses only DAV for auth, renews before expiry, reconnects and cleans up after
   expect(body).toContain('type="p256dh"')
   expect(body).toContain('aes128gcm')
   expect(body).not.toContain('synthetic')
+  expect(sync).not.toHaveBeenCalled()
   disconnect()
   await vi.advanceTimersByTimeAsync(500)
   expect(status).toHaveBeenLastCalledWith('retrying')
   expect(state.listen).toHaveBeenCalledTimes(1)
   await vi.advanceTimersByTimeAsync(1000)
   expect(state.listen).toHaveBeenCalledTimes(2)
+  message(JSON.stringify({ event: 'open', topic }))
+  expect(sync).not.toHaveBeenCalled()
+  await vi.advanceTimersByTimeAsync(750)
+  expect(sync).toHaveBeenCalledExactlyOnceWith('a')
   await vi.advanceTimersByTimeAsync(240000)
   expect(methods()).toEqual(['OPTIONS', 'PROPFIND', 'POST', 'POST'])
   expect(requests.mock.calls[3][1].body).toContain(endpoint)
@@ -174,7 +179,7 @@ it('uses only DAV for auth, renews before expiry, reconnects and cleans up after
   }
   await vi.advanceTimersByTimeAsync(3600000)
   expect(state.listen).toHaveBeenCalledTimes(2)
-  expect(sync).not.toHaveBeenCalled()
+  expect(sync).toHaveBeenCalledTimes(1)
 })
 
 it('will not delete a hostile Location', async () => {
