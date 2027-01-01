@@ -131,7 +131,7 @@ async function seedReminder(
   )
 }
 
-for (const route of ['calendar', 'settings', 'direct settings', 'permission gain']) {
+for (const route of ['calendar', 'settings', 'direct settings', 'permission gain', 'permission restored']) {
   test(`desktop tray shows a reminder exactly once from ${route}`, async ({ page }) => {
     await seedReminder(page, new Date('2026-09-23T12:00:00'), {
       id: 'tray',
@@ -144,7 +144,7 @@ for (const route of ['calendar', 'settings', 'direct settings', 'permission gain
       Object.assign(window, { __TAURI__: { core: { invoke: async () => undefined } } })
     })
     await page.goto(route === 'direct settings' ? '/settings' : '/month')
-    if (route === 'settings' || route === 'permission gain') {
+    if (route !== 'calendar' && route !== 'direct settings') {
       await page.getByRole('button', { name: 'Settings', exact: true }).click()
     }
     if (route === 'calendar') {
@@ -163,6 +163,15 @@ for (const route of ['calendar', 'settings', 'direct settings', 'permission gain
       expected.push('Test Notification')
       await expect.poll(notifications).toEqual(expected)
       await expect(enabled).toBeChecked()
+    }
+    if (route === 'permission restored') {
+      // OS permission changes without a visibility event while Settings stays open.
+      await page.evaluate(() => { Object.assign(Notification, { permission: 'denied' }) })
+      await page.clock.runFor(4 * 60_000)
+      expect(await notifications()).toEqual([])
+      await page.evaluate(() => { Object.assign(Notification, { permission: 'granted' }) })
+    }
+    if (route === 'permission gain' || route === 'permission restored') {
       await page.locator('[data-component="settings-sidebar"] button').first().click()
       await page.locator('.app').waitFor()
     }
@@ -236,34 +245,54 @@ test('a reminder toast can be dismissed with its close button', async ({ page })
   await expect(toast).toHaveCount(0)
 })
 
-test('disabling reminders clears pending native notifications', async ({page}) => {
-  const {clearState} = await import('./fixtures/localstorage')
-  await clearState(page)
-  // Use the real hook and native queue adapter with a simulated device plugin.
-  await page.route('**/src/lib/nativeReminders.ts*', async route => {
+test('disabling reminders clears pending native notifications during reconciliation', async ({ page }) => {
+  await seedReminder(page, new Date('2026-09-23T12:00:00'), {
+    id: 'native', title: 'Native reminder', startOffsetMs: 18 * 60_000, minutesBefore: 15,
+  })
+  // Hold the first queue read until disable has removed the old alarm.
+  await page.route('**/src/lib/nativeReminders.ts*', async (route) => {
     const response = await route.fetch()
-    const body = (await response.text()).replace(/import \{ LocalNotifications \} from [^;]+;/,
-      `const LocalNotifications = {
-        getPending: async () => ({notifications:[{id:123}]}),
-        cancel: async ({notifications}) => document.body.dataset.cancelled = notifications[0].id,
-        registerActionTypes: async () => {}, addListener: async () => ({remove(){}})
-      };`)
-    await route.fulfill({response,body})
+    const body = (await response.text()).replace(
+      /import \{ LocalNotifications \} from [^;]+;/,
+      `let first = true
+       const LocalNotifications = {
+         checkPermissions: async () => ({display: 'granted'}),
+         registerActionTypes: async () => {}, addListener: async () => ({remove(){}}),
+         getPending: async () => {
+           if (first) {
+             first = false
+             document.body.dataset.reading = 'true'
+             await new Promise(resolve => window.addEventListener('release-read', resolve, {once:true}))
+           }
+           return {notifications:[{id:123}]}
+         },
+         cancel: async ({notifications}) => document.body.dataset.cancelled = notifications[0].id,
+         schedule: async () => document.body.dataset.rearmed = 'true'
+       };`
+    )
+    await route.fulfill({ response, body })
   })
   await page.goto('/month')
   await expect(page.locator('[data-component="calendar-grid"]').first()).toBeVisible()
-  await page.evaluate(async () => {
-    const path = '/src/store/settingsStore.ts'
-    const {useSettingsStore} = await import(path)
-    useSettingsStore.setState({enableDesktopNotifications:true})
+  const enable = (enabled: boolean) =>
+    page.evaluate(async (enableDesktopNotifications) => {
+      const path = '/src/store/settingsStore.ts'
+      const { useSettingsStore } = await import(path)
+      useSettingsStore.setState({ enableDesktopNotifications })
+    }, enabled)
+  await enable(false)
+  await page.evaluate(() => {
+    Object.assign(Reflect.get(window, 'Capacitor'), { isNativePlatform: () => true })
   })
-  await page.evaluate(async () => {
-    const path = '/src/store/settingsStore.ts'
-    const {useSettingsStore} = await import(path)
-    Object.assign(Reflect.get(window, 'Capacitor'), {isNativePlatform: () => true})
-    useSettingsStore.setState({enableDesktopNotifications:false})
-  })
-  await expect(page.locator('body')).toHaveAttribute('data-cancelled','123')
+  await enable(true)
+  await page.clock.runFor(2000)
+  const body = page.locator('body')
+  await expect(body).toHaveAttribute('data-reading', 'true')
+  await enable(false)
+  await expect(body).toHaveAttribute('data-cancelled', '123')
+  await page.evaluate(() => window.dispatchEvent(new Event('release-read')))
+  await page.clock.runFor(2000)
+  expect(await body.getAttribute('data-rearmed')).toBeNull()
 })
 
 test('native Test survives the pending reconcile after enabling reminders', async ({ page }) => {

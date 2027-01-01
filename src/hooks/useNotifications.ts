@@ -115,6 +115,7 @@ export function useNotifications(): void {
   // alarm already shown in the last 12 hours would be announced again after upgrading.
   const legacyChecked = useRef(false)
   const legacyCatchUpFloor = useRef(0)
+  const hadPermission = useRef(false)
 
   // Native: real OS-scheduled notifications (fire even with the app closed),
   // replacing the setInterval-based polling below, which only runs while the
@@ -131,7 +132,8 @@ export function useNotifications(): void {
   useEffect(() => {
     if (!Capacitor.isNativePlatform() || !enableNotifications) return
 
-    let cancelled = false
+    const controller = new AbortController()
+    const { signal } = controller
     let debounceId: ReturnType<typeof setTimeout> | undefined
     // The app setting being on doesn't mean the OS permission is actually
     // granted — a fresh install/reinstall resets Android's permission state
@@ -144,12 +146,15 @@ export function useNotifications(): void {
       // leave event alarms to the provider. The provider has no
       // task table, though, so task due reminders are still ours to schedule.
       if (providerOwnsReminders && taskDueReminders.length === 0) {
-        await cancelAllNativeReminders()
+        await cancelAllNativeReminders({ signal })
         return
       }
       const granted = await checkNativeReminderPermission()
-      if (granted && !cancelled) {
-        await reconcileNativeReminders(providerOwnsReminders ? taskDueReminders : reminderEvents)
+      if (granted && !signal.aborted) {
+        await reconcileNativeReminders(
+          providerOwnsReminders ? taskDueReminders : reminderEvents,
+          signal
+        )
       }
     }
     // Debounced because this effect re-runs on every event mutation, and a sync
@@ -157,22 +162,22 @@ export function useNotifications(): void {
     const scheduleReconcile = (): void => {
       clearTimeout(debounceId)
       debounceId = setTimeout(() => {
-        if (!cancelled) void reconcileIfPermitted()
+        if (!signal.aborted) void reconcileIfPermitted()
       }, RECONCILE_DEBOUNCE_MS)
     }
 
     void registerReminderActions()
     scheduleReconcile()
-    const removeListener = listenForReminderActions()
+    const removeListener = listenForReminderActions(signal)
 
     const appStateListenerPromise = CapacitorApp.addListener('appStateChange', ({ isActive }) => {
       // Returning to the foreground is a user-visible moment, not a write
       // storm — reconcile immediately rather than waiting out the debounce.
-      if (isActive && !cancelled) void reconcileIfPermitted()
+      if (isActive && !signal.aborted) void reconcileIfPermitted()
     })
 
     return () => {
-      cancelled = true
+      controller.abort()
       clearTimeout(debounceId)
       removeListener()
       void appStateListenerPromise.then((handle) => handle.remove())
@@ -183,6 +188,7 @@ export function useNotifications(): void {
     if (Capacitor.isNativePlatform()) return
 
     if (!enableNotifications) {
+      hadPermission.current = false
       // Stop checking but do NOT clear the map — preserve already-fired
       // reminders so they don't duplicate when re-enabled.
       return
@@ -301,6 +307,9 @@ export function useNotifications(): void {
     }
 
     const poll = (): void => {
+      // The OS can revoke permission without a visibility or Settings event.
+      // Neither shown history nor the destructive snooze read may run then.
+      if (getNotificationPermission() !== 'granted') return
       checkReminders()
       checkSnoozed()
     }
@@ -308,7 +317,10 @@ export function useNotifications(): void {
     // A normal browser tab can suspend this work until it becomes visible.
     let intervalId: ReturnType<typeof setInterval> | undefined
     const refreshPolling = (): void => {
-      if (getNotificationPermission() !== 'granted' || (document.hidden && !isDesktop)) {
+      // After a grant keep checking permission across silent revocations,
+      // including when event edits recreate this effect in the tray.
+      if (getNotificationPermission() === 'granted') hadPermission.current = true
+      if (!hadPermission.current || (document.hidden && !isDesktop)) {
         clearInterval(intervalId)
         intervalId = undefined
       } else {
@@ -317,11 +329,13 @@ export function useNotifications(): void {
       }
     }
     refreshPolling()
+    window.addEventListener('focus', refreshPolling)
     window.addEventListener(NOTIFICATION_PERMISSION_CHANGE, refreshPolling)
     document.addEventListener('visibilitychange', refreshPolling)
 
     return () => {
       clearInterval(intervalId)
+      window.removeEventListener('focus', refreshPolling)
       window.removeEventListener(NOTIFICATION_PERMISSION_CHANGE, refreshPolling)
       document.removeEventListener('visibilitychange', refreshPolling)
     }

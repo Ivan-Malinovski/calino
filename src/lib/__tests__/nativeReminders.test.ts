@@ -1,5 +1,6 @@
 import { act, renderHook } from '@testing-library/react'
 import { Capacitor } from '@capacitor/core'
+import { useCalendarStore } from '@/store/calendarStore'
 import { useNotifications } from '@/hooks/useNotifications'
 import { useSettingsStore } from '@/store/settingsStore'
 import { useCalendarMirrorStore } from '@/store/calendarMirrorStore'
@@ -178,6 +179,87 @@ it.each(['off', 'active'] as const)(
       unmount()
       vi.restoreAllMocks()
       vi.useRealTimers()
+      useCalendarMirrorStore.setState({ status: 'off' })
+      useSettingsStore.setState({ enableDesktopNotifications: true })
+    }
+  }
+)
+
+it.each([
+  'disable', 'unmount', 'mirror', 'replace', 'disable during cancel',
+  'disable during schedule', 'unmount during schedule',
+] as const)(
+  'invalidates in-flight native work on %s',
+  async (change) => {
+    vi.useFakeTimers()
+    vi.clearAllMocks()
+    vi.spyOn(Capacitor, 'isNativePlatform').mockReturnValue(true)
+    vi.mocked(LocalNotifications.checkPermissions).mockResolvedValue({ display: 'granted' })
+    vi.mocked(LocalNotifications.addListener).mockResolvedValue({ remove: vi.fn() })
+    const event = makeEvent({
+      start: new Date(Date.now() + 3600000).toISOString(),
+      end: new Date(Date.now() + 7200000).toISOString(),
+    })
+    const original = useCalendarStore.getState()
+    useCalendarStore.setState({
+      events: [event],
+      getEventsForDateRange: () => useCalendarStore.getState().events,
+    })
+    useSettingsStore.setState({ enableDesktopNotifications: true })
+    useCalendarMirrorStore.setState({ status: 'off' })
+    let release!: () => void
+    const blocked = new Promise<void>((resolve) => {
+      release = resolve
+    })
+    const blockSchedule = change.endsWith('during schedule')
+    const blockCancel = change === 'disable during cancel'
+    const pending = new Map<number, string>([[123, 'Old']])
+    vi.mocked(LocalNotifications.getPending).mockImplementation(async () => {
+      if (
+        !blockSchedule && !blockCancel &&
+        vi.mocked(LocalNotifications.getPending).mock.calls.length === 1
+      ) {
+        await blocked
+      }
+      return { notifications: [...pending].map(([id, title]) => ({ id, title, body: '' })) }
+    })
+    vi.mocked(LocalNotifications.cancel).mockImplementation(async ({ notifications }) => {
+      if (blockCancel) await blocked
+      for (const { id } of notifications) pending.delete(id)
+    })
+    vi.mocked(LocalNotifications.schedule).mockImplementation(async ({ notifications }) => {
+      if (blockSchedule) await blocked
+      for (const { id, title } of notifications) pending.set(id, title)
+      return { notifications }
+    })
+    const { unmount } = renderHook(() => useNotifications())
+    try {
+      await vi.advanceTimersByTimeAsync(1500)
+      expect(LocalNotifications.getPending).toHaveBeenCalledTimes(1)
+      if (blockSchedule) expect(LocalNotifications.schedule).toHaveBeenCalledTimes(1)
+      if (blockCancel) expect(LocalNotifications.cancel).toHaveBeenCalledTimes(1)
+      if (change.startsWith('unmount')) unmount()
+      else if (change === 'mirror') act(() => useCalendarMirrorStore.setState({ status: 'active' }))
+      else if (change === 'replace') {
+        act(() => useCalendarStore.setState({ events: [{ ...event, title: 'Replacement' }] }))
+      } else {
+        act(() => useSettingsStore.setState({ enableDesktopNotifications: false }))
+      }
+      await vi.advanceTimersByTimeAsync(1500)
+      if (change === 'disable') expect(pending.size).toBe(0)
+      if (change === 'replace') expect([...pending.values()]).toEqual(['Replacement'])
+      release()
+      await vi.advanceTimersByTimeAsync(0)
+      const expected = change === 'unmount' ? ['Old'] : change === 'replace' ? ['Replacement'] : []
+      expect([...pending.values()]).toEqual(expected)
+      if (!blockSchedule && change !== 'replace')
+        expect(LocalNotifications.schedule).not.toHaveBeenCalled()
+    } finally {
+      release()
+      unmount()
+      vi.restoreAllMocks()
+      vi.useRealTimers()
+      useCalendarStore.setState(original)
       useCalendarMirrorStore.setState({ status: 'off' })
       useSettingsStore.setState({ enableDesktopNotifications: true })
     }
