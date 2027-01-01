@@ -73,8 +73,10 @@ function getAllStoredCredentials(
  * Decrypt all stored credentials.
  * Handles migration from legacy plaintext format.
  */
-export async function getAllCredentials(): Promise<CalDAVCredentials[]> {
-  const snapshot = localStorage.getItem(CREDENTIALS_KEY)
+async function readCredentials(
+  snapshot: string | null,
+  migrate: boolean
+): Promise<CalDAVCredentials[] | undefined> {
   const stored = getAllStoredCredentials(snapshot)
   let migrated = false
 
@@ -89,8 +91,10 @@ export async function getAllCredentials(): Promise<CalDAVCredentials[]> {
     } else if (typeof cred.password === 'string') {
       // Legacy plaintext format — decrypt and migrate
       password = cred.password
-      cred.password = await encryptPassword(cred.password)
-      migrated = true
+      if (migrate) {
+        cred.password = await encryptPassword(cred.password)
+        migrated = true
+      }
     } else {
       console.warn('[CalDAV] Unknown password format for credential', cred.id)
       continue
@@ -112,14 +116,22 @@ export async function getAllCredentials(): Promise<CalDAVCredentials[]> {
     })
   }
 
-  // Encryption yields. A reset, deletion, edit, or another migration during
-  // that wait must not restore the stale array or return a removed password.
+  // Encryption/decryption yields. A reset, deletion, edit, or another
+  // migration during that wait must not write or return the stale snapshot.
+  if (localStorage.getItem(CREDENTIALS_KEY) !== snapshot) return undefined
   if (migrated) {
-    if (localStorage.getItem(CREDENTIALS_KEY) !== snapshot) return []
     localStorage.setItem(CREDENTIALS_KEY, JSON.stringify(stored))
   }
 
   return credentials
+}
+
+export async function getAllCredentials(): Promise<CalDAVCredentials[]> {
+  const first = await readCredentials(localStorage.getItem(CREDENTIALS_KEY), true)
+  if (first) return first
+  // A concurrent startup reader may have completed the same legacy migration.
+  // Read the latest state once, without migrating again or resurrecting anything.
+  return (await readCredentials(localStorage.getItem(CREDENTIALS_KEY), false)) ?? []
 }
 
 /**
