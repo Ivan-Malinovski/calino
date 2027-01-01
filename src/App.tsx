@@ -107,7 +107,7 @@ const CommandPalette = lazy(() =>
     default: m.CommandPalette,
   }))
 )
-const DeferredReminders = lazy(() => import('./components/DeferredReminders'))
+const DesktopReminders = lazy(() => import('./components/DesktopReminders'))
 const DeferredCalendarIntegrations = lazy(() => import('./components/DeferredCalendarIntegrations'))
 const OverdueTaskBadge = lazy(() => import('./components/OverdueTaskBadge'))
 
@@ -329,23 +329,8 @@ function PreviewPopupWrapper(): JSX.Element | null {
   )
 }
 
-function DeferredIntegration({ children }: { children: React.ReactNode }): JSX.Element | null {
-  const [ready, setReady] = useState(false)
-
-  // Start non-critical integrations after the browser has had a chance to
-  // paint the app shell. A timer also works reliably in Capacitor, where
-  // an early requestAnimationFrame callback may never fire.
-  useEffect(() => {
-    const timer = setTimeout(() => setReady(true), 0)
-    return () => clearTimeout(timer)
-  }, [])
-
-  if (!ready) return null
-  return (
-    <ErrorBoundary fallback={null}>
-      <Suspense fallback={null}>{children}</Suspense>
-    </ErrorBoundary>
-  )
+function usesDesktopReminders(): boolean {
+  return isDesktop && !Capacitor.isNativePlatform()
 }
 
 function CalendarApp(): JSX.Element {
@@ -369,6 +354,7 @@ function CalendarApp(): JSX.Element {
   const [paletteMounted, setPaletteMounted] = useState(false)
   const [isShortcutsHelpOpen, setIsShortcutsHelpOpen] = useState(false)
   const [isSidebarOpen, setIsSidebarOpen] = useState(false)
+  const [integrationsMounted, setIntegrationsMounted] = useState(false)
   const sidebarCollapsed = useSettingsStore((state) => state.sidebarCollapsed)
   const agendaSidebarOpen = useSettingsStore((state) => state.agendaSidebarOpen)
   const agendaSidebarWidth = useSettingsStore((state) => state.agendaSidebarWidth)
@@ -377,6 +363,14 @@ function CalendarApp(): JSX.Element {
   const isSidebarDrawerMode = useMatchMedia('(max-width: 950px)')
   const mainRef = useRef<HTMLElement>(null)
   const reducedMotion = useReducedMotion()
+
+  // Start non-critical integrations after the browser has had a chance to
+  // paint the calendar shell. A timer also works reliably in Capacitor, where
+  // an early requestAnimationFrame callback may never fire.
+  useEffect(() => {
+    const timer = setTimeout(() => setIntegrationsMounted(true), 0)
+    return () => clearTimeout(timer)
+  }, [])
 
   // Mount the palette (closed) as soon as its chunk lands, one frame after the
   // first paint.
@@ -936,10 +930,12 @@ function CalendarApp(): JSX.Element {
       <ErrorBoundary fallback={null}>
         <EventModal />
       </ErrorBoundary>
-      {writer && (
-        <DeferredIntegration>
-          <DeferredCalendarIntegrations />
-        </DeferredIntegration>
+      {writer && integrationsMounted && (
+        <ErrorBoundary fallback={null}>
+          <Suspense fallback={null}>
+            <DeferredCalendarIntegrations reminders={!usesDesktopReminders()} />
+          </Suspense>
+        </ErrorBoundary>
       )}
       {isJournalModalOpen && journalModalDate && (
         <JournalDayModal
@@ -1026,11 +1022,13 @@ function CalendarSurface({ children }: { children: React.ReactNode }): JSX.Eleme
   }
   return (
     <CalDAVProvider>
-      {/* Keep one reminder scheduler alive when Settings replaces the calendar, even in the tray. */}
-      {writer && !locked && !setup && (
-        <DeferredIntegration>
-          <DeferredReminders />
-        </DeferredIntegration>
+      {/* Settings replaces CalendarApp, but a desktop writer can still be running in the tray. */}
+      {usesDesktopReminders() && writer && !locked && !setup && (
+        <ErrorBoundary fallback={null}>
+          <Suspense fallback={null}>
+            <DesktopReminders />
+          </Suspense>
+        </ErrorBoundary>
       )}
       {children}
       {!Capacitor.isNativePlatform() && !setup && <CookieConsent />}

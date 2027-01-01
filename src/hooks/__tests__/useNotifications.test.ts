@@ -117,6 +117,24 @@ describe('useNotifications - Bug #81+90: shownReminders behavior', () => {
     vi.useRealTimers()
   })
 
+  it('keeps browser permission changes tied to the calendar mount', async () => {
+    Object.assign(Notification, {
+      permission: 'default',
+      requestPermission: async () => {
+        Object.assign(Notification, { permission: 'granted' })
+        return 'granted'
+      },
+    })
+    const { unmount } = renderHook(() => useNotifications())
+    await requestNotificationPermission()
+    window.dispatchEvent(new Event('focus'))
+    document.dispatchEvent(new Event('visibilitychange'))
+    expect(vi.getTimerCount()).toBe(0)
+    unmount()
+    renderHook(() => useNotifications())
+    expect(vi.getTimerCount()).toBe(1)
+  })
+
   it('starts one timer when Test grants permission with reminders already enabled', async () => {
     platform.isDesktop = true
     Object.assign(Notification, {

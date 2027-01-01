@@ -1,3 +1,4 @@
+import { isDesktop } from '@/features/desktop/tauri'
 import { addMinutes, parseISO } from 'date-fns'
 import { withBase } from '@/lib/basePath'
 import { toEventInstant } from '@/lib/datetime'
@@ -119,7 +120,7 @@ export async function requestNotificationPermission(): Promise<NotificationPermi
 
   const permission = await Notification.requestPermission()
   // Settings Test can grant permission without changing the enabled setting.
-  window.dispatchEvent(new Event(NOTIFICATION_PERMISSION_CHANGE))
+  if (isDesktop) window.dispatchEvent(new Event(NOTIFICATION_PERMISSION_CHANGE))
   return permission
 }
 

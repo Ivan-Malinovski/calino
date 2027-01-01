@@ -10,8 +10,6 @@ import i18n from './i18n'
 
 const REMINDER_ACTION_TYPE = 'REMINDER_ACTIONS'
 const SNOOZE_ACTION_ID = 'snooze-5'
-// Event and snooze hashes are nonnegative. Reserve a separate slot for Settings Test.
-const TEST_REMINDER_ID = -383
 
 /** Deterministic string → positive 32-bit int, since the plugin requires a
  * numeric notification id. Recomputing the same id from (eventId, reminderId)
@@ -36,26 +34,12 @@ export async function checkNativeReminderPermission(): Promise<boolean> {
   return result.display === 'granted'
 }
 
-// One queue across hook lifetimes. Bridge writes cannot be interrupted, so a
-// disable must read pending alarms only after earlier writes have settled.
-let reminderQueue = Promise.resolve()
-
-function enqueueReminderWork(work: () => Promise<void>): Promise<void> {
-  const result = reminderQueue.then(work)
-  reminderQueue = result.catch(() => {})
-  return result
-}
-
-export function scheduleTestReminder(): Promise<void> {
-  return enqueueReminderWork(scheduleTest)
-}
-
-async function scheduleTest(): Promise<void> {
+export async function scheduleTestReminder(): Promise<void> {
   const timeStr = formatHomeClock(new Date(), useSettingsStore.getState().timeFormat)
   await LocalNotifications.schedule({
     notifications: [
       {
-        id: TEST_REMINDER_ID,
+        id: hashToInt32(`test:${Date.now()}`),
         title: i18n.t('errors:reminder.testNotificationTitle'),
         body: i18n.t('errors:reminder.testNotificationBody', { time: timeStr }),
         schedule: { at: addMinutes(new Date(), 0.1) },
@@ -100,17 +84,7 @@ export function reminderBodyTime(event: CalendarEvent): string {
   )
 }
 
-export function reconcileNativeReminders(
-  events: CalendarEvent[],
-  signal: AbortSignal
-): Promise<void> {
-  return enqueueReminderWork(async () => {
-    await cancelPending(false, signal)
-    if (!signal.aborted) await scheduleEvents(events, signal)
-  })
-}
-
-async function scheduleEvents(events: CalendarEvent[], signal: AbortSignal): Promise<void> {
+export async function reconcileNativeReminders(events: CalendarEvent[]): Promise<void> {
   const now = Date.now()
   const toSchedule: Parameters<typeof LocalNotifications.schedule>[0]['notifications'] = []
 
@@ -130,42 +104,31 @@ async function scheduleEvents(events: CalendarEvent[], signal: AbortSignal): Pro
     }
   }
 
+  const pending = await LocalNotifications.getPending()
+  if (pending.notifications.length > 0) {
+    await LocalNotifications.cancel({
+      notifications: pending.notifications.map((n) => ({ id: n.id })),
+    })
+  }
   if (toSchedule.length > 0) {
     await LocalNotifications.schedule({ notifications: toSchedule })
-    // Locking can unmount the owner with no successor to reconcile. Withdraw
-    // only this late batch while we still hold the queue.
-    if (signal.aborted) {
-      await LocalNotifications.cancel({ notifications: toSchedule.map(({ id }) => ({ id })) })
-    }
   }
 }
 
-// Reconciliation and mirror takeover replace event, task and snooze alarms.
-// Only disabling reminders should also withdraw a pending Settings Test.
-export function cancelAllNativeReminders({
-  includeTest = false,
-  signal,
-}: { includeTest?: boolean; signal?: AbortSignal } = {}): Promise<void> {
-  return enqueueReminderWork(() => cancelPending(includeTest, signal))
-}
-
-async function cancelPending(includeTest: boolean, signal?: AbortSignal): Promise<void> {
-  if (signal?.aborted) return
-  // A stale read can be abandoned immediately. Never race cancel or schedule
-  // against abort: a late write could overwrite the next owner's alarms.
-  let onAbort!: () => void
-  const aborted = new Promise<undefined>((resolve) => {
-    onAbort = () => resolve(undefined)
-    signal?.addEventListener('abort', onAbort)
+/**
+ * Drops every notification we have scheduled. Used when the Android calendar
+ * mirror takes over reminder duty, so the same event can't alert twice.
+ *
+ * Like `reconcileNativeReminders`, this clears pending snoozes too — they are
+ * scheduled through the same queue and there is no reason to keep a snooze
+ * alive for a reminder the OS is now going to raise itself.
+ */
+export async function cancelAllNativeReminders(): Promise<void> {
+  const pending = await LocalNotifications.getPending()
+  if (pending.notifications.length === 0) return
+  await LocalNotifications.cancel({
+    notifications: pending.notifications.map((n) => ({ id: n.id })),
   })
-  const pending = await Promise.race([LocalNotifications.getPending(), aborted]).finally(() =>
-    signal?.removeEventListener('abort', onAbort)
-  )
-  if (!pending || signal?.aborted) return
-  const notifications = pending.notifications
-    .filter(({ id }) => includeTest || id !== TEST_REMINDER_ID)
-    .map(({ id }) => ({ id }))
-  if (notifications.length) await LocalNotifications.cancel({ notifications })
 }
 
 const OVERDUE_BADGE_NOTIFICATION_ID = hashToInt32('overdue-tasks-badge')
@@ -214,7 +177,7 @@ export async function clearNativeOverdueBadge(): Promise<void> {
   })
 }
 
-export function listenForReminderActions(signal: AbortSignal): () => void {
+export function listenForReminderActions(): () => void {
   const listenerPromise = LocalNotifications.addListener(
     'localNotificationActionPerformed',
     (action) => {
@@ -227,20 +190,17 @@ export function listenForReminderActions(signal: AbortSignal): () => void {
         return
       }
 
-      void enqueueReminderWork(async () => {
-        if (signal.aborted) return
-        await LocalNotifications.schedule({
-          notifications: [
-            {
-              id: hashToInt32(`snooze:${extra.eventId}:${Date.now()}`),
-              title: action.notification.title ?? i18n.t('calendar:ui.reminderTitle'),
-              body: action.notification.body ?? '',
-              schedule: { at: addMinutes(new Date(), 5) },
-              actionTypeId: REMINDER_ACTION_TYPE,
-              extra,
-            },
-          ],
-        })
+      void LocalNotifications.schedule({
+        notifications: [
+          {
+            id: hashToInt32(`snooze:${extra.eventId}:${Date.now()}`),
+            title: action.notification.title ?? i18n.t('calendar:ui.reminderTitle'),
+            body: action.notification.body ?? '',
+            schedule: { at: addMinutes(new Date(), 5) },
+            actionTypeId: REMINDER_ACTION_TYPE,
+            extra,
+          },
+        ],
       })
     }
   )

@@ -42,7 +42,7 @@ const CHECK_INTERVAL_MS = 60 * 1000
 // none at all once that first occurrence was in the past.
 const REMINDER_HORIZON_DAYS = 30
 // Coalesce reconciliation while a sync is streaming events in. Each
-// reconcile cancels and reschedules pending event and task reminders, so running
+// reconcile cancels and reschedules every pending OS notification, so running
 // it once per stored event turns a sync into hundreds of bridge round-trips.
 const RECONCILE_DEBOUNCE_MS = 1500
 // R5.1 — when the page is closed (laptop sleep, app backgrounded, etc.)
@@ -124,16 +124,13 @@ export function useNotifications(): void {
   // Keep this separate from event mutations. A sync while disabled must not
   // keep clearing the OS queue. Also clear stale alarms on a disabled launch.
   useEffect(() => {
-    if (Capacitor.isNativePlatform() && !enableNotifications) {
-      void cancelAllNativeReminders({ includeTest: true })
-    }
+    if (Capacitor.isNativePlatform() && !enableNotifications) void cancelAllNativeReminders()
   }, [enableNotifications])
 
   useEffect(() => {
     if (!Capacitor.isNativePlatform() || !enableNotifications) return
 
-    const controller = new AbortController()
-    const { signal } = controller
+    let cancelled = false
     let debounceId: ReturnType<typeof setTimeout> | undefined
     // The app setting being on doesn't mean the OS permission is actually
     // granted — a fresh install/reinstall resets Android's permission state
@@ -143,18 +140,15 @@ export function useNotifications(): void {
       // With the mirror active the calendar provider alarms these events, so
       // scheduling our own would double-notify. Drop what we already queued
       // (this also covers the moment the mirror first becomes active) and
-      // leave event alarms to the provider. The provider has no
+      // leave the queue empty until it stops being active. The provider has no
       // task table, though, so task due reminders are still ours to schedule.
       if (providerOwnsReminders && taskDueReminders.length === 0) {
-        await cancelAllNativeReminders({ signal })
+        await cancelAllNativeReminders()
         return
       }
       const granted = await checkNativeReminderPermission()
-      if (granted && !signal.aborted) {
-        await reconcileNativeReminders(
-          providerOwnsReminders ? taskDueReminders : reminderEvents,
-          signal
-        )
+      if (granted && !cancelled) {
+        await reconcileNativeReminders(providerOwnsReminders ? taskDueReminders : reminderEvents)
       }
     }
     // Debounced because this effect re-runs on every event mutation, and a sync
@@ -162,22 +156,22 @@ export function useNotifications(): void {
     const scheduleReconcile = (): void => {
       clearTimeout(debounceId)
       debounceId = setTimeout(() => {
-        if (!signal.aborted) void reconcileIfPermitted()
+        if (!cancelled) void reconcileIfPermitted()
       }, RECONCILE_DEBOUNCE_MS)
     }
 
     void registerReminderActions()
     scheduleReconcile()
-    const removeListener = listenForReminderActions(signal)
+    const removeListener = listenForReminderActions()
 
     const appStateListenerPromise = CapacitorApp.addListener('appStateChange', ({ isActive }) => {
       // Returning to the foreground is a user-visible moment, not a write
       // storm — reconcile immediately rather than waiting out the debounce.
-      if (isActive && !signal.aborted) void reconcileIfPermitted()
+      if (isActive && !cancelled) void reconcileIfPermitted()
     })
 
     return () => {
-      controller.abort()
+      cancelled = true
       clearTimeout(debounceId)
       removeListener()
       void appStateListenerPromise.then((handle) => handle.remove())
@@ -193,6 +187,8 @@ export function useNotifications(): void {
       // reminders so they don't duplicate when re-enabled.
       return
     }
+
+    if (!isDesktop && getNotificationPermission() !== 'granted') return
 
     const checkReminders = (): void => {
       const now = new Date()
@@ -309,7 +305,7 @@ export function useNotifications(): void {
     const poll = (): void => {
       // The OS can revoke permission without a visibility or Settings event.
       // Neither shown history nor the destructive snooze read may run then.
-      if (getNotificationPermission() !== 'granted') return
+      if (isDesktop && getNotificationPermission() !== 'granted') return
       checkReminders()
       checkSnoozed()
     }
@@ -319,8 +315,8 @@ export function useNotifications(): void {
     const refreshPolling = (): void => {
       // After a grant keep checking permission across silent revocations,
       // including when event edits recreate this effect in the tray.
-      if (getNotificationPermission() === 'granted') hadPermission.current = true
-      if (!hadPermission.current || (document.hidden && !isDesktop)) {
+      if (isDesktop && getNotificationPermission() === 'granted') hadPermission.current = true
+      if (isDesktop ? !hadPermission.current : document.hidden) {
         clearInterval(intervalId)
         intervalId = undefined
       } else {
@@ -329,14 +325,18 @@ export function useNotifications(): void {
       }
     }
     refreshPolling()
-    window.addEventListener('focus', refreshPolling)
-    window.addEventListener(NOTIFICATION_PERMISSION_CHANGE, refreshPolling)
+    if (isDesktop) {
+      window.addEventListener('focus', refreshPolling)
+      window.addEventListener(NOTIFICATION_PERMISSION_CHANGE, refreshPolling)
+    }
     document.addEventListener('visibilitychange', refreshPolling)
 
     return () => {
       clearInterval(intervalId)
-      window.removeEventListener('focus', refreshPolling)
-      window.removeEventListener(NOTIFICATION_PERMISSION_CHANGE, refreshPolling)
+      if (isDesktop) {
+        window.removeEventListener('focus', refreshPolling)
+        window.removeEventListener(NOTIFICATION_PERMISSION_CHANGE, refreshPolling)
+      }
       document.removeEventListener('visibilitychange', refreshPolling)
     }
   }, [reminderEvents, enableNotifications])
