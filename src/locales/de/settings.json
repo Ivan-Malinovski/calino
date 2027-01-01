@@ -1,8 +1,5 @@
 {
   "desktop": {
-    "refresh": "Hintergrundaktualisierung",
-    "interval": "Kalender aktualisieren (Minuten)",
-    "off": "Aus",
     "startup": "Autostart",
     "login": "Calino bei der Anmeldung starten",
     "loginHint": "Gilt nur für dieses Gerät.",
@@ -632,7 +629,14 @@
     "confirmRemoveSubscription": "Dieses Kalenderabonnement entfernen? Die enthaltenen Termine werden lokal gelöscht.",
     "confirmRemoveAccount": "Möchten Sie dieses Konto wirklich entfernen? Die Kalenderdaten bleiben lokal erhalten.",
     "credentialsNotFound": "Anmeldedaten nicht gefunden",
-    "accountProtocol": "Kontoprotokoll"
+    "accountProtocol": "Kontoprotokoll",
+    "autoSync": {
+      "label": "Automatische Synchronisierung",
+      "desc": "Wie oft Änderungen aus deinen Konten abgerufen werden, während Calino geöffnet ist. Gilt nur für dieses Gerät.",
+      "off": "Aus",
+      "minute": "Jede Minute",
+      "minutes": "Alle {{minutes}} Minuten"
+    }
   },
   "data": {
     "webmcp": {

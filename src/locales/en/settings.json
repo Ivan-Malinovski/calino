@@ -1,8 +1,5 @@
 {
   "desktop": {
-    "refresh": "Background refresh",
-    "interval": "Calendar refresh interval (minutes)",
-    "off": "Off",
     "startup": "Startup",
     "login": "Start Calino when I sign in",
     "loginHint": "Applies to this device only.",
@@ -632,7 +629,14 @@
     "confirmRemoveSubscription": "Remove this calendar subscription? Its events will be deleted locally.",
     "confirmRemoveAccount": "Are you sure you want to remove this account? Calendar data will be preserved locally.",
     "credentialsNotFound": "Credentials not found",
-    "accountProtocol": "Account protocol"
+    "accountProtocol": "Account protocol",
+    "autoSync": {
+      "label": "Automatic sync",
+      "desc": "How often to fetch changes from your accounts while Calino is open. Applies only to this device.",
+      "off": "Off",
+      "minute": "Every minute",
+      "minutes": "Every {{minutes}} minutes"
+    }
   },
   "data": {
     "webmcp": {

@@ -382,19 +382,16 @@ export function SettingsPage(): JSX.Element {
   const support = useWindowEffects((s) => s.support)
   const searchLanguage = i18n.resolvedLanguage ?? i18n.language
   const searchIndex = useMemo(() => {
+    // Android does not show the automatic sync row.
     const entries = buildSettingsSearchIndex(
       i18n.getResourceBundle(searchLanguage, 'settings'),
       SETTINGS_SEARCH_SECTIONS,
       isNative,
       (key) => t(key)
-    )
+    ).filter((entry) => !isNative || entry.title !== t('caldav.autoSync.label'))
     if (isDesktop) {
       const general = { tab: 'general' as const, sectionTitle: t('nav.general') }
       entries.push({
-        ...general,
-        title: t('desktop.refresh'),
-        searchableText: t('desktop.interval'),
-      }, {
         ...general,
         title: t('desktop.startup'),
         searchableText: [t('desktop.login'), t('desktop.tray'), t('desktop.trayHint')].join(' '),

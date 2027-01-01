@@ -1,8 +1,5 @@
 {
   "desktop": {
-    "refresh": "Vernieuwen op de achtergrond",
-    "interval": "Interval voor agendavernieuwing (minuten)",
-    "off": "Uit",
     "startup": "Opstarten",
     "login": "Calino starten wanneer ik me aanmeld",
     "loginHint": "Geldt alleen voor dit apparaat.",
@@ -632,7 +629,14 @@
     "confirmRemoveSubscription": "Dit agenda-abonnement verwijderen? De gebeurtenissen worden lokaal verwijderd.",
     "confirmRemoveAccount": "Weet je zeker dat je dit account wilt verwijderen? De agendagegevens blijven lokaal bewaard.",
     "credentialsNotFound": "Aanmeldgegevens niet gevonden",
-    "accountProtocol": "Accountprotocol"
+    "accountProtocol": "Accountprotocol",
+    "autoSync": {
+      "label": "Automatische synchronisatie",
+      "desc": "Hoe vaak wijzigingen uit je accounts worden opgehaald terwijl Calino open is. Geldt alleen voor dit apparaat.",
+      "off": "Uit",
+      "minute": "Elke minuut",
+      "minutes": "Elke {{minutes}} minuten"
+    }
   },
   "data": {
     "webmcp": {

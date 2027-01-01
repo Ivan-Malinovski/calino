@@ -1,8 +1,5 @@
 {
   "desktop": {
-    "refresh": "Actualisation en arrière-plan",
-    "interval": "Intervalle d’actualisation du calendrier (minutes)",
-    "off": "Désactivé",
     "startup": "Démarrage",
     "login": "Lancer Calino à l’ouverture de session",
     "loginHint": "Sur cet appareil uniquement.",
@@ -632,7 +629,14 @@
     "confirmRemoveSubscription": "Supprimer cet abonnement au calendrier ? Ses événements seront supprimés localement.",
     "confirmRemoveAccount": "Voulez-vous vraiment supprimer ce compte ? Les données du calendrier seront conservées localement.",
     "credentialsNotFound": "Identifiants introuvables",
-    "accountProtocol": "Protocole du compte"
+    "accountProtocol": "Protocole du compte",
+    "autoSync": {
+      "label": "Synchronisation automatique",
+      "desc": "Fréquence de récupération des modifications de vos comptes lorsque Calino est ouvert. S’applique uniquement à cet appareil.",
+      "off": "Désactivée",
+      "minute": "Toutes les minutes",
+      "minutes": "Toutes les {{minutes}} minutes"
+    }
   },
   "data": {
     "webmcp": {

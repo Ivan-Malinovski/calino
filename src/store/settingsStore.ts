@@ -177,7 +177,7 @@ const DEFAULT_SETTINGS: UserSettings = {
   overlapSuggestions: !existingInstallation,
   todayMotion: true,
   todayLocation: null,
-  desktopRefreshMinutes: 5,
+  autoSyncMinutes: 5,
   todayStartup: false,
   todaySouthernSeasons: false,
   todayHiddenSections: [],
@@ -301,7 +301,7 @@ export const useSettingsStore = create<SettingsStore>()(
             ? persisted.defaultView
             : config.defaultView,
           todayLocation: validLocation(persisted.todayLocation) ? persisted.todayLocation : null,
-          desktopRefreshMinutes: normalizeRefresh(persisted.desktopRefreshMinutes),
+          autoSyncMinutes: normalizeRefresh(persisted.autoSyncMinutes),
           todayStartup: persisted.todayStartup === true && persisted.todayEnabled !== false,
           schedulingHours: normalizeSchedulingHours(persisted.schedulingHours),
           categoryStyleRules: normalizeCategoryStyleRules(persisted.categoryStyleRules),

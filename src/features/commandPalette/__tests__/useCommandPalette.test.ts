@@ -214,7 +214,7 @@ vi.mock('@/store/settingsStore', () => ({
       todayMotion: true,
       todayLocation: null,
       todayStartup: false,
-      desktopRefreshMinutes: 5,
+      autoSyncMinutes: 5,
       todaySouthernSeasons: false,
       todayHiddenSections: [],
       schedulingHours: DEFAULT_SCHEDULING_HOURS,

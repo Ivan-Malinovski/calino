@@ -125,8 +125,8 @@ test.describe('incremental sync (RFC 6578)', () => {
       Object.assign(window, { __TAURI__: { core: { invoke: async () => undefined } } })
     })
     await page.clock.install()
-    await page.goto('/settings')
-    const interval = page.getByRole('combobox', { name: 'Calendar refresh interval (minutes)' })
+    await page.goto('/settings?tab=caldav')
+    const interval = page.getByRole('combobox', { name: 'Automatic sync' })
     await expect(interval).toHaveValue('5')
     await interval.selectOption('0')
     await page.reload()
@@ -143,10 +143,39 @@ test.describe('incremental sync (RFC 6578)', () => {
     await expect.poll(() => storedEventTitles(page)).toContain('Manual edit')
   })
 
-  test('hidden desktop main imports remote edits without a pending write', async ({ page, baseURL }) => {
+  test('a hidden browser tab waits and catches up when it is shown again', async ({
+    page,
+    baseURL,
+  }) => {
+    await page.clock.install()
+    const mock = new Mock(page, baseURL!)
+    const put = (title: string) => mock.put(`${INC}tab.ics`, ics('inc-tab', title, dayStamp(1)))
+    const show = (state: string) =>
+      page.evaluate((value) => {
+        Object.defineProperty(document, 'visibilityState', { configurable: true, value })
+        document.dispatchEvent(new Event('visibilitychange'))
+      }, state)
+    await put('Before hiding')
+    await page.goto('/month')
+    await expect.poll(() => storedEventTitles(page)).toContain('Before hiding')
+    await page.waitForLoadState('networkidle')
+    await show('hidden')
+    await put('Changed while hidden')
+    const before = (await mock.requests(HOME)).length
+    await page.clock.fastForward(601_000)
+    expect(await mock.requests(HOME)).toHaveLength(before)
+    await show('visible')
+    await expect.poll(() => storedEventTitles(page)).toContain('Changed while hidden')
+  })
+
+  test('hidden desktop main imports remote edits without a pending write', async ({
+    page,
+    baseURL,
+  }) => {
     await page.addInitScript(() => {
       Object.assign(window, { __TAURI__: { core: { invoke: async () => undefined } } })
       Object.defineProperty(document, 'hidden', { value: true })
+      Object.defineProperty(document, 'visibilityState', { value: 'hidden' })
     })
     await page.clock.install()
     const mock = new Mock(page, baseURL!)
