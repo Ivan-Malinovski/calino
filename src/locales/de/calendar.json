@@ -795,7 +795,9 @@
     },
     "location": {
       "openInMaps": "{{location}} in Karten öffnen",
-      "openInMapsTitle": "In Karten öffnen: {{location}}"
+      "openInMapsTitle": "In Karten öffnen: {{location}}",
+      "openLink": "Link öffnen: {{location}} (neuer Tab)",
+      "openLinkTitle": "Link öffnen: {{location}}"
     },
     "sync": {
       "review": "Prüfen ({{count}})",

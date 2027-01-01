@@ -795,7 +795,9 @@
     },
     "location": {
       "openInMaps": "在地图中打开 {{location}}",
-      "openInMapsTitle": "在地图中打开：{{location}}"
+      "openInMapsTitle": "在地图中打开：{{location}}",
+      "openLink": "打开链接：{{location}}（新标签页）",
+      "openLinkTitle": "打开链接：{{location}}"
     },
     "sync": {
       "review": "查看 ({{count}})",

@@ -1,7 +1,7 @@
 import type { JSX, ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useSettingsStore } from '@/store/settingsStore'
-import { buildMapUrl } from '@/lib/mapProvider'
+import { buildMapUrl, locationWebUrl } from '@/lib/mapProvider'
 
 interface LocationLinkProps {
   location: string
@@ -14,10 +14,10 @@ interface LocationLinkProps {
   /**
    * When true, renders only the external-link icon (no text). Use when the
    * location text is already shown separately (e.g. in a click-to-edit field)
-   * and you just want a small icon button to open the maps link.
+   * and you just want a small icon button to open the destination.
    */
   iconOnly?: boolean
-  /** ARIA label override; defaults to "Open [location] in Maps". */
+  /** ARIA label override; defaults to the destination-specific label. */
   ariaLabel?: string
 }
 
@@ -40,7 +40,7 @@ const externalLinkIcon = (
 )
 
 /**
- * Renders an event location as a link that opens a maps search in a new tab.
+ * Renders a standalone web URL directly; other locations open a maps search.
  * Click propagation is stopped so embedding this inside an event card doesn't
  * trigger the card's own click handler.
  */
@@ -53,16 +53,22 @@ export function LocationLink({
 }: LocationLinkProps): JSX.Element {
   const { t } = useTranslation('calendar')
   const mapProvider = useSettingsStore((s) => s.mapProvider)
-  const mapsUrl = buildMapUrl(mapProvider, location)
+  const webUrl = locationWebUrl(location)
+  const href = webUrl ?? buildMapUrl(mapProvider, location)
+  const labelKey = webUrl
+    ? 'ui.location.openLink'
+    : iconOnly
+      ? 'modals.eventPreview.openInMaps'
+      : 'ui.location.openInMaps'
   return (
     <a
-      href={mapsUrl}
+      href={href}
       target="_blank"
       rel="noopener noreferrer"
       className={className}
       onClick={(e) => e.stopPropagation()}
-      aria-label={ariaLabel ?? t('ui.location.openInMaps', { location })}
-      title={t('ui.location.openInMapsTitle', { location })}
+      aria-label={ariaLabel ?? t(labelKey, { location })}
+      title={t(webUrl ? 'ui.location.openLinkTitle' : 'ui.location.openInMapsTitle', { location })}
     >
       {iconOnly ? externalLinkIcon : (children ?? <span>{location}</span>)}
     </a>
