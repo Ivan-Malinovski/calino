@@ -1,3 +1,4 @@
+import { LocationMapPreview } from './LocationMapPreview'
 import { isWriter } from '@/lib/tabSession'
 import { completionFeedback } from '../lib/taskFeedback'
 import { type JSX, useRef, useEffect, useState, useCallback, useMemo } from 'react'
@@ -1038,6 +1039,8 @@ export function EventPreviewPopup({
                       />
                     </div>
                   )}
+
+                  {!editing && <LocationMapPreview event={event} />}
 
                   {event.travelDuration !== undefined && event.travelDuration > 0 && (
                     <div className={styles.field}>

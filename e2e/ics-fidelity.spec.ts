@@ -134,7 +134,26 @@ test.describe('iCalendar fidelity through the UI', () => {
       .filter({ hasText: 'Rich remote event' })
       .first()
     await expect(eventCard).toBeVisible({ timeout: 10_000 })
+    let tileRequests = 0
+    await page.route('https://tiles.openfreemap.org/**', async (route) => {
+      tileRequests++
+      await route.fulfill({
+        json: {
+          version: 8,
+          sources: {},
+          layers: [{ id: 'bg', type: 'background', paint: { 'background-color': '#abc' } }],
+        },
+        headers: { 'access-control-allow-origin': '*' },
+      })
+    })
     await eventCard.click()
+    const preview = page.locator('[data-component="event-preview"]')
+    await expect(preview.getByRole('button', { name: /Show map/ })).toBeVisible()
+    expect(tileRequests).toBe(0)
+    await preview.getByRole('button', { name: /Show map/ }).click()
+    await expect(preview.locator('[data-component="location-map-preview"] canvas')).toBeVisible()
+    await expect.poll(() => tileRequests).toBeGreaterThan(0)
+    await preview.getByRole('button', { name: 'Hide map' }).click()
     await page
       .locator('[data-component="event-preview"]')
       .getByRole('button', { name: /Open event/i })

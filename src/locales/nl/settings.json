@@ -95,6 +95,17 @@
       "ddmmyyyy": "DD/MM/YYYY (31/12/2024)",
       "yyyymmdd": "YYYY-MM-DD (2024-12-31)"
     },
+    "locationSearch": {
+      "label": "Online adres zoeken",
+      "desc": "Optioneel: stuurt getypte adressen naar Geoapify. Je sleutel blijft op dit apparaat.",
+      "getKey": "Gratis API-sleutel ophalen",
+      "key": "Geoapify API-sleutel",
+      "saved": "Sleutel opgeslagen",
+      "save": "Inschakelen",
+      "disable": "Uitschakelen",
+      "clearPlaces": "Opgeslagen kaartlocaties wissen",
+      "failed": "Sleutel kon niet worden opgeslagen"
+    },
     "mapProvider": {
       "label": "Kaartaanbieder",
       "desc": "Dienst waarmee gebeurtenislocaties worden geopend",

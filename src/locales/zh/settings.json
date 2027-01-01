@@ -95,6 +95,17 @@
       "ddmmyyyy": "DD/MM/YYYY（31/12/2024）",
       "yyyymmdd": "YYYY-MM-DD（2024-12-31）"
     },
+    "locationSearch": {
+      "label": "在线地址搜索",
+      "desc": "可选：将输入的地址发送至 Geoapify。密钥仅保存在此设备。",
+      "getKey": "获取免费 API 密钥",
+      "key": "Geoapify API 密钥",
+      "saved": "密钥已保存",
+      "save": "启用",
+      "disable": "禁用",
+      "clearPlaces": "清除已保存的地图位置",
+      "failed": "无法保存密钥"
+    },
     "mapProvider": {
       "label": "地图服务",
       "desc": "打开日程地点时使用的服务",

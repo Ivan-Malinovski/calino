@@ -230,6 +230,11 @@
       "warning_other": "This will permanently delete <strong>{{count}} events</strong> from both Calino and the server. This action cannot be undone.",
       "typeToConfirm": "Type the calendar name to confirm:"
     },
+    "locationSearch": {
+      "showMap": "Karte anzeigen (lädt OpenFreeMap online)",
+      "hideMap": "Karte ausblenden",
+      "unavailable": "Online-Ortsdienst nicht verfügbar"
+    },
     "eventPreview": {
       "allDay": "Ganztägig",
       "completed": "Erledigt",

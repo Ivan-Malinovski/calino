@@ -342,6 +342,11 @@
       "warning_other": "Cette action supprimera définitivement <strong>{{count}} événements</strong> de Calino et du serveur. Elle est irréversible.",
       "typeToConfirm": "Saisissez le nom du calendrier pour confirmer :"
     },
+    "locationSearch": {
+      "showMap": "Afficher la carte (charge OpenFreeMap en ligne)",
+      "hideMap": "Masquer la carte",
+      "unavailable": "Service de localisation indisponible"
+    },
     "eventPreview": {
       "allDay": "Toute la journée",
       "completed": "Terminée",

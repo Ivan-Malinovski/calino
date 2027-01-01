@@ -230,6 +230,11 @@
       "warning_other": "This will permanently delete <strong>{{count}} begivenheder</strong> from both Calino and the server. This action cannot be undone.",
       "typeToConfirm": "Skriv kalendernavnet for at bekræfte:"
     },
+    "locationSearch": {
+      "showMap": "Vis kort (indlæser OpenFreeMap online)",
+      "hideMap": "Skjul kort",
+      "unavailable": "Online lokationstjeneste utilgængelig"
+    },
     "eventPreview": {
       "allDay": "Hele dagen",
       "completed": "Fuldført",

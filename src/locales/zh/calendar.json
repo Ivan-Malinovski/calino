@@ -342,6 +342,11 @@
       "warning_other": "这将从 Calino 和服务器中永久删除 <strong>{{count}} 个日程</strong>，且无法撤销。",
       "typeToConfirm": "输入日历名称以确认："
     },
+    "locationSearch": {
+      "showMap": "显示地图（在线加载 OpenFreeMap）",
+      "hideMap": "隐藏地图",
+      "unavailable": "在线位置服务不可用"
+    },
     "eventPreview": {
       "allDay": "全天",
       "completed": "已完成",

@@ -95,6 +95,17 @@
       "ddmmyyyy": "DD/MM/YYYY (31/12/2024)",
       "yyyymmdd": "YYYY-MM-DD (2024-12-31)"
     },
+    "locationSearch": {
+      "label": "Ricerca indirizzi online",
+      "desc": "Facoltativo: invia gli indirizzi digitati a Geoapify. La chiave resta sul dispositivo.",
+      "getKey": "Ottieni una chiave API gratuita",
+      "key": "Chiave API Geoapify",
+      "saved": "Chiave salvata",
+      "save": "Attiva",
+      "disable": "Disattiva",
+      "clearPlaces": "Cancella luoghi salvati",
+      "failed": "Impossibile salvare la chiave"
+    },
     "mapProvider": {
       "label": "Fornitore di mappe",
       "desc": "Servizio utilizzato per aprire le sedi degli eventi",

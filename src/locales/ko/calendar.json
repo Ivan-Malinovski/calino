@@ -342,6 +342,11 @@
       "warning_other": "Calino와 서버에서 <strong>{{count}}개의 일정</strong>이 영구적으로 삭제돼요. 이 작업은 실행 취소할 수 없어요.",
       "typeToConfirm": "확인을 위해 캘린더 이름을 입력해 주세요:"
     },
+    "locationSearch": {
+      "showMap": "지도 표시 (OpenFreeMap 온라인 로드)",
+      "hideMap": "지도 숨기기",
+      "unavailable": "온라인 위치 서비스를 사용할 수 없습니다"
+    },
     "eventPreview": {
       "allDay": "종일",
       "completed": "완료됨",

@@ -4,6 +4,9 @@ import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useSta
 import type { CalendarEvent } from '@/types'
 import { getLocationSuggestions } from '../lib/locationSuggestions'
 import styles from './EventModal.module.css'
+import { useTranslation } from 'react-i18next'
+import { useLocationSettingsStore } from '@/store/locationSettingsStore'
+import { isAddressQuery, searchPlaces, type Place } from '../lib/onlineLocations'
 
 interface LocationPickerProps {
   value: string
@@ -32,6 +35,15 @@ export function LocationPicker({
   id,
   'data-component': dataComponent = 'location-picker-input',
 }: LocationPickerProps): JSX.Element {
+  const { t } = useTranslation('calendar')
+  const keyEncrypted = useLocationSettingsStore((s) => s.keyEncrypted)
+  const [typed, setTyped] = useState(false)
+  const [remote, setRemote] = useState<{
+    query: string
+    key: typeof keyEncrypted
+    places: Place[]
+    failed: boolean
+  } | null>(null)
   const listboxId = useId()
   const generatedInputId = useId()
   const inputId = id ?? generatedInputId
@@ -49,7 +61,32 @@ export function LocationPicker({
     maxHeight: 200,
     placement: 'below',
   })
-  const suggestions = useMemo(() => getLocationSuggestions(events, value), [events, value])
+  const local = useMemo(() => getLocationSuggestions(events, value), [events, value])
+  const active =
+    open && typed && keyEncrypted && remote?.query === value && remote.key === keyEncrypted
+      ? remote
+      : null
+  const suggestions = [...new Set([...local, ...(active?.places.map((p) => p.label) ?? [])])]
+  useEffect(() => {
+    if (!open || !typed || !keyEncrypted || !isAddressQuery(value)) return
+    const controller = new AbortController()
+    const timer = window.setTimeout(async () => {
+      try {
+        const key = await useLocationSettingsStore.getState().readKey()
+        if (!key || controller.signal.aborted) return
+        const places = await searchPlaces(value, key, controller.signal)
+        if (!controller.signal.aborted)
+          setRemote({ query: value, key: keyEncrypted, places, failed: false })
+      } catch {
+        if (!controller.signal.aborted)
+          setRemote({ query: value, key: keyEncrypted, places: [], failed: true })
+      }
+    }, 450)
+    return () => {
+      window.clearTimeout(timer)
+      controller.abort()
+    }
+  }, [value, open, typed, keyEncrypted])
   const listIsOpen = open && suggestions.length > 0
 
   const updateMenuPosition = useCallback((): void => {
@@ -104,6 +141,12 @@ export function LocationPicker({
   }, [highlightedIndex])
 
   const selectSuggestion = (suggestion: string): void => {
+    const place = local.includes(suggestion)
+      ? undefined
+      : active?.places.find((p) => p.label === suggestion)
+    if (place) useLocationSettingsStore.getState().rememberPlace(place)
+    setTyped(false)
+    setRemote(null)
     onChange(suggestion)
     setOpen(false)
     setHighlightedIndex(-1)
@@ -136,7 +179,11 @@ export function LocationPicker({
     if (event.key === 'Enter' && open && suggestions.length > 0) {
       event.preventDefault()
       event.stopPropagation()
-      selectSuggestion(suggestions[highlightedIndex >= 0 ? highlightedIndex : 0])
+      selectSuggestion(
+        suggestions[
+          highlightedIndex >= 0 && highlightedIndex < suggestions.length ? highlightedIndex : 0
+        ]
+      )
     }
   }
 
@@ -163,10 +210,14 @@ export function LocationPicker({
           setHighlightedIndex(-1)
         }}
         onBlur={() => {
+          setTyped(false)
+          setRemote(null)
           setOpen(false)
           setHighlightedIndex(-1)
         }}
         onChange={(event) => {
+          setTyped(true)
+          setRemote(null)
           onChange(event.target.value)
           setOpen(true)
           setHighlightedIndex(-1)
@@ -175,6 +226,7 @@ export function LocationPicker({
         className={styles.modalInput}
         data-component={dataComponent}
       />
+      {active?.failed && <small role="status">{t('modals.locationSearch.unavailable')}</small>}
       {listIsOpen &&
         createPortal(
           <ul
@@ -221,6 +273,30 @@ export function LocationPicker({
                 </button>
               </li>
             ))}
+            {!!active?.places.length && (
+              <li role="presentation">
+                <small>
+                  Powered by{' '}
+                  <a
+                    href="https://www.geoapify.com/"
+                    target="_blank"
+                    rel="noreferrer"
+                    onMouseDown={(e) => e.preventDefault()}
+                  >
+                    Geoapify
+                  </a>{' '}
+                  · ©{' '}
+                  <a
+                    href="https://www.openstreetmap.org/copyright"
+                    onMouseDown={(e) => e.preventDefault()}
+                    target="_blank"
+                    rel="noreferrer"
+                  >
+                    OpenStreetMap
+                  </a>
+                </small>
+              </li>
+            )}
           </ul>,
           document.body
         )}

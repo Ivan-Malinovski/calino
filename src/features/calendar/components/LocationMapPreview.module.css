@@ -1,0 +1,6 @@
+.container { margin: 4px 0 8px; }
+.toggle { background: transparent; border: 0; color: var(--accent); font: inherit; cursor: pointer; font-size: 13px; padding: 4px 0; }
+.map { width: 100%; height: 150px; border: 1px solid var(--line); border-radius: var(--radius-sm); overflow: hidden; }
+.map :global(.maplibregl-ctrl-attrib) { font-size: 9px; }
+
+.attribution { display: block; font-size: 10px; }

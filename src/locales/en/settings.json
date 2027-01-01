@@ -95,6 +95,17 @@
       "ddmmyyyy": "DD/MM/YYYY (31/12/2024)",
       "yyyymmdd": "YYYY-MM-DD (2024-12-31)"
     },
+    "locationSearch": {
+      "label": "Online address search",
+      "desc": "Optional: sends typed addresses to Geoapify. Your key stays on this device.",
+      "getKey": "Get a free API key",
+      "key": "Geoapify API key",
+      "saved": "Key saved",
+      "save": "Enable",
+      "disable": "Disable",
+      "clearPlaces": "Clear saved map locations",
+      "failed": "Could not save the key"
+    },
     "mapProvider": {
       "label": "Map Provider",
       "desc": "Service used to open event locations",

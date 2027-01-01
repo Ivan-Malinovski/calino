@@ -16,6 +16,7 @@ import { useSettingsSync } from '@/hooks/useSettingsSync'
 import { classifySyncError, CORS_HEADER_SNIPPET } from '@/features/caldav/client/errorMessages'
 import { getFullWeekdayNames } from '@/features/calendar/components/weekdayLabels'
 import { TimezoneSelect } from './TimezoneSelect'
+import { LocationSearchSettings } from './LocationSearchSettings'
 import { SettingsPageHeading } from './SettingsPageHeading'
 import styles from './Settings.module.css'
 
@@ -229,6 +230,7 @@ export function GeneralSettings({ searchControl }: { searchControl?: JSX.Element
             </select>
           </div>
         </div>
+        <LocationSearchSettings />
         <div
           className={styles.row}
           data-component="setting-row"

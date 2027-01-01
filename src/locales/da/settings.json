@@ -95,6 +95,17 @@
       "ddmmyyyy": "DD/MM/YYYY (31/12/2024)",
       "yyyymmdd": "YYYY-MM-DD (2024-12-31)"
     },
+    "locationSearch": {
+      "label": "Online adressesøgning",
+      "desc": "Valgfrit: sender indtastede adresser til Geoapify. Din nøgle forbliver på denne enhed.",
+      "getKey": "Få en gratis API-nøgle",
+      "key": "Geoapify API-nøgle",
+      "saved": "Nøgle gemt",
+      "save": "Aktivér",
+      "disable": "Deaktivér",
+      "clearPlaces": "Ryd gemte kortplaceringer",
+      "failed": "Kunne ikke gemme nøglen"
+    },
     "mapProvider": {
       "label": "Kortudbyder",
       "desc": "Tjeneste, der bruges til at åbne begivenheders placeringer",

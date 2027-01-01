@@ -95,6 +95,17 @@
       "ddmmyyyy": "DD/MM/YYYY (31/12/2024)",
       "yyyymmdd": "YYYY-MM-DD (2024-12-31)"
     },
+    "locationSearch": {
+      "label": "Online-Adresssuche",
+      "desc": "Optional: sendet eingegebene Adressen an Geoapify. Dein Schlüssel bleibt auf diesem Gerät.",
+      "getKey": "Kostenlosen API-Schlüssel erhalten",
+      "key": "Geoapify API-Schlüssel",
+      "saved": "Schlüssel gespeichert",
+      "save": "Aktivieren",
+      "disable": "Deaktivieren",
+      "clearPlaces": "Gespeicherte Kartenorte löschen",
+      "failed": "Schlüssel konnte nicht gespeichert werden"
+    },
     "mapProvider": {
       "label": "Kartenanbieter",
       "desc": "Dienst zum Öffnen von Veranstaltungsorten",

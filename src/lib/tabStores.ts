@@ -9,6 +9,7 @@ import { useHistoryStore } from '@/store/historyStore'
 import { useProgressStore } from '@/store/progressStore'
 import { useSettingsStore } from '@/store/settingsStore'
 import { useSmartDefaultsStore } from '@/store/smartDefaultsStore'
+import { useLocationSettingsStore } from '@/store/locationSettingsStore'
 import { useAIVisionSettingsStore } from '@/store/aiVisionSettingsStore'
 import { useWebMCPSettings } from '@/features/webmcp/settings'
 import { useConfigStore } from '@/store/configStore'
@@ -18,6 +19,7 @@ const preferences = [
   useSettingsStore,
   useSmartDefaultsStore,
   useAIVisionSettingsStore,
+  useLocationSettingsStore,
   useWebMCPSettings,
 ]
 
