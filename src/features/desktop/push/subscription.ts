@@ -110,7 +110,7 @@ const matches = (account: CalDAVAccount, scope: Scope) =>
   (account.proxyUrl || undefined) === scope.proxyUrl
 
 async function scopeOf(account: CalDAVAccount): Promise<Scope | undefined> {
-  const revision = await pushCredentialRevision(account.credentialId)
+  const revision = await trackTabWork(pushCredentialRevision(account.credentialId))
   if (!revision) return
   const { credentialId, username, serverUrl } = account
   return { credentialId, username, serverUrl, proxyUrl: account.proxyUrl || undefined, revision }
