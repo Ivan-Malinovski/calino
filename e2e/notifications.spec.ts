@@ -214,7 +214,7 @@ test('desktop disabling reminders does not request permission or announce a pend
   const enabled = page.locator('[data-setting="desktop-notifications"] input')
   await expect(enabled).toBeChecked()
   await page.clock.runFor(4 * 60_000)
-  await enabled.uncheck()
+  await page.locator('[data-component="toggle"][data-setting="desktop-notifications"]').click()
   await expect(enabled).not.toBeChecked()
   expect(await page.evaluate(() => Notification.permission)).toBe('default')
   expect(
