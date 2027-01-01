@@ -28,6 +28,8 @@ function weeklySeries(uid: string): string {
     `DTEND:${day}T110000Z`,
     'RRULE:FREQ=WEEKLY',
     'SUMMARY:Split me',
+    'CONFERENCE;LABEL=Team;FEATURE=VIDEO:https://example.com/team',
+    'X-GOOGLE-CONFERENCE:https://example.com/fallback',
     'END:VEVENT',
     'END:VCALENDAR',
     '',
@@ -106,6 +108,8 @@ test.describe('series split sync', () => {
     for (const resource of stored) {
       const uids = new Set(resource.match(/^UID:.*$/gm))
       expect(uids.size, `one UID per resource:\n${resource}`).toBe(1)
+      expect(resource).toContain('CONFERENCE;LABEL=Team;FEATURE=VIDEO:https://example.com/team')
+      expect(resource).toContain('X-GOOGLE-CONFERENCE:https://example.com/fallback')
     }
     expect(stored.some((r) => r.includes('UID:split-weekly') && /UNTIL=/.test(r))).toBe(true)
 
@@ -148,6 +152,8 @@ test.describe('series split sync', () => {
     for (const resource of stored) {
       const uids = new Set(resource.match(/^UID:.*$/gm))
       expect(uids.size, `one UID per resource:\n${resource}`).toBe(1)
+      expect(resource).toContain('CONFERENCE;LABEL=Team;FEATURE=VIDEO:https://example.com/team')
+      expect(resource).toContain('X-GOOGLE-CONFERENCE:https://example.com/fallback')
     }
     const rejected = (await requests(page, baseURL!)).filter((r) => r.method === 'PUT 400')
     expect(rejected).toEqual([])

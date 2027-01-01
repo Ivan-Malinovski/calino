@@ -4,6 +4,7 @@
  */
 import { differenceInCalendarDays, format, parseISO } from 'date-fns'
 import { safeCalDAVUpdate } from '@/lib/caldavHelpers'
+import { getEventConferenceProperties } from '@/features/caldav/adapter/conferenceMetadata'
 import {
   addDays,
   formatInZone,
@@ -287,6 +288,7 @@ export async function saveEventEdit(
     }
     const exception: CalendarEvent = {
       ...base,
+      conferenceProperties: await getEventConferenceProperties(base),
       id: clickedEventId,
       uid: master?.uid || master?.id || event.uid || event.id,
       title: updates.title ?? event.title,
@@ -324,6 +326,8 @@ export async function saveEventEdit(
       master,
       occurrenceStart
     )
+    // Capture the source before its ETag/raw resource changes during truncation.
+    const conferenceProperties = await getEventConferenceProperties(master)
     store.updateEvent(master.id, { excludedDates, recurrence, rruleString })
     // Wait for the truncation to land first: while it is in flight the two
     // share a `resourceHref`, and one PUT would carry both UIDs (#229).
@@ -336,6 +340,7 @@ export async function saveEventEdit(
 
     const series: CalendarEvent = {
       ...master,
+      conferenceProperties,
       id: createUuid(),
       // A new series is a new VTODO/VEVENT with its own UID.
       uid: undefined,

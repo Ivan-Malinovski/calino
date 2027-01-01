@@ -1,8 +1,10 @@
-import { describe, it, expect, beforeEach } from 'vitest'
+import { describe, it, expect, beforeEach, vi } from 'vitest'
 import { screen, fireEvent, waitFor } from '@testing-library/react'
 import { render } from '@/test/caldavRender'
 import { format, parseISO } from 'date-fns'
 import { EventPreviewPopup } from '../components/EventPreviewPopup'
+import { saveEventEdit } from '../lib/eventEdits'
+import * as rawIcsStore from '@/lib/rawIcsStore'
 import { useCalendarStore } from '@/store/calendarStore'
 import { formatInZone } from '@/lib/datetime'
 import type { CalendarEvent } from '@/types'
@@ -44,6 +46,73 @@ describe('saving event edits', () => {
       showTasksInViews: true,
     })
   })
+
+  it.each(['this', 'future'] as const)(
+    'preserves verified legacy conference metadata in a new %s component',
+    async (mode) => {
+      const master = add({
+        id: 'legacy',
+        uid: 'legacy',
+        title: 'Meeting',
+        start: '2026-03-02T10:00:00.000Z',
+        end: '2026-03-02T11:00:00.000Z',
+        calendarId: 'default',
+        isAllDay: false,
+        recurrence: { frequency: 'weekly', interval: 1 },
+        etag: 'v1',
+        resourceHref: 'https://calendar.test/legacy.ics',
+      })
+      const lines = [
+        'CONFERENCE;LABEL=Team:https://example.com/team',
+        'X-GOOGLE-CONFERENCE:https://example.com/google',
+      ]
+      const ics = [
+        'BEGIN:VCALENDAR',
+        'VERSION:2.0',
+        'BEGIN:VEVENT',
+        'UID:legacy',
+        'DTSTART:20260302T100000Z',
+        'DTEND:20260302T110000Z',
+        'RRULE:FREQ=WEEKLY',
+        ...lines,
+        'END:VEVENT',
+        'END:VCALENDAR',
+        '',
+      ].join('\r\n')
+      const read = vi.spyOn(rawIcsStore, 'getRawIcs').mockResolvedValue({ ics, etag: 'v1' })
+      const writers = {
+        saveRecurrenceOverride: vi.fn(async () => {}),
+        updateCalDAVEvent: vi.fn(async () => {}),
+        createCalDAVEvent: vi.fn(async () => {}),
+      }
+      try {
+        const start = '2026-03-16T10:00:00.000Z'
+        await saveEventEdit(
+          {
+            event: master,
+            clickedEventId: `legacy-${start}`,
+            occurrence: { start, end: '2026-03-16T11:00:00.000Z' },
+          },
+          { title: 'Edited' },
+          mode,
+          writers
+        )
+        if (mode === 'this')
+          expect(writers.saveRecurrenceOverride).toHaveBeenCalledWith(
+            'default',
+            expect.anything(),
+            expect.objectContaining({ conferenceProperties: lines })
+          )
+        else
+          expect(writers.createCalDAVEvent).toHaveBeenCalledWith(
+            'default',
+            expect.objectContaining({ conferenceProperties: lines })
+          )
+      } finally {
+        read.mockRestore()
+      }
+    }
+  )
 
   it('"All events" keeps the new wall time across a daylight saving change', async () => {
     const master = add({

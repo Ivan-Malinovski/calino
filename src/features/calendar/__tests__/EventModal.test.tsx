@@ -1,8 +1,10 @@
-import { describe, it, expect, beforeEach } from 'vitest'
+import { describe, it, expect, beforeEach, vi } from 'vitest'
 import { screen, fireEvent, waitFor, within } from '@testing-library/react'
 import { render } from '@/test/caldavRender'
 import { EventModal } from '../components/EventModal'
 import { useCalendarStore } from '@/store/calendarStore'
+import * as rawIcsStore from '@/lib/rawIcsStore'
+import type { CalendarEvent } from '@/types'
 
 describe('EventModal', () => {
   beforeEach(() => {
@@ -593,7 +595,7 @@ describe('EventModal', () => {
   })
 
   describe('recurrence edit modes', () => {
-    const seedSeries = () => {
+    const seedSeries = (extra: Partial<CalendarEvent> = {}) => {
       const store = useCalendarStore.getState()
       store.addEvent({
         id: 'series-master',
@@ -603,6 +605,7 @@ describe('EventModal', () => {
         end: '2024-03-01T11:00:00',
         isAllDay: false,
         recurrence: { frequency: 'weekly', interval: 1 },
+        ...extra,
       })
       // Open the 3rd occurrence (2024-03-15) as a recurring instance
       store.openModal(undefined, undefined, 'series-master-2024-03-15T10:00:00.000Z')
@@ -635,6 +638,58 @@ describe('EventModal', () => {
         expect(newSeries?.start).toContain('2024-03-15')
         expect(newSeries?.recurrence?.frequency).toBe('weekly')
       })
+    })
+
+    it('splits a legacy cached series preserving only its master conference properties', async () => {
+      const lines = [
+        'CONFERENCE;LABEL=Team:https://example.com/team',
+        'X-GOOGLE-CONFERENCE:https://example.com/fallback',
+      ]
+      const raw = [
+        'BEGIN:VCALENDAR',
+        'VERSION:2.0',
+        'BEGIN:VEVENT',
+        'UID:series-master',
+        'DTSTART:20240301T100000',
+        'DTEND:20240301T110000',
+        'RRULE:FREQ=WEEKLY',
+        ...lines,
+        'END:VEVENT',
+        'BEGIN:VEVENT',
+        'UID:series-master',
+        'RECURRENCE-ID:20240308T100000',
+        'DTSTART:20240308T100000',
+        'DTEND:20240308T110000',
+        'CONFERENCE:https://example.com/other-occurrence',
+        'END:VEVENT',
+        'END:VCALENDAR',
+        '',
+      ].join('\r\n')
+      const read = vi
+        .spyOn(rawIcsStore, 'getRawIcs')
+        .mockResolvedValue({ ics: raw, etag: 'old-version' })
+      try {
+        seedSeries({
+          uid: 'series-master',
+          resourceHref: 'https://calendar.test/series.ics',
+          etag: 'old-version',
+        })
+        render(<EventModal />)
+        fireEvent.change(screen.getByPlaceholderText('Event title'), {
+          target: { value: 'Legacy split' },
+        })
+        fireEvent.click(screen.getByRole('button', { name: /save/i }))
+        fireEvent.click(screen.getByRole('button', { name: /this and following events/i }))
+        await waitFor(() =>
+          expect(
+            useCalendarStore.getState().events.find((e) => e.title === 'Legacy split')
+              ?.conferenceProperties
+          ).toEqual(lines)
+        )
+        expect(read).toHaveBeenCalledWith('https://calendar.test/series.ics')
+      } finally {
+        read.mockRestore()
+      }
     })
 
     it('"This event only" creates an exception on the clicked occurrence date, not the master start', async () => {

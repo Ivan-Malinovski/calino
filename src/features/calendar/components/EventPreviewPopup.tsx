@@ -26,9 +26,8 @@ import { useCalDAV } from '@/features/caldav/hooks/useCalDAV'
 import { DeleteDialog } from './DeleteDialog'
 import { RecurrenceDialog } from './RecurrenceDialog'
 import { LocationLink } from './LocationLink'
-import { conferencePropertiesFromResource, meetingLink } from '@/lib/conferenceLinks'
-import { getRawIcs } from '@/lib/rawIcsStore'
-import { recurrenceIdICALString } from '@/features/caldav/adapter/icalTypeMapping'
+import { meetingLink } from '@/lib/conferenceLinks'
+import { getEventConferenceProperties } from '@/features/caldav/adapter/conferenceMetadata'
 import { MarkdownView } from '@/lib/markdown'
 import { RecurringIcon } from '@/components/common/icons'
 import { EventBackground } from '@/components/common/EventBackground'
@@ -156,16 +155,9 @@ export function EventPreviewPopup({
   useEffect(() => {
     if (!isMeetingEvent || event.conferenceProperties || !event.resourceHref || !event.etag) return
     let active = true
-    void getRawIcs(event.resourceHref)
-      .then((raw) => {
-        if (active && raw?.ics && raw.etag === event.etag) {
-          setCachedConference({
-            key: conferenceCacheKey,
-            lines: conferencePropertiesFromResource(raw.ics, event, recurrenceIdICALString(event)),
-          })
-        }
-      })
-      .catch(() => {})
+    void getEventConferenceProperties(event).then((lines) => {
+      if (active) setCachedConference({ key: conferenceCacheKey, lines })
+    })
     return () => {
       active = false
     }
