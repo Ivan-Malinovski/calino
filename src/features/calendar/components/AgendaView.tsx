@@ -46,6 +46,7 @@ import {
   homeMinutes,
   movedDueValue,
   parseHomeWall,
+  storedDayKey,
   useHomeTimezone,
 } from '@/lib/homeTimezone'
 import { taskStartDayForDueDay } from '@/lib/taskScheduling'
@@ -735,9 +736,10 @@ export function AgendaView({ embedded = false }: { embedded?: boolean } = {}): J
       // Undated tasks have a technical start value from their VTODO import;
       // only tasks with an explicit due date belong on the agenda.
       if (event.type === 'task' && !event.dueDate) return
-      const eventDate = event.isAllDay
-        ? event.start.slice(0, 10)
-        : homeDayKey(toEventInstant(event.start, event.timezone))
+      // A drag can leave a task's start on the previous UTC day. File it
+      // under the same due day as Today, even across a month boundary.
+      const value = (event.type === 'task' && event.dueDate) || event.start
+      const eventDate = storedDayKey(value, event.timezone, event.isAllDay)
       // R4.6: push onto a stable array instead of spreading into a new
       // one. The previous `eventMap.set(k, [...existing, item])` was
       // O(k.length) per event, so for a day with N events it was O(N²)
@@ -747,9 +749,10 @@ export function AgendaView({ embedded = false }: { embedded?: boolean } = {}): J
         arr = []
         eventMap.set(eventDate, arr)
       }
-      arr.push({ event, date: toEventInstant(event.start, event.timezone) })
+      const item = { event, date: toEventInstant(value, event.timezone) }
+      arr.push(item)
 
-      if (!event.isAllDay) {
+      if (event.type !== 'task' && !event.isAllDay) {
         const eventEndDate = format(eventLastDay(event), 'yyyy-MM-dd')
         if (eventEndDate !== eventDate) {
           let endArr = eventMap.get(eventEndDate)
@@ -757,7 +760,7 @@ export function AgendaView({ embedded = false }: { embedded?: boolean } = {}): J
             endArr = []
             eventMap.set(eventEndDate, endArr)
           }
-          endArr.push({ event, date: toEventInstant(event.end, event.timezone) })
+          endArr.push(item)
         }
       }
     })
@@ -765,17 +768,12 @@ export function AgendaView({ embedded = false }: { embedded?: boolean } = {}): J
     // R4.7: sort each day's events once here rather than in the render body.
     // The render used to do `[...dayEvents].sort(...)` for every day-group on
     // every render; the order only depends on the data, so it belongs in the
-    // memo. Semantics are unchanged: all-day events first, then by start time,
-    // then tasks in their manual order.
+    // memo. All-day items first, then by start or due time, then manual order.
     eventMap.forEach((arr) => {
       arr.sort((a, b) => {
         if (a.event.isAllDay && !b.event.isAllDay) return -1
         if (!a.event.isAllDay && b.event.isAllDay) return 1
-        return (
-          toEventInstant(a.event.start, a.event.timezone).getTime() -
-            toEventInstant(b.event.start, b.event.timezone).getTime() ||
-          compareTaskSortOrder(a.event, b.event)
-        )
+        return a.date.getTime() - b.date.getTime() || compareTaskSortOrder(a.event, b.event)
       })
     })
 
@@ -1074,9 +1072,10 @@ export function AgendaView({ embedded = false }: { embedded?: boolean } = {}): J
                                       candidate.type === 'task' &&
                                       candidate.parentTaskId === event.id &&
                                       candidate.dueDate != null &&
-                                      format(
-                                        toEventInstant(candidate.start, candidate.timezone),
-                                        'yyyy-MM-dd'
+                                      storedDayKey(
+                                        candidate.dueDate,
+                                        candidate.timezone,
+                                        candidate.isAllDay
                                       ) === dateKey
                                   )
                                   return (
