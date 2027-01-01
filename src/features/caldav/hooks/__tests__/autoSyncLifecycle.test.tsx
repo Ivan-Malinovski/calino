@@ -6,6 +6,10 @@ import { useConfigStore } from '@/store/configStore'
 import { useSettingsStore } from '@/store/settingsStore'
 import { makeEvent } from '@/lib/__tests__/fixtures'
 import { deleteRawIcs } from '@/lib/rawIcsStore'
+import * as tabSession from '@/lib/tabSession'
+import { CalDAVClient } from '../../client/CalDAVClient'
+import { JmapClient } from '@/features/jmap/client/JmapClient'
+import { useCalDAVSyncStore } from '@/store/caldavSyncStore'
 import { CalDAVProvider } from '../CalDAVProvider'
 import { useCalDAV } from '../useCalDAV'
 import * as credentials from '../../client/credentials'
@@ -214,10 +218,10 @@ afterEach(() => {
   useConfigStore.setState(initialConfig)
 })
 
-describe('queue replay at the end of an automatic sync', () => {
-  const lock = (): void =>
-    useConfigStore.setState({ isUnlocked: false, hasPreconfiguredAccounts: true })
+const lock = (): void =>
+  useConfigStore.setState({ isUnlocked: false, hasPreconfiguredAccounts: true })
 
+describe('fetch-only polling and explicit or independent replay', () => {
   it('sends nothing for another account after the profile was locked', async () => {
     const a = addAccount()
     const b = addAccount()
@@ -245,7 +249,7 @@ describe('queue replay at the end of an automatic sync', () => {
     expect(storage.getPendingChanges()).toEqual(queued)
   })
 
-  it('stops when the attempt ends while the credential is read', async () => {
+  it('never looks up a queued credential on a poll and checks access after a manual lookup', async () => {
     const a = addAccount()
     const b = addAccount()
     await mount()
@@ -256,11 +260,17 @@ describe('queue replay at the end of an automatic sync', () => {
     const original = credentials.getCredentialById
     vi.spyOn(credentials, 'getCredentialById').mockImplementation(async (id) => {
       const credential = await original(id)
-      if (id === b.credentialId) active = false
+      if (id === b.credentialId) {
+        active = false
+        lock()
+      }
       return credential
     })
     calls = []
-    await inAct(() => startAutomatic([a.id], () => active))
+    await automatic(a.id)
+    expect(active).toBe(true)
+    expect(storage.getPendingChanges()).toEqual(queued)
+    await manual(a.id)
     expect(active).toBe(false)
     expect(sent(b.host)).toHaveLength(0)
     expect(storage.getPendingChanges()).toEqual(queued)
@@ -272,12 +282,14 @@ describe('queue replay at the end of an automatic sync', () => {
     await manual(a.id)
     queue(a, 'first')
     const second = queue(a, 'second')
-    let active = true
     answer = (call) => {
-      if (call.method === 'PUT') active = false
+      if (call.method === 'PUT') {
+        lock()
+        window.dispatchEvent(new Event('online'))
+      }
     }
     calls = []
-    await inAct(() => startAutomatic([a.id], () => active))
+    await manual(a.id)
     expect(writes()).toHaveLength(1)
     expect(storage.getPendingChanges().map((change) => change.eventId)).toEqual([second])
     expect(storage.getPendingChanges()[0].retryCount).toBe(0)
@@ -301,72 +313,238 @@ describe('queue replay at the end of an automatic sync', () => {
     await deleteRawIcs(event.resourceHref!).catch(() => {})
     let active = true
     answer = (call) => {
-      if (call.host === b.host && call.body.includes('multiget')) active = false
+      if (call.host === b.host && call.body.includes('multiget')) {
+        active = false
+        lock()
+      }
     }
     calls = []
-    await inAct(() => startAutomatic([a.id], () => active))
+    await automatic(a.id)
+    expect(active).toBe(true)
+    expect(storage.getPendingChanges()).toEqual(queued)
+    await manual(a.id)
     expect(active).toBe(false)
     expect(writes()).toHaveLength(0)
     expect(storage.getPendingChanges()).toEqual(queued)
   })
 
-  it('does not write after the calendar lookup of a new connection', async () => {
+  it.each(['lock', 'remove', 'replace', 'rotate', 'proxy', 'failed lookup'])(
+    'checks a cold queue entry after discovery (%s)',
+    async (mode) => {
+      const a = addAccount()
+      const b = addAccount()
+      await mount()
+      // Never synced on this page, so the client still has to list calendars.
+      storage.saveCalendar({
+        id: `${b.host}-calendar`,
+        accountId: b.id,
+        url: `https://${b.host}/home/a/`,
+        name: 'First',
+        color: '#4285f4',
+        ctag: null,
+        syncToken: null,
+        isVisible: true,
+        isDefault: false,
+      })
+      const eventId = queue(b)
+      const queued = storage.getPendingChanges()
+      let hit = false
+      answer = async (call) => {
+        if (hit || call.host !== b.host || !isHomeListing(call)) return
+        hit = true
+        if (mode === 'remove') await api.removeAccount(b.id)
+        else if (mode === 'replace')
+          storage.addPendingChange({
+            calendarId: queued[0].calendarId,
+            eventId,
+            type: 'update',
+            data: JSON.stringify(makeEvent({ id: eventId, title: 'replacement' })),
+          })
+        else if (mode === 'rotate')
+          await credentials.updateCredential(b.credentialId, { password: 'new' })
+        else if (mode === 'proxy') storage.updateAccount(b.id, { proxyUrl: 'https://proxy.test/' })
+        else {
+          lock()
+          if (mode === 'failed lookup') return 503
+        }
+      }
+      await automatic(a.id)
+      expect(sent(b.host)).toEqual([])
+      expect(storage.getPendingChanges()).toEqual(queued)
+      await manual(a.id)
+      expect(hit).toBe(true)
+      expect(writes()).toHaveLength(0)
+      if (mode === 'remove') expect(storage.getPendingChanges()).toEqual([])
+      else if (mode === 'replace')
+        expect(storage.getPendingChanges()[0].data).toContain('replacement')
+      else expect(storage.getPendingChanges()).toEqual(queued)
+    }
+  )
+
+  it('checks access after even a cached DAV lookup', async () => {
+    const a = addAccount()
+    await mount()
+    await manual(a.id)
+    queue(a)
+    const queued = storage.getPendingChanges()
+    const original = CalDAVClient.prototype.createEvent
+    const create = vi.spyOn(CalDAVClient.prototype, 'createEvent').mockImplementation(function (
+      this: CalDAVClient,
+      ...args
+    ) {
+      queueMicrotask(lock)
+      return original.apply(this, args)
+    })
+    await automatic(a.id)
+    expect(create).not.toHaveBeenCalled()
+    await manual(a.id)
+    expect(create).toHaveBeenCalledOnce()
+    expect(writes()).toEqual([])
+    expect(storage.getPendingChanges()).toEqual(queued)
+  })
+
+  it('never polls a queued JMAP delete and stops a manual delete locked during get', async () => {
     const a = addAccount()
     const b = addAccount()
     await mount()
-    // Never synced on this page, so the client still has to list calendars.
-    storage.saveCalendar({
-      id: `${b.host}-calendar`,
-      accountId: b.id,
-      url: `https://${b.host}/home/a/`,
-      name: 'First',
-      color: '#4285f4',
-      ctag: null,
-      syncToken: null,
-      isVisible: true,
-      isDefault: false,
+    await manual(a.id, b.id)
+    storage.updateAccount(b.id, { protocol: 'jmap' })
+    const cal = storage.getCalendarsByAccountId(b.id)[0]
+    const url = 'https://' + b.host + '/.jmap/ac/cal/'
+    storage.updateCalendar(cal.id, { url })
+    storage.addPendingChange({
+      calendarId: cal.id,
+      eventId: 'x',
+      type: 'delete-href',
+      data: JSON.stringify({ href: url + 'x', etag: '', memberIds: ['x'] }),
     })
-    queue(b)
     const queued = storage.getPendingChanges()
-    let active = true
-    answer = (call) => {
-      if (call.host === b.host && isHomeListing(call)) active = false
-    }
-    await inAct(() => startAutomatic([a.id], () => active))
-    expect(active).toBe(false)
-    expect(writes()).toHaveLength(0)
+    const connect = vi.spyOn(JmapClient.prototype, 'connect').mockResolvedValue(undefined)
+    vi.spyOn(JmapClient.prototype, 'accountId', 'get').mockReturnValue('ac')
+    const methods: string[] = []
+    vi.spyOn(JmapClient.prototype, 'call').mockImplementation(async ([[method]]) => {
+      methods.push(method)
+      lock()
+      return {
+        methodResponses: [[method, { list: [{ id: 'x', calendarIds: { cal: true } }] }, 'backend']],
+        sessionState: 's',
+      }
+    })
+    await automatic(a.id)
+    expect(connect).not.toHaveBeenCalled()
+    expect(storage.getPendingChanges()).toEqual(queued)
+    await manual(a.id)
+    expect(methods).toEqual(['CalendarEvent/get'])
     expect(storage.getPendingChanges()).toEqual(queued)
   })
 
-  it('leaves the rest to an independent replay that arrives meanwhile', async () => {
+  it('leaves a paused source move queued, then finishes a manual move after lock', async () => {
     const a = addAccount()
+    const b = addAccount()
     await mount()
-    await manual(a.id)
-    queue(a, 'first')
-    queue(a, 'second')
-    let active = true
-    answer = (call) => {
-      if (call.method !== 'PUT' || !active) return
-      active = false
-      window.dispatchEvent(new Event('online'))
-    }
+    await manual(a.id, b.id)
+    answer = (c) => (c.host === b.host && isHomeListing(c) ? 401 : undefined)
+    expect(await automatic(b.id)).toBeTruthy()
+    const target = storage.getCalendarsByAccountId(a.id)[0]
+    const source = storage.getCalendarsByAccountId(b.id)[0]
+    const ev = makeEvent({ calendarId: target.id, id: 'x' })
+    storage.addPendingChange({
+      calendarId: target.id,
+      eventId: 'x',
+      type: 'move',
+      data: JSON.stringify({
+        events: [ev],
+        sourceCalendarId: source.id,
+        sourceHref: source.url + 'x.ics',
+        sourceEtag: '"1"',
+      }),
+    })
+    const queued = storage.getPendingChanges()
     calls = []
-    await inAct(() => startAutomatic([a.id], () => active))
-    expect(writes()).toHaveLength(2)
-    expect(storage.getPendingChanges()).toHaveLength(0)
+    await automatic(a.id)
+    expect(sent(b.host)).toEqual([])
+    expect(writes()).toEqual([])
+    expect(storage.getPendingChanges()).toEqual(queued)
+    answer = (c) => {
+      if (c.method === 'PUT') lock()
+    }
+    await manual(a.id)
+    expect(writes().map((c) => c.method)).toEqual(['PUT', 'DELETE'])
+    expect(storage.getPendingChanges()).toEqual([])
   })
 
-  it('still replays for an active automatic sync and for a manual one', async () => {
+  it('allows online retry while unlocked and blocks it while locked', async () => {
     const a = addAccount()
     await mount()
     await manual(a.id)
-    for (const run of [automatic, manual]) {
-      queue(a)
-      calls = []
-      expect(await run(a.id)).toBeNull()
-      expect(writes()).toHaveLength(1)
-      expect(storage.getPendingChanges()).toHaveLength(0)
+    queue(a)
+    queue(a)
+    answer = (c) => {
+      if (c.method === 'PUT') lock()
     }
+    await inAct(async () => {
+      window.dispatchEvent(new Event('online'))
+      await vi.waitFor(() => expect(storage.getPendingChanges()).toHaveLength(1))
+      window.dispatchEvent(new Event('online'))
+      await settle()
+    })
+    expect(writes()).toHaveLength(1)
+    expect(storage.getPendingChanges()).toHaveLength(1)
+  })
+
+  it('fetches without draining the queue until manual sync', async () => {
+    const a = addAccount()
+    await mount()
+    await manual(a.id)
+    queue(a)
+    const queued = storage.getPendingChanges()
+    calls = []
+    expect(await automatic(a.id)).toBeNull()
+    expect(sent(a.host).some(isSyncStart)).toBe(true)
+    expect(writes()).toEqual([])
+    expect(storage.getPendingChanges()).toEqual(queued)
+    expect(await manual(a.id)).toBeNull()
+    expect(writes()).toHaveLength(1)
+    expect(storage.getPendingChanges()).toEqual([])
+  })
+
+  it('blocks manual and independent work when writer access is lost', async () => {
+    const a = addAccount()
+    await mount()
+    await manual(a.id)
+    queue(a)
+    const queued = storage.getPendingChanges()
+    calls = []
+    vi.spyOn(tabSession, 'isWriter').mockReturnValue(false)
+    window.dispatchEvent(new Event('online'))
+    expect(await manual(a.id)).toContain('cancelled')
+    expect(await inAct(() => message(api.syncAccount(a.id)))).toContain('cancelled')
+    await settle()
+    expect(calls).toEqual([])
+    expect(storage.getPendingChanges()).toEqual(queued)
+  })
+
+  it('lets online retry run independently during a poll', async () => {
+    const a = addAccount()
+    await mount()
+    await manual(a.id)
+    queue(a)
+    const entered = gate()
+    const resume = gate()
+    answer = async (call) => {
+      if (!isSyncStart(call)) return
+      entered.open()
+      await resume.wait
+    }
+    await inAct(async () => {
+      const poll = startAutomatic([a.id])
+      await entered.wait
+      window.dispatchEvent(new Event('online'))
+      await vi.waitFor(() => expect(storage.getPendingChanges()).toEqual([]))
+      resume.open()
+      await poll
+    })
+    expect(writes()).toHaveLength(1)
   })
 
   it('keeps the independent 30 second retry', async () => {
@@ -417,33 +595,54 @@ describe('a manual request that joins after an automatic sync stopped early', ()
       expect(await joined).toBeNull()
     })
     // The refused listing, and the one of the manual sync.
-    expect(sent(a.host).filter(isSyncStart)).toHaveLength(2)
+    const starts = sent(a.host).filter(isSyncStart)
+    expect(starts).toHaveLength(2)
+    if (writes().length) {
+      expect(writes()).toHaveLength(1)
+      expect(calls.indexOf(writes()[0])).toBeGreaterThan(calls.indexOf(starts[1]))
+    }
     calls = []
     expect(await automatic(a.id)).toBeNull()
     expect(sent(a.host).filter(isSyncStart)).toHaveLength(1)
   }
 
-  it.each(joins)('recovers while its own queued edit is checked (%s)', async (_name, join) => {
-    await refuseOnce(join, (a, _b, joinNow) => {
-      queue(a)
-      const original = credentials.getCredentialById
-      vi.spyOn(credentials, 'getCredentialById').mockImplementation((id) => {
-        if (id === a.credentialId) joinNow()
-        return original(id)
+  it.each(joins)(
+    'replays once when joined at the stopped idle transition (%s)',
+    async (_name, join) => {
+      let unsubscribe!: () => void
+      await refuseOnce(join, (_a, b, joinNow) => {
+        queue(b)
+        unsubscribe = useCalDAVSyncStore.subscribe((state) => {
+          if (state.status === 'idle') joinNow()
+        })
       })
-    })
-    expect(storage.getPendingChanges()).toHaveLength(0)
-  })
+      unsubscribe()
+      expect(storage.getPendingChanges()).toEqual([])
+    }
+  )
 
-  it.each(joins)('recovers during cleanup (%s)', async (_name, join) => {
-    await refuseOnce(join, (_a, b, joinNow) => {
-      queue(b)
-      const respondBefore = answer
-      answer = (call) => {
-        if (call.method === 'PUT') joinNow()
-        return respondBefore(call)
-      }
+  it.each(joins)('cancels a stopped retry on lock (%s)', async (_name, join) => {
+    const a = addAccount()
+    await mount()
+    await automatic(a.id)
+    queue(a)
+    const queued = storage.getPendingChanges()
+    calls = []
+    answer = (c) => (isHomeListing(c) ? 401 : undefined)
+    let joined: Promise<string | null> | undefined
+    const unsubscribe = useCalDAVSyncStore.subscribe((state) => {
+      if (state.status !== 'idle' || joined) return
+      joined = message(join(a.id))
+      lock()
     })
+    await inAct(async () => {
+      await startAutomatic([a.id])
+      expect(await joined).toContain('cancelled')
+    })
+    unsubscribe()
+    expect(sent(a.host).filter(isSyncStart)).toHaveLength(1)
+    expect(writes()).toEqual([])
+    expect(storage.getPendingChanges()).toEqual(queued)
   })
 
   it('recovers while the failure is being handled', async () => {
@@ -600,11 +799,24 @@ describe('an incomplete manual sync', () => {
     expect(await inAct(() => message(api.syncAccount(a.id)))).toContain('stays paused')
   })
 
-  it.each([401, 503])('still succeeds when polling was not paused (%i)', async (status) => {
+  it('reports a first manual 401 even when cached collections still yield data', async () => {
     const a = addAccount()
     await mount()
     await manual(a.id)
-    answer = (call) => (isHomeListing(call) ? status : undefined)
+    useCalendarStore.setState({ events: [] })
+    answer = (c) => (isHomeListing(c) ? 401 : undefined)
+    expect(await manual(a.id)).toContain('stays paused')
+    expect(titles()).toContain(a.host + '-event')
+    calls = []
+    expect(await automatic(a.id)).toContain('401')
+    expect(calls).toEqual([])
+  })
+
+  it('still succeeds on a transient listing failure when polling was not paused', async () => {
+    const a = addAccount()
+    await mount()
+    await manual(a.id)
+    answer = (call) => (isHomeListing(call) ? 503 : undefined)
     expect(await manual(a.id)).toBeNull()
   })
 })

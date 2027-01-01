@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import { clearState, seedAccount } from './fixtures/localstorage'
+import { clearState, seedAccount, STORAGE_KEYS } from './fixtures/localstorage'
 
 // Browser polling controls originally written by tmzhuang in PR #384.
 test.use({ timezoneId: 'UTC' })
@@ -62,6 +62,55 @@ test('a change made elsewhere appears without a manual sync', async ({ page, bas
   await page.clock.fastForward('05:05')
   await expect(grid(page).getByText('Lunch moved').first()).toBeVisible()
   await expect(grid(page).getByText('Lunch at noon')).toHaveCount(0)
+})
+
+test('polling fetches changes and leaves queued writes for manual sync', async ({
+  page,
+  baseURL,
+}) => {
+  await open(page, baseURL!)
+  await page.waitForLoadState('networkidle')
+  await put(page, baseURL!, 'Moved remotely')
+  // Add the intent during the fetch, after the independent retry tick.
+  const path = '/mock-caldav-b' + collection + 'queued-delete.ics'
+  const queued = () => page.evaluate(() => localStorage.getItem('calino_pending_changes'))
+  let snapshot: string | null = null
+  let deletes = 0
+  await page.route('**/mock-caldav-b/dav/**', async (route) => {
+    const method = route.request().method()
+    if (method === 'DELETE') deletes++
+    if (method === 'REPORT' && !snapshot) {
+      snapshot = await page.evaluate(
+        ({ key, href }) => {
+          const calendar = JSON.parse(localStorage.getItem(key)!)[0]
+          const queue = JSON.stringify([
+            {
+              id: 'queued-delete',
+              eventId: 'gone',
+              calendarId: calendar.id,
+              type: 'delete-href',
+              data: JSON.stringify({ href, etag: '', memberIds: ['gone'] }),
+              timestamp: new Date().toISOString(),
+              retryCount: 0,
+            },
+          ])
+          localStorage.setItem('calino_pending_changes', queue)
+          return queue
+        },
+        { key: STORAGE_KEYS.caldavCalendars, href: baseURL + path }
+      )
+    }
+    await route.continue()
+  })
+  await page.clock.fastForward('05:05')
+  await expect(grid(page).getByText('Moved remotely').first()).toBeVisible()
+  await page.waitForLoadState('networkidle')
+  expect(snapshot).toBeTruthy()
+  expect(await queued()).toBe(snapshot)
+  expect(deletes).toBe(0)
+  await page.locator('[data-component="sync-all-calendars"]').click()
+  await expect.poll(queued).toBe('[]')
+  expect(deletes).toBe(1)
 })
 
 test('the setting survives a reload and can turn automatic sync off', async ({ page, baseURL }) => {

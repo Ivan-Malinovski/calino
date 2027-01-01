@@ -136,14 +136,17 @@ export class JmapCalendarBackend implements CalendarBackend {
   private async callSet(
     method: string,
     args: JsonObject,
-    scheduling: boolean
+    scheduling: boolean,
+    beforeWrite?: () => void
   ): Promise<JsonObject> {
+    beforeWrite?.()
     if (!scheduling || this.schedulingArgRejected) return this.call(method, args)
     try {
       return await this.call(method, { ...args, sendSchedulingMessages: true })
     } catch (error) {
       if (!(error instanceof JmapError) || !error.type?.endsWith('invalidArguments')) throw error
       this.schedulingArgRejected = true
+      beforeWrite?.()
       return this.call(method, args)
     }
   }
@@ -152,12 +155,13 @@ export class JmapCalendarBackend implements CalendarBackend {
     operation: 'create' | 'update' | 'destroy',
     id: string,
     value?: JsonObject,
-    scheduling = false
+    scheduling = false,
+    beforeWrite?: () => void
   ): Promise<JsonObject> {
     const args: JsonObject =
       operation === 'destroy' ? { destroy: [id] } : { [operation]: { [id]: value! } }
     if (type === 'Calendar' && operation === 'destroy') args.onDestroyRemoveEvents = true
-    const result = await this.callSet(`${type}/set`, args, scheduling)
+    const result = await this.callSet(`${type}/set`, args, scheduling, beforeWrite)
     const failureMap =
       result[{ create: 'notCreated', update: 'notUpdated', destroy: 'notDestroyed' }[operation]]
     const failure = isJsonObject(failureMap) ? failureMap[id] : undefined
@@ -319,7 +323,12 @@ export class JmapCalendarBackend implements CalendarBackend {
       })
     return event
   }
-  async createEvent(calendarUrl: string, iCalString: string, filename: string) {
+  async createEvent(
+    calendarUrl: string,
+    iCalString: string,
+    filename: string,
+    beforeWrite?: () => void
+  ) {
     void filename // JMAP assigns the id; the DAV filename has no wire equivalent.
     const { calendarId } = this.parseUrl(calendarUrl)
     const event = this.convert(iCalString)
@@ -328,7 +337,8 @@ export class JmapCalendarBackend implements CalendarBackend {
       'create',
       'event',
       { ...event, calendarIds: { [calendarId]: true } },
-      hasParticipants(event)
+      hasParticipants(event),
+      beforeWrite
     )
     const created = isJsonObject(result.created) ? result.created.event : undefined
     const id = isJsonObject(created) ? string(created.id) : string(undefined)
@@ -342,7 +352,13 @@ export class JmapCalendarBackend implements CalendarBackend {
       body: 'ETag mismatch',
     })
   }
-  async updateEvent(calendarUrl: string, eventUrl: string, iCalString: string, etag: string) {
+  async updateEvent(
+    calendarUrl: string,
+    eventUrl: string,
+    iCalString: string,
+    etag: string,
+    beforeWrite?: () => void
+  ) {
     const target = this.parseUrl(calendarUrl)
     const source = this.parseUrl(eventUrl, true)
     const [previous] = await this.events([source.eventId])
@@ -364,11 +380,11 @@ export class JmapCalendarBackend implements CalendarBackend {
       Object.keys(patch).some((key) => key !== 'calendarIds' && !key.startsWith('calendarIds/')) &&
       (hasParticipants(previous) || hasParticipants(next))
     if (Object.keys(patch).length)
-      await this.set('CalendarEvent', 'update', source.eventId, patch, scheduling)
+      await this.set('CalendarEvent', 'update', source.eventId, patch, scheduling, beforeWrite)
     const url = this.calendarUrl(target.calendarId) + encodeURIComponent(source.eventId)
     return { url, etag: await this.fetchEtag(url) }
   }
-  async deleteEvent(eventUrl: string, etag: string): Promise<void> {
+  async deleteEvent(eventUrl: string, etag: string, beforeWrite?: () => void): Promise<void> {
     const { calendarId, eventId } = this.parseUrl(eventUrl, true)
     const [previous] = await this.events([eventId])
     // A stale source href after an atomic move is already gone from that collection.
@@ -376,10 +392,25 @@ export class JmapCalendarBackend implements CalendarBackend {
     if (etag && eventEtag(previous) !== etag) this.conflict()
     const calendars = isJsonObject(previous.calendarIds) ? previous.calendarIds : {}
     if (Object.entries(calendars).some(([id, member]) => id !== calendarId && member === true)) {
-      await this.set('CalendarEvent', 'update', eventId, {
-        [`calendarIds/${calendarId.replace(/~/g, '~0').replace(/\//g, '~1')}`]: null,
-      })
-    } else await this.set('CalendarEvent', 'destroy', eventId, undefined, hasParticipants(previous))
+      await this.set(
+        'CalendarEvent',
+        'update',
+        eventId,
+        {
+          [`calendarIds/${calendarId.replace(/~/g, '~0').replace(/\//g, '~1')}`]: null,
+        },
+        false,
+        beforeWrite
+      )
+    } else
+      await this.set(
+        'CalendarEvent',
+        'destroy',
+        eventId,
+        undefined,
+        hasParticipants(previous),
+        beforeWrite
+      )
   }
   async createCalendar(options: CreateCalendarOptions): Promise<CalDAVCalendar> {
     if (options.components?.some((component) => component !== 'VEVENT'))

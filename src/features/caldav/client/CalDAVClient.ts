@@ -363,6 +363,7 @@ export class CalDAVClient implements CalendarBackend {
   private signIn: string
   // Set when a request was answered with 401 while connecting.
   private refusedWhileConnecting = false
+  private inconclusiveProbe = false
 
   constructor(serverUrl: string, credentials: CalDAVCredentials, proxyUrl: string | null = null) {
     validateCustomHeaders(credentials.customHeaders ?? {}, proxyUrl)
@@ -389,33 +390,37 @@ export class CalDAVClient implements CalendarBackend {
         init.body.includes(':calendar-home-set')
       ) {
         this.refusedWhileConnecting = false
+        this.inconclusiveProbe = false
       }
-      const response = await send(input, init)
+      const url = input instanceof Request ? input.url : String(input)
+      const probe = !this.client && !new URL(url).pathname.startsWith('/.well-known/')
+      const response = await send(input, init).catch((error: unknown) => {
+        if (probe) this.inconclusiveProbe = true
+        throw error
+      })
+      // Some callers swallow the status. Count only definitive refusals.
       if (response.status === 401) {
-        this.noteRefusal(input instanceof Request ? input.url : String(input))
+        if (this.client) noteRejection(this.signIn)
+        else if (probe) this.refusedWhileConnecting = true
+      } else if (probe && ![404, 405, 410].includes(response.status)) {
+        // A missing route gives no alternative. A transient failure leaves
+        // open the possibility that this endpoint accepts the credentials.
+        this.inconclusiveProbe = true
       }
       return response
     }
     this.proxyFetch = this.transport
   }
 
-  /** Record a 401 here, because several callers swallow it or drop its status. */
-  private noteRefusal(url: string): void {
-    if (this.client) {
-      noteRejection(this.signIn)
-    } else if (!new URL(url).pathname.startsWith('/.well-known/')) {
-      this.refusedWhileConnecting = true
-    }
-  }
-
   async connect(): Promise<void> {
     this.refusedWhileConnecting = false
+    this.inconclusiveProbe = false
     try {
       await this.openClient()
     } catch (error) {
       // tsdav tries several URLs to find the principal. A 401 from one of them
       // says nothing about the sign-in when another one accepts it.
-      if (this.refusedWhileConnecting) noteRejection(this.signIn)
+      if (this.refusedWhileConnecting && !this.inconclusiveProbe) noteRejection(this.signIn)
       throw error
     }
   }
@@ -796,7 +801,8 @@ export class CalDAVClient implements CalendarBackend {
   async createEvent(
     calendarUrl: string,
     iCalString: string,
-    filename: string
+    filename: string,
+    beforeWrite?: () => void
   ): Promise<WrittenEvent> {
     if (!navigator.onLine) {
       throw new Error('No network connection. Please check your internet connection.')
@@ -813,6 +819,7 @@ export class CalDAVClient implements CalendarBackend {
     // #110, "Failed to sync deletion. It will be retried."
     const eventUrl = new URL(filename, calendar.url).href
 
+    beforeWrite?.()
     const result = await client.createCalendarObject({
       calendar,
       filename,
@@ -938,7 +945,8 @@ export class CalDAVClient implements CalendarBackend {
     calendarUrl: string,
     eventUrl: string,
     iCalString: string,
-    etag: string
+    etag: string,
+    beforeWrite?: () => void
   ): Promise<WrittenEvent> {
     if (!navigator.onLine) {
       throw new Error('No network connection. Please check your internet connection.')
@@ -946,6 +954,7 @@ export class CalDAVClient implements CalendarBackend {
     const client = this.getClient()
     await this.findCalendarByUrl(calendarUrl)
 
+    beforeWrite?.()
     const result = await client.updateCalendarObject({
       calendarObject: { url: eventUrl, etag, data: iCalString },
     })
@@ -954,12 +963,13 @@ export class CalDAVClient implements CalendarBackend {
     return this.writtenEvent(calendarUrl, eventUrl, result.headers?.get('etag'))
   }
 
-  async deleteEvent(eventUrl: string, etag: string): Promise<void> {
+  async deleteEvent(eventUrl: string, etag: string, beforeWrite?: () => void): Promise<void> {
     if (!navigator.onLine) {
       throw new Error('No network connection. Please check your internet connection.')
     }
     const client = this.getClient()
 
+    beforeWrite?.()
     const response = await client.deleteCalendarObject({
       calendarObject: { url: eventUrl, etag },
     })

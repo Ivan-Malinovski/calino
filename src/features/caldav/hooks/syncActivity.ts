@@ -6,14 +6,15 @@
  * starting a second run. An entry lasts until the settings pull and the queue
  * replay at the end of a sync have settled, which is after the UI turns idle.
  */
-export const inFlightSyncs = new Map<string, Promise<void>>()
+export interface AccountRun {
+  manual: boolean
+  fetchOnly: boolean
+  done: Promise<void>
+}
 
-/**
- * The one replay of queued edits that can run at a time. `independent` is set
- * when a caller other than an automatic sync asks for a replay meanwhile. The
- * running replay then finishes the queue on that caller's behalf.
- */
-export const replay = { running: false, independent: false }
+export const inFlightSyncs = new Map<string, AccountRun>()
+
+export const replay = { running: false }
 
 /** Whether any account sync or queue replay still has work to settle. */
 export function hasSyncInFlight(): boolean {

@@ -70,15 +70,21 @@ export interface CalendarBackend {
     calendarUrl: string,
     href: string
   ): Promise<{ etag: string; data: string } | null>
-  createEvent(calendarUrl: string, iCalString: string, filename: string): Promise<WrittenEvent>
+  createEvent(
+    calendarUrl: string,
+    iCalString: string,
+    filename: string,
+    beforeWrite?: () => void
+  ): Promise<WrittenEvent>
   fetchEtag(eventUrl: string): Promise<string>
   updateEvent(
     calendarUrl: string,
     eventUrl: string,
     iCalString: string,
-    etag: string
+    etag: string,
+    beforeWrite?: () => void
   ): Promise<WrittenEvent>
-  deleteEvent(eventUrl: string, etag: string): Promise<void>
+  deleteEvent(eventUrl: string, etag: string, beforeWrite?: () => void): Promise<void>
   createCalendar(options: CreateCalendarOptions): Promise<CalDAVCalendar>
   updateCalendar(calendarUrl: string, options: UpdateCalendarOptions): Promise<void>
   deleteCalendar(calendarUrl: string): Promise<void>

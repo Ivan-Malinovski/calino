@@ -80,7 +80,10 @@ export class SyncEngine {
   private client: CalendarBackend
   private calendarId: string
 
-  constructor(client: CalendarBackend, calendarId: string) {
+  private readonly writeChecks: [beforeWrite?: () => void]
+
+  constructor(client: CalendarBackend, calendarId: string, ...checks: [beforeWrite?: () => void]) {
+    this.writeChecks = checks
     this.client = client
     this.calendarId = calendarId
   }
@@ -200,7 +203,12 @@ export class SyncEngine {
     const iCalString = serializeEvent(enriched)
     const filename = eventResourceFilename(event.id)
 
-    const written = await this.client.createEvent(calendar.url, iCalString, filename)
+    const written = await this.client.createEvent(
+      calendar.url,
+      iCalString,
+      filename,
+      ...this.writeChecks
+    )
     await this.rememberRawIcs(written, iCalString)
     return written
   }
@@ -332,13 +340,13 @@ export class SyncEngine {
       throw new Error('Could not patch the stored calendar object')
     }
     const ics = patched ?? (events.length > 1 ? eventsToICAL(events) : serializeEvent(events[0]))
-    const written = await this.client.updateEvent(calendarUrl, href, ics, etag)
+    const written = await this.client.updateEvent(calendarUrl, href, ics, etag, ...this.writeChecks)
     await this.rememberRawIcs(written, ics, href)
     return written
   }
 
   async deleteEvent(eventUrl: string, etag: string): Promise<void> {
-    await this.client.deleteEvent(eventUrl, etag)
+    await this.client.deleteEvent(eventUrl, etag, ...this.writeChecks)
     // Centralised here rather than at the (four) call sites, so no delete path
     // can leave the original behind as an orphan.
     await deleteRawIcs(eventUrl).catch(() => {})

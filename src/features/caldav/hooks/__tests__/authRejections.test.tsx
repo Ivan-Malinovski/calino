@@ -492,6 +492,20 @@ describe('a server whose stored address refuses the sign-in', () => {
   const isHomeSet = (call: Call): boolean =>
     call.path === '/people/me/' && call.body.includes('calendar-home-set')
 
+  it.each([
+    [401, 503],
+    [503, 401],
+  ])('retries mixed principal results %i and %i', async (first, second) => {
+    const { id, host } = await fallback()
+    answer = (call) => (call.path === '/dav/' ? first : call.path === '/' ? second : undefined)
+    expect(await automatic(id)).not.toBeNull()
+    expect(sent(host).map((call) => call.path)).toEqual(expect.arrayContaining(['/dav/', '/']))
+    calls = []
+    answer = () => undefined
+    expect(await automatic(id)).toBeNull()
+    expect(sent(host).some(isHomeListing)).toBe(true)
+  })
+
   it('syncs automatically when another address names the principal', async () => {
     const { id, host } = await fallback()
     answer = (call) => (call.path === '/dav/' ? 401 : undefined)
