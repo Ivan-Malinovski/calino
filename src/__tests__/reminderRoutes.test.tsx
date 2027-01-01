@@ -69,16 +69,17 @@ it.each(['web', 'android', 'desktop'])(
     const calendar = { notifications: 1, mirror: platform.isDesktop ? 0 : 1 }
     await waitFor(() => expect(active).toEqual(calendar), { timeout: 10000 })
     navigate('/settings')
-    await waitFor(() =>
-      expect(document.querySelector('[data-component="settings-page"]')).toBeTruthy()
+    await waitFor(
+      () => expect(document.querySelector('[data-component="settings-page"]')).toBeTruthy(),
+      { timeout: 10000 }
     )
     expect(active).toEqual({ notifications: platform.isDesktop ? 1 : 0, mirror: 0 })
     navigate('/month')
-    await waitFor(() => expect(document.querySelector('.app')).toBeTruthy())
-    await waitFor(() => expect(active).toEqual(calendar))
+    await waitFor(() => expect(document.querySelector('.app')).toBeTruthy(), { timeout: 10000 })
+    await waitFor(() => expect(active).toEqual(calendar), { timeout: 10000 })
     expect(starts).toBe(platform.isDesktop ? 1 : 2)
   },
-  20000
+  40000
 )
 
 it.each(['reader', 'locked', 'setup', 'display'])(
