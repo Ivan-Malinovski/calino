@@ -16,6 +16,9 @@ crate-type = ["staticlib", "cdylib", "rlib"]
 [build-dependencies]
 tauri-build = { version = "2.8.0", features = [] }
 
+[features]
+experimental-webdav-push = []
+
 [dependencies]
 reqwest = { version = "0.12", default-features = false, features = ["rustls-tls"] }
 tokio = { version = "1", features = ["sync", "macros", "time"] }

@@ -1,3 +1,4 @@
+import { useDesktopPush } from '@/features/desktop/push/useDesktopPush'
 import { useEffect, useEffectEvent, type ReactNode, type JSX } from 'react'
 import { isDesktop } from '@/features/desktop/tauri'
 import { useConfigStore } from '@/store/configStore'
@@ -98,6 +99,7 @@ export function CalDAVProvider({
   const writer = useTabWriter()
   // DisplayAgenda owns its own provisioning, feed and calendar retry cycle.
   useDesktopRefresh(isDesktop && writer && !display, caldav)
+  useDesktopPush(isDesktop && writer && !display, caldav)
   const refresh = useEffectEvent(async () => {
     if (caldav.syncState.status === 'syncing') return
     try {

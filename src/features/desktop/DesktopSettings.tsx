@@ -1,3 +1,4 @@
+import { PushSettings } from './push/PushSettings'
 import { useSettingsStore } from '@/store/settingsStore'
 import { deferEdit } from '@/lib/tabSession'
 import { normalizeRefresh, refreshMinutes } from './refresh'
@@ -186,6 +187,7 @@ export function DesktopSettings(): JSX.Element | null {
     <>
       <Startup />
       <BackgroundRefresh />
+      <PushSettings />
       <Effects />
     </>
   )

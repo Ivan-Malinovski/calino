@@ -47,3 +47,28 @@ it('fails closed outside Tauri', async () => {
   ).rejects.toThrow()
   expect(invoke).not.toHaveBeenCalled()
 })
+
+it('repeats an early stop with the same id and cancels retries on acknowledgement', async () => {
+  vi.useFakeTimers()
+  try {
+    vi.stubGlobal('__TAURI__', { core: { Channel: class {} } })
+    let finish!: () => void
+    invoke.mockImplementation(async (cmd: string) => {
+      if (cmd === 'ntfy_stream')
+        return new Promise<void>((resolve) => {
+          finish = resolve
+        })
+      if (invoke.mock.calls.length === 3) finish()
+    })
+    const controller = new AbortController()
+    const stream = listen('https://notify.invalid/up0123456789_-', controller.signal, vi.fn())
+    controller.abort()
+    await vi.advanceTimersByTimeAsync(5000)
+    await stream
+    expect(invoke.mock.calls.slice(1)).toEqual(
+      Array(2).fill(['stop_ntfy', { id: invoke.mock.calls[0][1].id }])
+    )
+  } finally {
+    vi.useRealTimers()
+  }
+})

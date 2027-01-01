@@ -15,7 +15,13 @@ export interface Target {
 export function eligible(account: CalDAVAccount, calendars: CalDAVCalendar[]) {
   if (account.protocol === 'jmap' || account.proxyUrl) return []
   return selectedCollections(calendars, account.collections?.calendars).filter((cal) => {
-    if (cal.accountId !== account.id || cal.isSubscribed) return false
+    if (
+      cal.accountId !== account.id ||
+      cal.isSubscribed ||
+      cal.name === 'Calino Settings' ||
+      cal.url.includes('calino-settings')
+    )
+      return false
     try {
       const server = new URL(account.serverUrl)
       const url = new URL(cal.url)
@@ -23,6 +29,8 @@ export function eligible(account: CalDAVAccount, calendars: CalDAVCalendar[]) {
         server.protocol === 'https:' &&
         !server.username &&
         !server.password &&
+        !server.search &&
+        !server.hash &&
         url.origin === server.origin &&
         !url.username &&
         !url.password &&
@@ -92,7 +100,8 @@ export function davRegistration(
     throw new Error('Unsupported account')
   const authorization = basicAuthHeader(credential.username, credential.password)
   const { collection } = target
-  let location: string | undefined
+  const locations = new Set<string>()
+  let uncertain = false
   async function request(method: string, url: string, body?: string) {
     if (method !== 'DELETE' && !active()) throw new Error('Inactive subscription')
     const options = {
@@ -109,6 +118,7 @@ export function davRegistration(
     }
     const response = await fetch(url, options)
     if (method !== 'PROPFIND' || response.status !== 207) await response.body?.cancel()
+    if (method === 'DELETE' && [404, 410].includes(response.status)) return response
     if (!response.ok || response.redirected) throw new Error('DAV request failed')
     return response
   }
@@ -128,20 +138,39 @@ export function davRegistration(
     },
     async register(endpoint: string, receiver: Receiver) {
       const requested = Date.now() + 3600000
+      // A lost POST response may still have created a registration.
+      uncertain = true
       const result = await request(
         'POST',
         collection,
         registrationBody(endpoint, receiver, requested)
       )
       if (![201, 204].includes(result.status)) throw new Error('Registration failed')
-      location = registrationUrl(collection, result.headers.get('Location') ?? '')
+      const location = registrationUrl(collection, result.headers.get('Location') ?? '')
+      locations.add(location)
+      uncertain = false
       const expires = Date.parse(result.headers.get('Expires') ?? '')
-      if (!Number.isFinite(expires) || expires < Date.now() + 60000)
+      if (!Number.isFinite(expires) || expires < Date.now() + 60000 || expires > requested + 60000)
         throw new Error('Invalid expiration')
+      // Some servers allocate a new resource on renewal.
+      for (const previous of locations) {
+        if (previous !== location) {
+          if (!active()) throw new Error('Inactive subscription')
+          await request('DELETE', previous)
+          locations.delete(previous)
+        }
+      }
       return Math.min(requested, expires)
     },
     async remove() {
-      if (location) await request('DELETE', registrationUrl(collection, location))
+      const results = await Promise.allSettled(
+        [...locations].map(async (url) => {
+          await request('DELETE', url)
+          locations.delete(url)
+        })
+      )
+      if (uncertain || results.some((result) => result.status === 'rejected'))
+        throw new Error('Cleanup incomplete')
     },
   }
 }

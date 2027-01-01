@@ -43,6 +43,7 @@ pub fn run() {
         .plugin(shim)
         .invoke_handler(tauri::generate_handler![
             effects::set_window_effects,
+            push::push_available,
             push::ntfy_stream,
             push::stop_ntfy,
             startup::startup_mode,

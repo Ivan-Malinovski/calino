@@ -72,6 +72,18 @@ function https(value: string) {
   return url
 }
 
+export function validOrigin(origin: string, serverUrl: string) {
+  try {
+    const url = https(origin)
+    return (
+      (origin === url.origin || origin === url.origin + '/') &&
+      url.origin !== new URL(serverUrl).origin
+    )
+  } catch {
+    return false
+  }
+}
+
 export function createEndpoint(origin: string) {
   const url = https(origin)
   requireValid(origin === url.origin || origin === url.origin + '/')

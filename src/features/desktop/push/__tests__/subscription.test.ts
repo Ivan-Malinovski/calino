@@ -1,3 +1,4 @@
+import { encrypt, ns, props } from './sender'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { subscribeDesktop } from '../subscription'
 import { invalidations } from '../session'
@@ -13,7 +14,7 @@ const state = vi.hoisted(() => ({
   listen: vi.fn(),
   credential: vi.fn(),
 }))
-vi.mock('../../tauri', () => ({ isDesktop: true }))
+vi.mock('../../tauri', () => ({ isDesktop: true, invoke: async () => true }))
 vi.mock('../stream', () => ({ listen: state.listen }))
 vi.mock('@/features/caldav/hooks/useCalDAV', () => ({ currentAccountSync: state.snapshot }))
 vi.mock('@/features/caldav/client/credentials', () => ({ getCredentialById: state.credential }))
@@ -37,12 +38,6 @@ const target = {
   serverUrl: 'https://dav.invalid/dav/',
   collection: 'https://dav.invalid/dav/work/',
 }
-const ns = 'https://bitfire.at/webdav-push'
-const props = `<multistatus xmlns="DAV:" xmlns:p="${ns}"><response>
-<href>/dav/work/</href><propstat><prop>
-<p:topic>events</p:topic><p:transports><p:web-push/></p:transports>
-<p:supported-triggers><p:content-update><depth>1</depth></p:content-update></p:supported-triggers>
-</prop><status>HTTP/1.1 200 OK</status></propstat></response></multistatus>`
 const requests = vi.fn(async (_url: string, options: RequestInit) => {
   switch (options.method) {
     case 'OPTIONS':
@@ -188,8 +183,10 @@ it('will not delete a hostile Location', async () => {
     .mockImplementationOnce(async () => new Response(props, { status: 207 }))
     .mockImplementationOnce(async () => registered('https://evil.invalid/push_subscription/other'))
   const stop = begin()
-  await vi.waitFor(() => expect(status).toHaveBeenCalledWith('retrying'))
+  await vi.waitFor(() => expect(status).toHaveBeenCalledWith('failed'))
+  await vi.advanceTimersByTimeAsync(120000)
   await stop()
+  expect(status).toHaveBeenLastCalledWith('cleanupFailed')
   expect(methods()).toEqual(['OPTIONS', 'PROPFIND', 'POST'])
 })
 
@@ -217,34 +214,6 @@ it('debounces bursts and retains one invalidation during a slow sync', async () 
   await vi.advanceTimersByTimeAsync(800)
   expect(sync).toHaveBeenCalledTimes(2)
 })
-
-// A synthetic RustiCal sender using Node's synchronous crypto API independently
-// of the WebCrypto receiver. Only read the public registration wire format.
-function encrypt(xml: string, registration: string) {
-  const { createECDH, hkdfSync, randomBytes, createCipheriv } =
-    globalThis.process.getBuiltinModule('node:crypto')
-  const { Buffer } = globalThis.process.getBuiltinModule('node:buffer')
-  const doc = new DOMParser().parseFromString(registration, 'application/xml')
-  const read = (name: string) =>
-    Buffer.from(doc.getElementsByTagNameNS(ns, name)[0].textContent!, 'base64url')
-  const peer = read('subscription-public-key')
-  const sender = createECDH('prime256v1')
-  const pub = sender.generateKeys()
-  const info = Buffer.concat([Buffer.from('WebPush: info\0'), peer, pub])
-  const ikm = hkdfSync('sha256', sender.computeSecret(peer), read('auth-secret'), info, 32)
-  const salt = randomBytes(16)
-  const key = hkdfSync('sha256', ikm, salt, 'Content-Encoding: aes128gcm\0', 16)
-  const iv = hkdfSync('sha256', ikm, salt, 'Content-Encoding: nonce\0', 12)
-  const cipher = createCipheriv('aes-128-gcm', Buffer.from(key), Buffer.from(iv))
-  return Buffer.concat([
-    salt,
-    Buffer.from([0, 0, 16, 0, 65]),
-    pub,
-    cipher.update(xml + '\x02\0\0'),
-    cipher.final(),
-    cipher.getAuthTag(),
-  ]).toString('base64')
-}
 
 it('authenticates active messages and schedules a fresh account read after an existing poll', async () => {
   const stop = begin()
@@ -335,4 +304,84 @@ it('waits for a late POST before deleting on disable and never renews it', async
   await vi.advanceTimersByTimeAsync(3600000)
   expect(methods()).toEqual(['OPTIONS', 'PROPFIND', 'POST', 'DELETE'])
   expect(status).not.toHaveBeenCalledWith('listening')
+})
+
+it('reports failed removal without leaking errors or renewing', async () => {
+  const stop = begin()
+  await vi.waitFor(() => expect(status).toHaveBeenLastCalledWith('listening'))
+  requests.mockRejectedValueOnce(new Error('secret Location'))
+  await stop()
+  expect(status).toHaveBeenLastCalledWith('cleanupFailed')
+  expect(JSON.stringify(status.mock.calls)).not.toContain('secret')
+  await vi.advanceTimersByTimeAsync(3600000)
+  expect(methods()).toEqual(['OPTIONS', 'PROPFIND', 'POST', 'DELETE'])
+})
+
+it.each([0, 86400000])(
+  'rejects invalid registration lifetime %i and removes the resource',
+  async (ms) => {
+    requests
+      .mockResolvedValueOnce(new Response(null, { headers: { DAV: 'webdav-push' } }))
+      .mockResolvedValueOnce(new Response(props, { status: 207 }))
+      .mockResolvedValueOnce(
+        new Response(null, {
+          status: 201,
+          headers: {
+            Location: '/push_subscription/test',
+            Expires: new Date(Date.now() + ms).toUTCString(),
+          },
+        })
+      )
+    const stop = begin()
+    await vi.waitFor(() => expect(status).toHaveBeenLastCalledWith('failed'))
+    await vi.advanceTimersByTimeAsync(600000)
+    await stop()
+    expect(methods()).toEqual(['OPTIONS', 'PROPFIND', 'POST', 'DELETE'])
+    expect(status).not.toHaveBeenCalledWith('listening')
+  }
+)
+
+it('removes the previous registration on rotation and the new one on stop', async () => {
+  const stop = begin()
+  await vi.waitFor(() => expect(status).toHaveBeenLastCalledWith('listening'))
+  requests.mockImplementationOnce(async () => registered('/push_subscription/next'))
+  await vi.advanceTimersByTimeAsync(240000)
+  expect(requests.mock.calls.at(-1)?.[0]).toBe('https://dav.invalid/push_subscription/opaque')
+  await stop()
+  expect(requests.mock.calls.at(-1)?.[0]).toBe('https://dav.invalid/push_subscription/next')
+  expect(methods()).toEqual(['OPTIONS', 'PROPFIND', 'POST', 'POST', 'DELETE', 'DELETE'])
+})
+
+it('stops without a second request if the DAV origin changes during discovery', async () => {
+  requests.mockImplementationOnce(async () => {
+    state.account = { ...state.account!, serverUrl: 'https://replacement.invalid' }
+    return new Response(null, { headers: { DAV: 'webdav-push' } })
+  })
+  const stop = begin()
+  await vi.waitFor(() => expect(methods()).toEqual(['OPTIONS']))
+  await stop()
+  expect(state.listen).not.toHaveBeenCalled()
+  expect(methods()).toEqual(['OPTIONS'])
+})
+
+it('coalesces repeated hints while waiting for an existing account poll', async () => {
+  let finish!: () => void
+  state.running = new Promise((resolve) => {
+    finish = resolve
+  })
+  const notify = invalidations(
+    () => state.writer,
+    sync,
+    () => state.running
+  )
+  notify()
+  await vi.advanceTimersByTimeAsync(800)
+  notify()
+  notify()
+  await vi.advanceTimersByTimeAsync(2000)
+  expect(sync).not.toHaveBeenCalled()
+  state.running = undefined
+  finish()
+  await vi.advanceTimersByTimeAsync(2000)
+  expect(sync).toHaveBeenCalledTimes(1)
 })

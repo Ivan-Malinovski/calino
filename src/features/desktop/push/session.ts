@@ -12,11 +12,16 @@ interface Options {
   listen: Listen
   status: (value: Status) => void
   sync: () => Promise<void>
+  inFlight: () => Promise<void> | undefined
 }
 
 // Share a single pending bit across a burst, including messages arriving
 // while an earlier push sync is still reading the account.
-export function invalidations(active: () => boolean, sync: () => Promise<void>) {
+export function invalidations(
+  active: () => boolean,
+  sync: () => Promise<void>,
+  inFlight?: Options['inFlight']
+) {
   let pending = false
   let running = false
   let timer: number | undefined
@@ -28,9 +33,18 @@ export function invalidations(active: () => boolean, sync: () => Promise<void>) 
       timer = undefined
       if (!active()) return
       running = true
-      pending = false
       try {
-        await sync()
+        // A poll may already be reading this account. Consume every hint
+        // received while waiting for it with one fresh read.
+        while (active()) {
+          const existing = inFlight?.()
+          if (!existing) {
+            pending = false
+            await sync()
+            break
+          }
+          await Promise.allSettled([existing])
+        }
       } catch {
         /* Normal sync reports errors. */
       } finally {
@@ -46,7 +60,7 @@ export function startSession(options: Options) {
   const { origin, dav, listen, status, sync } = options
   const stop = new AbortController()
   const active = () => !stop.signal.aborted && options.active()
-  const notify = invalidations(active, sync)
+  const notify = invalidations(active, sync, options.inFlight)
   let renewal: number | undefined
   let retry: number | undefined
   let registering: Promise<void> | undefined
@@ -55,6 +69,7 @@ export function startSession(options: Options) {
   let connected = false
   let failures = 0
   let stream: AbortController | undefined
+  let listening: Promise<void> | undefined
   async function begin() {
     const endpoint = createEndpoint(origin)
     const providerTopic = new URL(endpoint).pathname.slice(1)
@@ -76,8 +91,14 @@ export function startSession(options: Options) {
         })
         .catch(() => {
           if (!active()) return
-          status('retrying')
-          renewal = window.setTimeout(register, 30000)
+          // A failed POST may have succeeded remotely. Never blindly repeat it.
+          stop.abort()
+          stream?.abort()
+          window.clearTimeout(retry)
+          status('failed')
+          // Rejecting a lifetime or renewal must not leave a known resource
+          // behind until the user gets back to Settings. Stop retries cleanup.
+          return dav.remove().catch(() => {})
         })
         .finally(() => {
           registering = undefined
@@ -126,11 +147,16 @@ export function startSession(options: Options) {
         connected = false
         if (active()) {
           status('retrying')
-          retry = window.setTimeout(connect, Math.min(60000, 1000 * 2 ** Math.min(failures++, 6)))
+          retry = window.setTimeout(
+            () => {
+              listening = connect()
+            },
+            Math.min(60000, 1000 * 2 ** Math.min(failures++, 6))
+          )
         }
       }
     }
-    void connect()
+    listening = connect()
   }
   const startup = begin().catch(() => {
     if (active()) status('failed')
@@ -141,7 +167,20 @@ export function startSession(options: Options) {
     window.clearTimeout(renewal)
     window.clearTimeout(retry)
     await startup
-    await registering
-    await dav.remove()
+    // A missing native acknowledgement must not prevent DAV cleanup or lock.
+    let timeout: number | undefined
+    const closed = Promise.race([
+      Promise.resolve(listening).then(() => true),
+      new Promise<boolean>((resolve) => {
+        timeout = window.setTimeout(() => resolve(false), 3000)
+      }),
+    ])
+    try {
+      await registering
+      await dav.remove()
+      if (!(await closed)) throw new Error('Stream did not close')
+    } finally {
+      window.clearTimeout(timeout)
+    }
   }
 }

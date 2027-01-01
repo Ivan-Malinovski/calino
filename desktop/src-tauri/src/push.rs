@@ -1,7 +1,7 @@
 //! One foreground ntfy stream. Never share the DAV HTTP plugin's cookie jar.
 use reqwest::{Client, Url, redirect::Policy};
 use std::{sync::Mutex, time::Duration};
-use tauri::{State, WebviewWindow, ipc::Channel};
+use tauri::{Manager, State, WebviewWindow, ipc::Channel};
 use tokio::sync::oneshot;
 
 #[derive(Default)]
@@ -89,14 +89,16 @@ async fn verify_provider(client: &Client, url: &Url) -> Result<(), ()> {
     Ok(())
 }
 
-async fn listen(url: Url, events: Channel<String>) -> Result<(), ()> {
-    let client = Client::builder()
+fn provider_client() -> reqwest::ClientBuilder {
+    Client::builder()
         .https_only(true)
+        .no_proxy()
         .redirect(Policy::none())
         .connect_timeout(Duration::from_secs(10))
         .read_timeout(Duration::from_secs(90))
-        .build()
-        .map_err(|_| ())?;
+}
+
+async fn listen(client: Client, url: Url, events: Channel<String>) -> Result<(), ()> {
     verify_provider(&client, &url).await?;
     let mut response = client
         .get(url)
@@ -133,6 +135,34 @@ async fn listen(url: Url, events: Channel<String>) -> Result<(), ()> {
     Err(())
 }
 
+// The main label alone survives navigation. Also check the current document,
+// in addition to Tauri's IPC caller-origin check.
+fn trusted(label: &str, url: &Url, dev: Option<&Url>) -> bool {
+    label == "main"
+        && url.username().is_empty()
+        && url.password().is_none()
+        && match dev {
+            Some(base) => url.origin() == base.origin(),
+            None => matches!(
+                (url.scheme(), url.host_str(), url.port()),
+                ("tauri", Some("localhost"), None) | ("http", Some("tauri.localhost"), None)
+            ),
+        }
+}
+
+#[tauri::command]
+pub async fn push_available(window: WebviewWindow) -> bool {
+    cfg!(feature = "experimental-webdav-push")
+        && window.url().is_ok_and(|url| {
+            let dev = if tauri::is_dev() {
+                window.config().build.dev_url.as_ref()
+            } else {
+                None
+            };
+            trusted(window.label(), &url, dev)
+        })
+}
+
 #[tauri::command]
 pub async fn ntfy_stream(
     window: WebviewWindow,
@@ -141,10 +171,11 @@ pub async fn ntfy_stream(
     endpoint: String,
     events: Channel<String>,
 ) -> Result<(), ()> {
-    if window.label() != "main" || id.len() > 64 {
+    if !push_available(window).await || id.len() > 64 {
         return Err(());
     }
     let url = stream_url(&endpoint)?;
+    let client = provider_client().build().map_err(|_| ())?;
     let (cancel, stop) = oneshot::channel();
     {
         let mut current = state.0.lock().map_err(|_| ())?;
@@ -155,7 +186,7 @@ pub async fn ntfy_stream(
     }
     let result = tokio::select! {
         _ = stop => Ok(()),
-        result = listen(url, events) => result,
+        result = listen(client, url, events) => result,
     };
     clear(&state, &id)?;
     result
@@ -170,8 +201,12 @@ fn clear(state: &Stream, id: &str) -> Result<(), ()> {
 }
 
 #[tauri::command]
-pub fn stop_ntfy(window: WebviewWindow, state: State<'_, Stream>, id: String) -> Result<(), ()> {
-    if window.label() != "main" {
+pub async fn stop_ntfy(
+    window: WebviewWindow,
+    state: State<'_, Stream>,
+    id: String,
+) -> Result<(), ()> {
+    if !push_available(window).await {
         return Err(());
     }
     clear(&state, &id)
@@ -180,6 +215,27 @@ pub fn stop_ntfy(window: WebviewWindow, state: State<'_, Stream>, id: String) ->
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn restricted_to_the_main_app_document() {
+        let local = Url::parse("tauri://localhost/month").unwrap();
+        assert!(trusted("main", &local, None));
+        assert!(!trusted("mini", &local, None));
+        for url in [
+            "data:text/html,test",
+            "blob:http://tauri.localhost/abc",
+            "about:blank",
+            "tauri://other/",
+            "http://tauri.localhost:8000/",
+            "https://evil.invalid/",
+            "http://localhost:5173/",
+        ] {
+            assert!(!trusted("main", &Url::parse(url).unwrap(), None));
+        }
+        let dev = Url::parse("http://localhost:5173").unwrap();
+        assert!(trusted("main", &dev, Some(&dev)));
+        assert!(!trusted("mini", &dev, Some(&dev)));
+    }
+
     #[test]
     fn only_opaque_https_topics() {
         let endpoint = "https://notify.invalid/up0123456789_-";
@@ -205,6 +261,44 @@ mod tests {
         assert_eq!(stop.try_recv(), Err(oneshot::error::TryRecvError::Empty));
         clear(&state, "current").unwrap();
         assert_eq!(stop.try_recv(), Err(oneshot::error::TryRecvError::Closed));
+    }
+
+    // Driven by desktop/scripts/test-push-https.mjs. Never use a real provider.
+    #[test]
+    #[ignore = "requires the isolated loopback HTTPS fixture"]
+    fn synthetic_https_stream() {
+        let port: u16 = std::env::var("CALINO_FIXTURE_PORT")
+            .unwrap()
+            .parse()
+            .unwrap();
+        let pem = std::env::var("CALINO_FIXTURE_PEM").unwrap();
+        let client = provider_client()
+            .tls_built_in_root_certs(false)
+            .add_root_certificate(reqwest::Certificate::from_pem(pem.as_bytes()).unwrap())
+            .build()
+            .unwrap();
+        let url = stream_url(&format!("https://127.0.0.1:{port}/up0123456789_-")).unwrap();
+        let (send, received) = std::sync::mpsc::channel();
+        let events = Channel::new(move |body| {
+            send.send(body.deserialize::<String>().unwrap()).unwrap();
+            Ok(())
+        });
+        tauri::async_runtime::block_on(async {
+            // The fixture ends the stream after two frames.
+            assert!(
+                tokio::time::timeout(Duration::from_secs(10), listen(client, url, events))
+                    .await
+                    .unwrap()
+                    .is_err()
+            );
+        });
+        assert_eq!(
+            received.try_iter().collect::<Vec<_>>(),
+            [
+                r#"{"event":"open","topic":"up0123456789_-"}"#,
+                r#"{"event":"keepalive","topic":"up0123456789_-"}"#,
+            ]
+        );
     }
 
     #[test]

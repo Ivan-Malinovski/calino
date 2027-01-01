@@ -1,3 +1,4 @@
+import { stopDesktopPush } from '@/features/desktop/push/control'
 import { hasSyncAccess } from './syncAccess'
 import { useProvisioning } from '@/hooks/useProvisioning'
 import {
@@ -1557,6 +1558,8 @@ export function useCalDAVInstance(): UseCalDAVReturn {
   )
 
   const removeAccount = useCallback(async (accountId: string): Promise<void> => {
+    const cleanup = stopDesktopPush(accountId)
+    if (cleanup) await cleanup
     // A late discovery response could otherwise restore deleted calendars.
     while (inFlightSyncs.has(accountId)) {
       await Promise.allSettled([inFlightSyncs.get(accountId)])
@@ -2388,6 +2391,20 @@ export function useCalDAVInstance(): UseCalDAVReturn {
             throw new Error(i18n.t('calendar:collections.busy'))
         }
         ensureIdle()
+        const cleanup = stopDesktopPush(accountId)
+        if (cleanup) {
+          await cleanup
+          const current = storage.getAccountById(accountId)
+          if (
+            !hasSyncAccess() ||
+            current?.credentialId !== account.credentialId ||
+            current.serverUrl !== account.serverUrl ||
+            current.username !== account.username ||
+            current.proxyUrl !== account.proxyUrl
+          )
+            throw new Error(i18n.t('calendar:collections.busy'))
+          ensureIdle()
+        }
         await updateCredential(account.credentialId, {
           serverUrl: resolvedUrl,
           username: updates.username,
