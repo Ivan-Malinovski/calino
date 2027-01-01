@@ -1143,6 +1143,11 @@ export function calendarEventToIcalComponent(
     vevent.removeAllProperties('description')
   }
 
+  // A precise GEO from the previous location would lie after an address edit.
+  // Preserve it on unrelated changes, clear only when LOCATION changes.
+  if (existing && (existing.getFirstPropertyValue('location') || '') !== (event.location || '')) {
+    vevent.removeAllProperties('geo')
+  }
   if (event.location) {
     vevent.updatePropertyWithValue('location', event.location)
   } else {

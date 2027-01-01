@@ -1,12 +1,23 @@
 import { describe, it, expect, beforeEach } from 'vitest'
 import { screen, fireEvent, waitFor } from '@testing-library/react'
-import { render } from '@/test/caldavRender'
+import { render as renderWithCalDAV } from '@/test/caldavRender'
+import { cloneElement, type ReactElement, type ComponentProps } from 'react'
 import { format, parseISO } from 'date-fns'
 import { EventPreviewPopup } from '../components/EventPreviewPopup'
 import { useCalendarStore } from '@/store/calendarStore'
 import { useSettingsStore } from '@/store/settingsStore'
 import { formatTime, formatEventTime, toEventInstant, toZoneWallClock } from '@/lib/datetime'
 import type { CalendarEvent } from '@/types'
+
+// Production PreviewPopupWrapper receives the canonical stored event, with
+// timestamps and timezone normalization stamped by addEvent. Render the same
+// way in tests rather than presenting a detached, potentially stale object.
+function render(element: ReactElement<ComponentProps<typeof EventPreviewPopup>>) {
+  const { event } = element.props
+  const getEvent = () => useCalendarStore.getState().events.find((item) => item.id === event.id)
+  useCalendarStore.getState().addEvent(event)
+  return renderWithCalDAV(cloneElement(element, { event: getEvent()! }))
+}
 
 const mockEvent: CalendarEvent = {
   id: 'test-event-1',

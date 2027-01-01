@@ -1,4 +1,5 @@
-import { isWriter } from '@/lib/tabSession'
+import { LocationMapPreview } from './LocationMapPreview'
+import { eventChanged, isWriter } from '@/lib/tabSession'
 import { completionFeedback } from '../lib/taskFeedback'
 import { type JSX, useRef, useEffect, useState, useCallback, useMemo } from 'react'
 import { createPortal } from 'react-dom'
@@ -21,11 +22,18 @@ import { useReducedMotion } from '@/hooks/useReducedMotion'
 import { useIsMobile } from '@/hooks/useIsMobile'
 import { useSheetSwipeDismiss } from '@/hooks/useSheetSwipeDismiss'
 import { useSettingsStore } from '@/store/settingsStore'
-import { editEventHere, calendarMutesReminders, useCalendarStore } from '@/store/calendarStore'
+import {
+  editEventHere,
+  eventVersion,
+  calendarMutesReminders,
+  useCalendarStore,
+} from '@/store/calendarStore'
 import { useCalDAV } from '@/features/caldav/hooks/useCalDAV'
 import { DeleteDialog } from './DeleteDialog'
 import { RecurrenceDialog } from './RecurrenceDialog'
 import { LocationLink } from './LocationLink'
+import { LocationPicker } from './LocationPicker'
+import type { Place } from '../lib/onlineLocations'
 import { MarkdownView } from '@/lib/markdown'
 import { RecurringIcon } from '@/components/common/icons'
 import { EventBackground } from '@/components/common/EventBackground'
@@ -208,6 +216,14 @@ export function EventPreviewPopup({
   const [draftTime, setEditTime] = useState('')
   const [draftEndTime, setEditEndTime] = useState('')
   const [draftLocation, setEditLocation] = useState(event.location || '')
+  const selectedPlaceRef = useRef<Place | undefined>(undefined)
+  const draftVersionRef = useRef<{
+    id: string
+    clickedId: string
+    version: string | undefined
+    masterVersion: string | undefined
+  } | null>(null)
+  const savingRef = useRef(false)
   const [draftDescription, setEditDescription] = useState(event.description || '')
   // An idle preview follows the shared event. Keep all draft fields together
   // across the blur between two inline edits.
@@ -263,6 +279,7 @@ export function EventPreviewPopup({
   }
 
   const startEditing = (field: string): void => {
+    if (savingRef.current || (field === 'location' && isReadOnlyCalendar)) return
     if (!isWriter()) {
       void editEventHere(event).then((ok) => {
         if (ok) startEditing(field)
@@ -270,6 +287,22 @@ export function EventPreviewPopup({
       return
     }
     if (!editing) {
+      const current = useCalendarStore.getState().events.find((item) => item.id === event.id)
+      if (!current || eventVersion(current) !== eventVersion(event)) {
+        eventChanged()
+        return
+      }
+      draftVersionRef.current = {
+        id: event.id,
+        clickedId: clickedEventId,
+        version: eventVersion(current),
+        masterVersion: originalEventId
+          ? eventVersion(
+              useCalendarStore.getState().events.find((item) => item.id === originalEventId)
+            )
+          : undefined,
+      }
+      selectedPlaceRef.current = undefined
       setEditTitle(event.title)
       setEditDescription(event.description || '')
       setEditLocation(event.location || '')
@@ -297,8 +330,32 @@ export function EventPreviewPopup({
   const target = { event, clickedEventId, occurrence }
   const writers = { saveRecurrenceOverride, updateCalDAVEvent, createCalDAVEvent }
 
+  const draftStillCurrent = (): boolean => {
+    const captured = draftVersionRef.current
+    const fresh = useCalendarStore.getState()
+    const current = fresh.events.find((item) => item.id === event.id)
+    const masterVersion = originalEventId
+      ? eventVersion(fresh.events.find((item) => item.id === originalEventId))
+      : undefined
+    if (
+      captured &&
+      current &&
+      captured.id === event.id &&
+      captured.clickedId === clickedEventId &&
+      captured.version === eventVersion(current) &&
+      captured.masterVersion === masterVersion &&
+      !fresh.calendars.find((calendar) => calendar.id === current.calendarId)?.readOnly
+    )
+      return true
+    cancelEditingRef.current()
+    eventChanged()
+    return false
+  }
+
   const saveChanges = async (): Promise<void> => {
+    if (savingRef.current) return
     if (!isWriter() && !(await editEventHere(event))) return
+    if (!draftStillCurrent()) return
     const updates = buildEventUpdates(event, occurrence, {
       title: editTitle,
       location: editLocation,
@@ -321,32 +378,60 @@ export function EventPreviewPopup({
     }
 
     const done = (): void => {
+      selectedPlaceRef.current = undefined
+      draftVersionRef.current = null
       setHasChanges(false)
       setEditingField(null)
     }
-    const saving = saveEventEdit(target, updates, undefined, writers)
-    // A single event is in the store already; only an override write can fail.
-    if (!(event.recurrenceId && originalEventId)) done()
-    const { error } = await saving
-    if (error) showToast(error)
-    else done()
+    savingRef.current = true
+    try {
+      const saving = saveEventEdit(target, updates, undefined, writers, selectedPlaceRef.current)
+      // A single event is in the store already; only an override write can fail.
+      if (!(event.recurrenceId && originalEventId)) done()
+      const { error } = await saving
+      if (error) showToast(error)
+      else done()
+    } finally {
+      savingRef.current = false
+    }
   }
 
   const handleRecurrenceDialogConfirm = async (mode: RecurrenceEditMode): Promise<void> => {
-    if (!pendingUpdates || (!isWriter() && !(await editEventHere(event)))) return
-    const { error } = await saveEventEdit(target, pendingUpdates, mode, writers)
-    if (error) {
-      showToast(error)
+    if (savingRef.current || !pendingUpdates || (!isWriter() && !(await editEventHere(event))))
+      return
+    if (!draftStillCurrent()) {
+      setPendingUpdates(null)
+      setShowRecurrenceDialog(false)
       return
     }
-    setPendingUpdates(null)
-    setShowRecurrenceDialog(false)
-    setHasChanges(false)
-    setEditingField(null)
-    closePreview()
+    savingRef.current = true
+    try {
+      const { error } = await saveEventEdit(
+        target,
+        pendingUpdates,
+        mode,
+        writers,
+        selectedPlaceRef.current
+      )
+      if (error) {
+        showToast(error)
+        return
+      }
+      selectedPlaceRef.current = undefined
+      draftVersionRef.current = null
+      setPendingUpdates(null)
+      setShowRecurrenceDialog(false)
+      setHasChanges(false)
+      setEditingField(null)
+      closePreview()
+    } finally {
+      savingRef.current = false
+    }
   }
 
   const cancelEditing = useCallback(() => {
+    selectedPlaceRef.current = undefined
+    draftVersionRef.current = null
     setEditTitle(event.title)
     setEditDate('')
     setEditEndDate('')
@@ -373,7 +458,7 @@ export function EventPreviewPopup({
   useEffect(() => {
     const handleEscape = (e: KeyboardEvent) => {
       if (e.key !== 'Escape') return
-      if (editingField) {
+      if (editingField || hasChanges) {
         cancelEditingRef.current()
       } else {
         animateClose()
@@ -381,7 +466,7 @@ export function EventPreviewPopup({
     }
     document.addEventListener('keydown', handleEscape)
     return () => document.removeEventListener('keydown', handleEscape)
-  }, [editingField, animateClose])
+  }, [editingField, hasChanges, animateClose])
 
   const handleFieldChange = (field: string, value: string): void => {
     setHasChanges(true)
@@ -427,6 +512,7 @@ export function EventPreviewPopup({
       setTimeTouched(true)
       setEditEndTime(value)
     } else if (field === 'location') {
+      selectedPlaceRef.current = undefined
       setEditLocation(value)
     } else if (field === 'description') {
       setEditDescription(value)
@@ -534,6 +620,11 @@ export function EventPreviewPopup({
   useEffect(() => {
     const handleContextMenu = (e: MouseEvent): void => {
       if (popupRef.current?.contains(e.target as Node)) return
+      if (
+        e.target instanceof Element &&
+        e.target.closest('[data-component="location-picker-options"]')
+      )
+        return
       closePreview()
     }
     document.addEventListener('contextmenu', handleContextMenu)
@@ -690,29 +781,32 @@ export function EventPreviewPopup({
   const renderLocation = (): JSX.Element | null => {
     if (editingField === 'location') {
       return (
-        <input
-          type="text"
+        <LocationPicker
           value={editLocation}
-          onChange={(e) => handleFieldChange('location', e.target.value)}
-          onBlur={() => setEditingField(null)}
-          onKeyDown={(e) => {
-            if (e.key === 'Enter') {
-              saveChanges()
-            }
+          events={events}
+          onChange={(value, place) => {
+            handleFieldChange('location', value)
+            selectedPlaceRef.current = place
           }}
-          className={styles.inlineInput}
+          inputClassName={styles.inlineInput}
+          ariaLabel={t('modals.eventPreview.editLocation')}
+          placeholder={t('modals.eventModal.addLocationPlaceholder')}
+          data-component="event-preview-location-input"
           autoFocus
+          preview
+          onBlur={() => setEditingField(null)}
+          onEnter={() => void saveChangesRef.current()}
         />
       )
     }
     if (editLocation) {
-      return (
-        <span className={styles.location} onClick={() => startEditing('location')}>
-          {editLocation}
-        </span>
-      )
+      return <span className={styles.location}>{editLocation}</span>
     }
-    return null
+    return (
+      <span className={styles.locationPlaceholder}>
+        {t('modals.eventModal.addLocationPlaceholder')}
+      </span>
+    )
   }
 
   const renderDescription = (): JSX.Element | null => {
@@ -990,54 +1084,76 @@ export function EventPreviewPopup({
                     )}
                   </div>
 
-                  {(editLocation || event.location) && (
-                    <div
-                      className={styles.field}
-                      onClick={() => startEditing('location')}
-                      role="button"
-                      tabIndex={0}
-                      onKeyDown={(e) => {
-                        if (e.key === 'Enter' || e.key === ' ') {
-                          e.preventDefault()
-                          startEditing('location')
+                  {(editLocation || event.location || !isReadOnlyCalendar) && (
+                    <div className={styles.field}>
+                      <div
+                        className={styles.locationEditTarget}
+                        onClick={
+                          editingField !== 'location' && !isReadOnlyCalendar
+                            ? () => startEditing('location')
+                            : undefined
                         }
-                      }}
-                      aria-label={t('modals.eventPreview.editLocation')}
-                    >
-                      <svg
-                        aria-hidden="true"
-                        className={styles.icon}
-                        width="14"
-                        height="14"
-                        viewBox="0 0 14 14"
-                        fill="none"
+                        role={
+                          editingField !== 'location' && !isReadOnlyCalendar ? 'button' : undefined
+                        }
+                        tabIndex={
+                          editingField !== 'location' && !isReadOnlyCalendar ? 0 : undefined
+                        }
+                        onKeyDown={(e) => {
+                          if (
+                            editingField !== 'location' &&
+                            !isReadOnlyCalendar &&
+                            (e.key === 'Enter' || e.key === ' ')
+                          ) {
+                            e.preventDefault()
+                            startEditing('location')
+                          }
+                        }}
+                        aria-label={
+                          editingField !== 'location' && !isReadOnlyCalendar
+                            ? t('modals.eventPreview.editLocation')
+                            : undefined
+                        }
                       >
-                        {/* The pin is drawn 13 units tall from y=0, so its stroke
+                        <svg
+                          aria-hidden="true"
+                          className={styles.icon}
+                          width="14"
+                          height="14"
+                          viewBox="0 0 14 14"
+                          fill="none"
+                        >
+                          {/* The pin is drawn 13 units tall from y=0, so its stroke
                             painted above the viewBox and the browser clipped the
                             dome flat. Scaled about the centre and nudged down to
                             sit inside; strokeWidth is pre-divided by the scale so
                             the line still renders at 1.2. */}
-                        <g transform="matrix(0.86 0 0 0.86 0.98 1.33)">
-                          <path
-                            d="M7 6.5C8.10457 6.5 9 5.60457 9 4.5C9 3.39543 8.10457 2.5 7 2.5C5.89543 2.5 5 3.39543 5 4.5C5 5.60457 5.89543 6.5 7 6.5Z"
-                            stroke="currentColor"
-                            strokeWidth="1.4"
-                          />
-                          <path
-                            d="M7 13C7 13 12 8.5 12 4.5C12 2.019 10.104 0 7 0C3.896 0 2 2.019 2 4.5C2 8.5 7 13 7 13Z"
-                            stroke="currentColor"
-                            strokeWidth="1.4"
-                          />
-                        </g>
-                      </svg>
-                      {renderLocation()}
-                      <LocationLink
-                        location={editLocation || event.location || ''}
-                        className={styles.locationMapLink}
-                        iconOnly
-                      />
+                          <g transform="matrix(0.86 0 0 0.86 0.98 1.33)">
+                            <path
+                              d="M7 6.5C8.10457 6.5 9 5.60457 9 4.5C9 3.39543 8.10457 2.5 7 2.5C5.89543 2.5 5 3.39543 5 4.5C5 5.60457 5.89543 6.5 7 6.5Z"
+                              stroke="currentColor"
+                              strokeWidth="1.4"
+                            />
+                            <path
+                              d="M7 13C7 13 12 8.5 12 4.5C12 2.019 10.104 0 7 0C3.896 0 2 2.019 2 4.5C2 8.5 7 13 7 13Z"
+                              stroke="currentColor"
+                              strokeWidth="1.4"
+                            />
+                          </g>
+                        </svg>
+                        {renderLocation()}
+                      </div>
+                      {editLocation && editingField !== 'location' && (
+                        <LocationLink
+                          location={editLocation}
+                          className={styles.locationMapLink}
+                          iconOnly
+                        />
+                      )}
                     </div>
                   )}
+
+                  {!editing && <LocationMapPreview event={event} />}
 
                   {event.travelDuration !== undefined && event.travelDuration > 0 && (
                     <div className={styles.field}>
@@ -1157,14 +1273,15 @@ export function EventPreviewPopup({
                   </div>
                 </div>
 
-                <div className={styles.footer}>
+                <div className={styles.footer} data-preview-footer>
                   {hasChanges && (
                     <button
                       className={styles.saveBtn}
                       onMouseDown={(e) => {
                         // Collapsing the textarea on blur moves Save before mouseup.
                         // Time inputs still need blur to commit their values.
-                        if (editingField === 'description') e.preventDefault()
+                        if (editingField === 'description' || editingField === 'location')
+                          e.preventDefault()
                       }}
                       onClick={saveChanges}
                       aria-label={t('modals.eventPreview.saveChanges')}

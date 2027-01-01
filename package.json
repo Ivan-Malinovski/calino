@@ -54,6 +54,7 @@
     "i18next-browser-languagedetector": "^8.3.2",
     "ical.js": "^2.2.1",
     "lucide-react": "^1.96.0",
+    "maplibre-gl": "6.23.1",
     "mdast-util-find-and-replace": "^3.0.5",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",

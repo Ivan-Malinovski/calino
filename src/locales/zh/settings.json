@@ -95,6 +95,17 @@
       "ddmmyyyy": "DD/MM/YYYY（31/12/2024）",
       "yyyymmdd": "YYYY-MM-DD（2024-12-31）"
     },
+    "locationSearch": {
+      "label": "在线地址搜索",
+      "desc": "可选：将输入的地址发送至 Geoapify。密钥仅保存在此设备。",
+      "getKey": "获取免费 API 密钥",
+      "key": "Geoapify API 密钥",
+      "saved": "密钥已保存",
+      "save": "启用",
+      "disable": "禁用",
+      "clearPlaces": "清除已保存的地图位置",
+      "failed": "无法保存密钥"
+    },
     "mapProvider": {
       "label": "地图服务",
       "desc": "打开日程地点时使用的服务",
@@ -842,7 +853,7 @@
   "privacy": {
     "back": "← 返回",
     "title": "隐私政策",
-    "lastUpdated": "最后更新：2026 年 7 月",
+    "lastUpdated": "最后更新：2027 年 1 月",
     "section1": {
       "heading": "1. 你的数据保存在你的设备上",
       "body": "Calino 是一款本地优先的日历应用。你的所有日历日程、设置和偏好都通过 IndexedDB 和 localStorage 保存在浏览器本地。我们无法访问你的个人数据。"
@@ -872,14 +883,22 @@
       "intro": "Calino 使用 localStorage 存储：",
       "item1": "你的偏好和设置",
       "item2": "CalDAV 账户凭证，并用应用内置的密钥做了混淆处理。这可以防止 localStorage 被随意查看（例如其他网站或扩展误访问），但对于同时能拿到应用源码和浏览器存储的人来说，并不算强加密。",
-      "outro": "我们不使用跟踪 Cookie、分析工具或收集个人信息的第三方服务。"
+      "outro": "我们不使用跟踪 Cookie 或分析工具。可选功能可能会使用本政策所述的第三方服务。"
     },
     "section5": {
       "heading": "5. 无需账户",
       "body": "Calino 无需注册或账户，你可以立即开始使用，无需提供任何个人信息。"
     },
+    "locationServices": {
+      "heading": "6. 在线地址搜索与地图预览（可选）",
+      "intro": "在线地址搜索默认关闭。你可以在设置中使用自己的 Geoapify API 密钥启用该功能；即使没有密钥，也可以手动输入地点和使用本地建议。地图预览不需要 Geoapify 密钥。",
+      "search": "启用搜索后，当你输入地点搜索词时，Calino 会将输入的搜索词和 API 密钥发送给 Geoapify。Geoapify 还会接收常规网络元数据，例如你的 IP 地址。Calino 不会发送日程标题、备注、参与者或日历 ID，也不会自动查询已有日程。",
+      "storage": "Calino 将 API 密钥以及所选地点与已保存日程之间的关联信息保存在此设备上。密钥和本地记住的坐标不会被导出或同步到日历服务器。如果你使用日历同步，日程中的地点文本仍会正常同步。你可以在设置中关闭在线搜索以删除密钥，也可以单独清除已保存的地图位置。",
+      "maps": "仅当你点击显示地图时，Calino 才会向 OpenFreeMap 请求地图内容。地图瓦片请求可能会透露显示的区域和常规网络元数据，例如你的 IP 地址。Calino 不会请求设备的当前位置，也不会仅仅因为显示日历而加载地图。",
+      "providers": "这些第三方服务有各自的隐私政策和数据处理方式："
+    },
     "section6": {
-      "heading": "6. 联系我们",
+      "heading": "7. 联系我们",
       "body": "如对本隐私政策有疑问，请联系："
     }
   },

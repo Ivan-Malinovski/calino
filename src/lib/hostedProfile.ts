@@ -8,6 +8,7 @@ const DATA_KEYS = [
   'calino-storage',
   'calino-contacts',
   'calino-ai-vision-settings',
+  'calino-location-settings',
   'calino-smart-defaults',
   'calino-snoozed-reminders',
   SHOWN_REMINDERS_KEY,

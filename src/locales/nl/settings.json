@@ -95,6 +95,17 @@
       "ddmmyyyy": "DD/MM/YYYY (31/12/2024)",
       "yyyymmdd": "YYYY-MM-DD (2024-12-31)"
     },
+    "locationSearch": {
+      "label": "Online adres zoeken",
+      "desc": "Optioneel: stuurt getypte adressen naar Geoapify. Je sleutel blijft op dit apparaat.",
+      "getKey": "Gratis API-sleutel ophalen",
+      "key": "Geoapify API-sleutel",
+      "saved": "Sleutel opgeslagen",
+      "save": "Inschakelen",
+      "disable": "Uitschakelen",
+      "clearPlaces": "Opgeslagen kaartlocaties wissen",
+      "failed": "Sleutel kon niet worden opgeslagen"
+    },
     "mapProvider": {
       "label": "Kaartaanbieder",
       "desc": "Dienst waarmee gebeurtenislocaties worden geopend",
@@ -842,7 +853,7 @@
   "privacy": {
     "back": "← Terug",
     "title": "Privacybeleid",
-    "lastUpdated": "Laatst bijgewerkt: juli 2026",
+    "lastUpdated": "Laatst bijgewerkt: januari 2027",
     "section1": {
       "heading": "1. Je gegevens blijven op je apparaat",
       "body": "Calino is een agenda-app die je gegevens lokaal bewaart. Al je agenda-items, instellingen en voorkeuren worden lokaal in je browser opgeslagen met IndexedDB en localStorage. Wij hebben geen toegang tot je persoonlijke gegevens."
@@ -872,14 +883,22 @@
       "intro": "Calino gebruikt localStorage om het volgende op te slaan:",
       "item1": "Je voorkeuren en instellingen",
       "item2": "CalDAV-aanmeldgegevens, versluierd met een sleutel die in de app zelf is opgeslagen. Dit beschermt tegen toevallige inzage in localStorage (bijv. wanneer een andere site of extensie er per ongeluk toegang toe krijgt), maar is geen sterke versleuteling tegen iemand die zowel de app-broncode als je browseropslag kan inzien.",
-      "outro": "We gebruiken geen trackingcookies, analysetools of diensten van derden die persoonlijke gegevens verzamelen."
+      "outro": "We gebruiken geen trackingcookies of analysetools. Optionele functies kunnen diensten van derden gebruiken zoals beschreven in dit beleid."
     },
     "section5": {
       "heading": "5. Geen account vereist",
       "body": "Voor Calino heb je geen registratie of account nodig. Je kunt de app direct gebruiken zonder persoonlijke gegevens te verstrekken."
     },
+    "locationServices": {
+      "heading": "6. Online adressen zoeken en kaartvoorbeelden (optioneel)",
+      "intro": "Online adressen zoeken staat standaard uit. Je kunt het in de instellingen inschakelen met je eigen Geoapify-API-sleutel; handmatige locaties en lokale suggesties blijven zonder deze sleutel werken. Voor kaartvoorbeelden is geen Geoapify-sleutel nodig.",
+      "search": "Wanneer je met de zoekfunctie ingeschakeld een locatie intypt, stuurt Calino de getypte zoekopdracht en je API-sleutel naar Geoapify. Geoapify ontvangt ook gebruikelijke netwerkmetadata, zoals je IP-adres. Calino stuurt geen titels, notities, deelnemers of agenda-ID’s en zoekt bestaande afspraken niet automatisch op.",
+      "storage": "Calino bewaart je API-sleutel en de koppeling tussen een gekozen locatie en je opgeslagen afspraak op dit apparaat. De sleutel en die lokaal onthouden coördinaten worden niet geëxporteerd of gesynchroniseerd met je agendaserver. De locatietekst van de afspraak blijft normaal synchroniseren als je agendasynchronisatie gebruikt. In de instellingen kun je online zoeken uitschakelen om de sleutel te verwijderen en opgeslagen kaartlocaties apart wissen.",
+      "maps": "Alleen als je op Kaart tonen klikt, vraagt Calino kaartgegevens op bij OpenFreeMap. Tegelverzoeken kunnen het weergegeven gebied en gebruikelijke netwerkmetadata, zoals je IP-adres, onthullen. Calino vraagt niet de huidige locatie van je apparaat op en laadt geen kaarten door alleen je agenda weer te geven.",
+      "providers": "Deze diensten van derden hebben elk hun eigen privacybeleid en gegevensverwerkingspraktijken:"
+    },
     "section6": {
-      "heading": "6. Contact",
+      "heading": "7. Contact",
       "body": "Neem bij vragen over dit privacybeleid contact op met:"
     }
   },

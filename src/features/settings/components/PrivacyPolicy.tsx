@@ -78,6 +78,29 @@ export function PrivacyPolicy(): JSX.Element {
           <p>{t('privacy.section5.body')}</p>
         </section>
 
+        <section data-component="privacy-location-services">
+          <h2>{t('privacy.locationServices.heading')}</h2>
+          <p>{t('privacy.locationServices.intro')}</p>
+          <ul>
+            <li>{t('privacy.locationServices.search')}</li>
+            <li>{t('privacy.locationServices.storage')}</li>
+            <li>{t('privacy.locationServices.maps')}</li>
+          </ul>
+          <p>{t('privacy.locationServices.providers')}</p>
+          <ul>
+            <li>
+              <a href="https://www.geoapify.com/privacy-policy/" target="_blank" rel="noreferrer">
+                Geoapify
+              </a>
+            </li>
+            <li>
+              <a href="https://openfreemap.org/privacy/" target="_blank" rel="noreferrer">
+                OpenFreeMap
+              </a>
+            </li>
+          </ul>
+        </section>
+
         <section>
           <h2>{t('privacy.section6.heading')}</h2>
           <p>

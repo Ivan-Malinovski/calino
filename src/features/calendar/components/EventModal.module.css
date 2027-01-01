@@ -652,21 +652,82 @@
 .locationPicker {
   position: relative;
   width: 100%;
+  min-width: 0;
+  flex: 1;
 }
 
 .locationSuggestions {
   position: fixed;
   z-index: 300;
   max-height: 200px;
-  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
   margin: 0;
-  padding: 4px;
-  list-style: none;
   background: var(--popover-bg, #fff);
   border: 1px solid var(--popover-border, rgba(0, 0, 0, 0.08));
   border-radius: 10px;
   box-shadow: var(--modal-shadow, 0 8px 24px rgba(0, 0, 0, 0.14));
   animation: slideDown var(--dur-fast) ease-out;
+}
+
+/* The suggestions themselves scroll; attribution never disappears below the
+   viewport or is covered by the modal footer. */
+.locationSuggestionsPreview { z-index: 1100; }
+.locationSuggestionList {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior-y: contain;
+  margin: 0;
+  padding: 4px;
+  list-style: none;
+}
+/* Float the credit control in the dropdown corner. A narrow end gutter
+   keeps labels clear of its hit area even while rows are scrolled beneath it. */
+.locationSuggestionsWithCredits .locationSuggestion { padding-inline-end: 32px; }
+.locationAttribution {
+  position: absolute;
+  z-index: 1;
+  inset-inline-end: 7px;
+  bottom: 4px;
+  max-width: calc(100% - 14px);
+  background: transparent;
+  color: var(--color-text-secondary, #666);
+  font-size: 11px;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+.locationAttribution summary {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  list-style: none;
+  width: 28px;
+  height: 28px;
+  cursor: pointer;
+  font-size: 17px;
+  opacity: .8;
+  margin-inline-start: auto;
+  border-radius: 6px;
+  text-shadow: 0 0 4px var(--popover-bg, #fff), 0 1px 3px var(--popover-bg, #fff);
+}
+.locationAttribution summary::-webkit-details-marker { display: none; }
+.locationAttribution summary:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; opacity: 1; }
+.locationAttribution[open] {
+  background: var(--popover-bg, #fff);
+  border: 1px solid var(--popover-border, var(--line, rgba(0,0,0,.1)));
+  border-radius: 8px;
+  box-shadow: var(--modal-shadow, 0 4px 12px rgba(0,0,0,.12));
+}
+.locationAttribution[open] summary { float: inline-end; opacity: 1; text-shadow: none; }
+.locationAttribution small { font-size: inherit; padding: 6px 7px; display: block; }
+.locationAttribution a { color: inherit; text-decoration: underline; }
+.locationMatch { font-weight: 650; color: var(--accent-strong, var(--color-accent, currentColor)); }
+.locationOnlineBadge {
+  display: block;
+  font-size: 10px;
+  color: var(--color-text-secondary, #666);
 }
 
 .locationSuggestion {

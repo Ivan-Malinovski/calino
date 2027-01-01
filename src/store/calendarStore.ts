@@ -1,3 +1,4 @@
+import { useLocationSettingsStore, eventPlaceIdentity } from '@/store/locationSettingsStore'
 import { findEventById } from '@/lib/events'
 import { visibleTaskRecords } from '@/lib/taskStatus'
 import { planRollingTaskCompletion } from '@/lib/rollingTaskCompletion'
@@ -663,6 +664,7 @@ export const useCalendarStore = create<CalendarStore>()(
           }
           return
         }
+        useLocationSettingsStore.getState().reconcileEventChanges([event], [])
         const state = get()
         const autoCategoryNames = applyAutoCategories(
           event.title,
@@ -707,6 +709,7 @@ export const useCalendarStore = create<CalendarStore>()(
         // Calling bumpRangeExpansionVersion() afterwards would cause Zustand's
         // persist middleware to serialize the complete store a second time.
         const nextVersion = nextRangeExpansionVersion()
+        useLocationSettingsStore.getState().reconcileEventChanges(upserts, deleteIds)
         const deleteIdSet = new Set(deleteIds)
         const upsertIds = new Set(upserts.map((event) => event.id))
         // Keep batch reconciliation's IndexedDB cleanup in step with
@@ -821,6 +824,15 @@ export const useCalendarStore = create<CalendarStore>()(
         // expansion and serialization never see a mixed frame. Skipped when
         // the update explicitly clears the timezone.
         const existingForNormalization = get().events.find((e) => e.id === id)
+        if (existingForNormalization) {
+          const updated = { ...existingForNormalization, ...safeUpdates }
+          if (
+            updated.location !== existingForNormalization.location ||
+            eventPlaceIdentity(updated) !== eventPlaceIdentity(existingForNormalization)
+          ) {
+            useLocationSettingsStore.getState().forgetEvent(id)
+          }
+        }
         const effectiveTimezone =
           'timezone' in safeUpdates ? safeUpdates.timezone : existingForNormalization?.timezone
         if (effectiveTimezone) {
@@ -1074,6 +1086,7 @@ export const useCalendarStore = create<CalendarStore>()(
 
       deleteEvent: (id: string): void => {
         if (!isWriter()) return
+        useLocationSettingsStore.getState().forgetEvent(id)
         // Clean up attachments from IndexedDB (fire and forget)
         deleteAttachments(id).catch(() => {})
         // The raw ICS is keyed by resource href, not event id — a local-only
@@ -1246,6 +1259,7 @@ export const useCalendarStore = create<CalendarStore>()(
 
       deleteCalendar: (id: string): void => {
         if (!isWriter()) return
+        useLocationSettingsStore.getState().forgetCalendar(id)
         // Raw ICS blobs carry the calendar id, so they go in one query rather
         // than per event — which also catches resources no local event maps to.
         deleteRawIcsForCalendar(id).catch(() => {})

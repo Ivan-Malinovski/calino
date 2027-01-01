@@ -1,0 +1,74 @@
+.container {
+  margin: 4px 0 8px;
+}
+.toggle {
+  background: transparent;
+  border: 0;
+  color: var(--accent);
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+  padding: 5px 0;
+}
+.toggle:focus-visible {
+  outline: 2px solid var(--color-focus, var(--accent));
+  outline-offset: 3px;
+  border-radius: var(--radius-sm);
+}
+.frame {
+  position: relative;
+  background: var(--panel, var(--popover-bg, #fff));
+  border: 1px solid var(--color-border-visible, var(--line, rgba(0,0,0,.12)));
+  border-radius: 12px;
+  overflow: hidden;
+  box-shadow: 0 2px 6px rgba(var(--shadow-rgb, 0, 0, 0), calc(.10 * var(--shadow-opacity, 1)));
+}
+.map {
+  width: 100%;
+  height: 150px;
+  overflow: hidden;
+  background: var(--panel);
+}
+.attribution {
+  position: absolute;
+  bottom: 5px;
+  right: 5px;
+  max-width: calc(100% - 10px);
+  display: flex;
+  background: transparent;
+  color: var(--color-text-primary, #333);
+  font-size: 11px;
+  line-height: 1.4;
+}
+.attribution[open] {
+  background: var(--popover-bg, var(--panel, #fff));
+  color: var(--color-text-secondary, #666);
+  border: 1px solid var(--color-border-visible, var(--line, rgba(0,0,0,.12)));
+  border-radius: 8px;
+  box-shadow: 0 1px 3px rgba(var(--shadow-rgb, 0,0,0), .12);
+}
+.attribution summary {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  list-style: none;
+  width: 32px;
+  height: 32px;
+  cursor: pointer;
+  font-size: 18px;
+  opacity: .8;
+  text-shadow: 0 0 4px var(--popover-bg, var(--panel, #fff)), 0 1px 3px var(--popover-bg, var(--panel, #fff));
+  border-radius: 7px;
+  flex-shrink: 0;
+}
+.attribution summary::-webkit-details-marker { display: none; }
+.attribution summary:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; opacity: 1; }
+.attribution[open] summary { float: right; opacity: 1; text-shadow: none; }
+.attribution small {
+  display: block;
+  padding: 5px 7px;
+  font-size: inherit;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+.attribution a { color: inherit; text-decoration: underline; }

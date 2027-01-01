@@ -95,6 +95,17 @@
       "ddmmyyyy": "DD/MM/YYYY (31/12/2024)",
       "yyyymmdd": "YYYY-MM-DD (2024-12-31)"
     },
+    "locationSearch": {
+      "label": "Ricerca indirizzi online",
+      "desc": "Facoltativo: invia gli indirizzi digitati a Geoapify. La chiave resta sul dispositivo.",
+      "getKey": "Ottieni una chiave API gratuita",
+      "key": "Chiave API Geoapify",
+      "saved": "Chiave salvata",
+      "save": "Attiva",
+      "disable": "Disattiva",
+      "clearPlaces": "Cancella luoghi salvati",
+      "failed": "Impossibile salvare la chiave"
+    },
     "mapProvider": {
       "label": "Fornitore di mappe",
       "desc": "Servizio utilizzato per aprire le sedi degli eventi",
@@ -842,7 +853,7 @@
   "privacy": {
     "back": "← Indietro",
     "title": "Informativa sulla privacy",
-    "lastUpdated": "Ultimo aggiornamento: luglio 2026",
+    "lastUpdated": "Ultimo aggiornamento: gennaio 2027",
     "section1": {
       "heading": "1. I tuoi dati restano sul tuo dispositivo",
       "body": "Calino è un calendario basato sull’archiviazione locale. Tutti gli eventi, le impostazioni e le preferenze del calendario vengono salvati nel browser tramite IndexedDB e localStorage. Non abbiamo accesso ai tuoi dati personali."
@@ -872,14 +883,22 @@
       "intro": "Calino utilizza localStorage per memorizzare:",
       "item1": "Le tue preferenze e impostazioni",
       "item2": "Credenziali dell’account CalDAV offuscate con una chiave conservata nell’app. Questo protegge dall’ispezione casuale del localStorage (per esempio, da parte di un altro sito o di un’estensione che vi acceda per errore), ma non offre una cifratura robusta contro chi ha accesso sia al codice dell’app sia ai dati del browser.",
-      "outro": "Non utilizziamo cookie di tracciamento, analisi o servizi di terze parti che raccolgono informazioni personali."
+      "outro": "Non utilizziamo cookie di tracciamento o strumenti di analisi. Le funzionalità facoltative possono utilizzare servizi di terze parti come descritto in questa informativa."
     },
     "section5": {
       "heading": "5. Nessun account richiesto",
       "body": "Calino non richiede registrazione o un account. Puoi utilizzare l'app immediatamente senza fornire alcuna informazione personale."
     },
+    "locationServices": {
+      "heading": "6. Ricerca di indirizzi online e anteprime delle mappe (facoltative)",
+      "intro": "La ricerca di indirizzi online è disattivata per impostazione predefinita. Puoi attivarla nelle impostazioni con la tua chiave API Geoapify; l’inserimento manuale dei luoghi e i suggerimenti locali continuano a funzionare senza di essa. Le anteprime delle mappe non richiedono una chiave Geoapify.",
+      "search": "Quando digiti una ricerca di un luogo con la funzione attiva, Calino invia a Geoapify il testo della ricerca e la tua chiave API. Geoapify riceve anche i normali metadati di rete, come il tuo indirizzo IP. Calino non invia titoli degli eventi, note, partecipanti o ID dei calendari e non cerca automaticamente gli eventi esistenti.",
+      "storage": "Calino salva su questo dispositivo la tua chiave API e l’associazione tra un luogo selezionato e il tuo evento salvato. La chiave e le coordinate memorizzate localmente non vengono esportate né sincronizzate con il tuo server di calendario. Il testo del luogo dell’evento viene comunque sincronizzato normalmente se usi la sincronizzazione del calendario. Nelle impostazioni puoi disattivare la ricerca online per rimuovere la chiave e cancellare separatamente i luoghi salvati sulla mappa.",
+      "maps": "Solo quando fai clic su Mostra mappa, Calino richiede contenuti cartografici a OpenFreeMap. Le richieste delle tessere possono rivelare l’area visualizzata e i normali metadati di rete, come il tuo indirizzo IP. Calino non richiede la posizione attuale del dispositivo e non carica mappe semplicemente mostrando il calendario.",
+      "providers": "Questi servizi di terze parti hanno le proprie informative sulla privacy e pratiche di trattamento dei dati:"
+    },
     "section6": {
-      "heading": "6. Contatto",
+      "heading": "7. Contatto",
       "body": "Per domande su questa informativa sulla privacy, contattaci:"
     }
   },

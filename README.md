@@ -14,7 +14,7 @@
 
 </div>
 
-**Calino is a local-first, browser-based calendar client that connects to your calendar services.** No Calino account is required: the app is a static page, stores its working data locally, and syncs with the CalDAV/CardDAV or JMAP servers you configure. Optional webcal feeds, CORS proxies, AI photo extraction, map links, and hosted fonts are separate network integrations.
+**Calino is a local-first, browser-based calendar client that connects to your calendar services.** No Calino account is required: the app is a static page, stores its working data locally, and syncs with the CalDAV/CardDAV or JMAP servers you configure. Optional webcal feeds, CORS proxies, AI photo extraction, online address search, map previews and links, and hosted fonts are separate network integrations.
 
 If you've been looking for a beautiful, modern browser-based CalDAV calendar that doesn't come as part of a bloated suite, Calino has you covered.
 
@@ -70,6 +70,12 @@ I have made it as close as possible, as to what I envision the perfect CalDAV no
 - Smart detection: start typing and NLP parses dates, times, and durations
 - **Experimental WebMCP** — opt-in browser AI tools for event search and preparing drafts for review. See [browser AI access](./docs/WEBMCP.md).
 
+### Event locations
+- Manual addresses, recent location suggestions, and Open in Maps work without an account or API key.
+- Optional online address/business autocomplete: in **Settings → General → Online address search**, paste a free [Geoapify key](https://myprojects.geoapify.com/) and enable. The key is saved in local browser/app storage (not calendar sync or export). Geoapify receives the typed location query, API key and ordinary network metadata, not other event fields. See [Geoapify’s privacy policy](https://www.geoapify.com/privacy-policy/). The free plan currently offers 3,000 credits/day with no payment card and required attribution.
+- After selecting an online result, Calino remembers its coordinates against the saved event and its exact displayed address on this device only. Click **Show map** in the event preview to load the map from [OpenFreeMap](https://openfreemap.org/); the tile service receives requests that reveal the displayed area and ordinary network metadata. See [OpenFreeMap’s privacy policy](https://openfreemap.org/privacy/). No geocoder calls are made for old events or passive calendar browsing. Existing non-recurring CalDAV events can also show a map of a valid GEO coordinate from their matching, current cached iCalendar resource, without a Geoapify key. Imported GEO is read-only and preserved on unrelated edits; changing LOCATION clears old GEO. Recurring/ambiguous/stale resources are not resolved. Typed locations with no locally resolved point still offer Open in Maps. Coordinates are not added to event data or synced. Disable lookup or clear the local map-location history in Settings.
+- For web or self-hosted web builds, configure the key's allowed origin/referrer to match your Calino origin and permit browser CORS requests in Geoapify's console. Desktop and Capacitor may use different origins; verify your provider restrictions if lookup fails.
+
 ### Tasks (VTODO) + Journals (VJOURNAL)
 - Full VTODO support with due dates, priorities, and completion status
 - **Recurring tasks** — standards-only (`RRULE` + per-occurrence completion, no vendor properties), so they interoperate with Thunderbird and other CalDAV clients. See [`docs/RECURRING_TASKS.md`](./docs/RECURRING_TASKS.md) for the wire format and a per-client interop table
@@ -124,7 +130,7 @@ For notification reminders to actually fire reliably, some phone makers (Xiaomi/
 ### Security and privacy
 - **Local-first storage.** Calendar data, settings, contacts, and credentials are stored in the browser/device storage. Large attachments, photos, and raw ICS data use IndexedDB.
 - **Credential warning.** Calino obfuscates saved browser credentials with a key bundled with the app. By default, the `/setup` wizard encrypts deployment credentials with a password you choose.
-- **No tracking analytics.** Calino does not include telemetry or analytics. Network requests can still go to the CalDAV/CardDAV servers, webcal feeds, configured proxy, optional map/font services, and an AI provider when those features are used.
+- **No tracking analytics.** Calino does not include telemetry or analytics. Network requests can still go to the CalDAV/CardDAV servers, webcal feeds, configured proxy, optional address search, map/font services, and an AI provider when those features are used.
 - **Serverless by design.** The hosted app has no Calino account database or application backend; your configured integrations still have their own operators and privacy policies.
 - **Docker hardening.** The bundled production image uses Caddy with security headers and container hardening; see [`docs/DOCKER.md`](./docs/DOCKER.md).
 - **Self-hosted account preloading.** Ship Calino with preconfigured CalDAV accounts protected by a master password. Generate the config via the browser-based `/setup` wizard — no Node.js required. See [`docs/SELF_HOSTED_CONFIG.md`](./docs/SELF_HOSTED_CONFIG.md)

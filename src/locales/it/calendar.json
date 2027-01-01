@@ -342,6 +342,14 @@
       "warning_other": "Ciò eliminerà definitivamente gli eventi <strong>{{count}}</strong> sia da Calino che dal server. Questa azione non può essere annullata.",
       "typeToConfirm": "Digita il nome del calendario per confermare:"
     },
+    "locationSearch": {
+      "onlineSource": "Risultato online",
+      "mapCredits": "Attribuzioni mappa",
+      "searchCredits": "Attribuzioni ricerca",
+      "showMap": "Mostra mappa (carica OpenFreeMap online)",
+      "hideMap": "Nascondi mappa",
+      "unavailable": "Servizio di localizzazione non disponibile"
+    },
     "eventPreview": {
       "allDay": "Tutto il giorno",
       "completed": "Completato",

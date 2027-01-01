@@ -17,6 +17,12 @@ import i18n from '@/lib/i18n'
 import { buildMasterTruncation } from '@/lib/recurrenceSplit'
 import { createUuid } from '@/lib/uuid'
 import { useCalendarStore } from '@/store/calendarStore'
+import {
+  eventPlaceIdentity,
+  useLocationSettingsStore,
+  type EventPlace,
+} from '@/store/locationSettingsStore'
+import type { Place } from './onlineLocations'
 import type { CalendarEvent, RecurrenceEditMode } from '@/types'
 
 export interface EventEditDraft {
@@ -214,7 +220,8 @@ export async function saveEventEdit(
   { event, clickedEventId, occurrence }: EditTarget,
   updates: Partial<CalendarEvent>,
   mode: RecurrenceEditMode | undefined,
-  { saveRecurrenceOverride, updateCalDAVEvent, createCalDAVEvent }: EditWriters
+  { saveRecurrenceOverride, updateCalDAVEvent, createCalDAVEvent }: EditWriters,
+  selectedPlace?: Place
 ): Promise<EditResult> {
   const store = useCalendarStore.getState()
   const originalEventId = extractOriginalEventId(clickedEventId)
@@ -223,6 +230,36 @@ export async function saveEventEdit(
     error: i18n.t('calendar:modals.eventPreview.failedToUpdateOccurrence'),
   }
   let unsynced = false
+  // Only attach a point to the exact event actually committed by this branch,
+  // never to an unrelated master, another occurrence, or a cancelled draft.
+  const recordPlace = (expected: CalendarEvent): EventPlace | undefined => {
+    const current = useCalendarStore
+      .getState()
+      .events.find((candidate) => candidate.id === expected.id)
+    if (
+      !selectedPlace ||
+      !current ||
+      current.location !== selectedPlace.label ||
+      eventPlaceIdentity(current) !== eventPlaceIdentity(expected) ||
+      current.title !== expected.title ||
+      current.description !== expected.description ||
+      (current.isAllDay
+        ? current.start !== expected.start || current.end !== expected.end
+        : toEventInstant(current.start, current.timezone).getTime() !==
+            toEventInstant(expected.start, expected.timezone).getTime() ||
+          toEventInstant(current.end, current.timezone).getTime() !==
+            toEventInstant(expected.end, expected.timezone).getTime())
+    )
+      return
+    return useLocationSettingsStore.getState().rememberPlace(current, selectedPlace)
+  }
+  const refreshPlace = (record?: EventPlace): void => {
+    if (!record) return
+    const current = useCalendarStore
+      .getState()
+      .events.find((candidate) => candidate.id === record.eventId)
+    if (current) useLocationSettingsStore.getState().refreshPlace(record, current)
+  }
   const push = async (calendarId: string, changed: CalendarEvent): Promise<void> => {
     try {
       await updateCalDAVEvent(calendarId, changed)
@@ -242,12 +279,15 @@ export async function saveEventEdit(
     } catch {
       return failedOccurrence
     }
+    recordPlace({ ...event, ...updates })
     return {}
   }
 
   if (!mode) {
     store.updateEvent(eventId, updates)
+    const point = recordPlace({ ...event, ...updates, id: eventId })
     await push(event.calendarId, { ...event, ...updates })
+    if (!unsynced) refreshPlace(point)
     return { unsynced }
   }
 
@@ -283,6 +323,7 @@ export async function saveEventEdit(
       } catch {
         return failedOccurrence
       }
+      recordPlace({ ...existing, ...updates })
       return {}
     }
     const exception: CalendarEvent = {
@@ -310,6 +351,7 @@ export async function saveEventEdit(
     if (master) {
       try {
         await saveRecurrenceOverride(event.calendarId, withoutLegacyExdate(master), exception)
+        recordPlace(exception)
       } catch {
         return failedOccurrence
       }
@@ -360,8 +402,10 @@ export async function saveEventEdit(
       syncStatus: undefined,
     }
     store.addEvent(series)
+    const point = recordPlace(series)
     try {
       await createCalDAVEvent(master.calendarId, series)
+      refreshPlace(point)
     } catch {
       unsynced = true
     }
@@ -371,6 +415,8 @@ export async function saveEventEdit(
   const all = master ? reanchor(master, updates) : updates
   store.updateEvent(eventId, all)
   const series = master ?? event
+  const point = recordPlace({ ...series, ...all, id: eventId })
   await push(series.calendarId, { ...series, ...all })
+  if (!unsynced) refreshPlace(point)
   return { unsynced }
 }

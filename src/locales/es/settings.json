@@ -95,6 +95,17 @@
       "ddmmyyyy": "DD/MM/YYYY (31/12/2024)",
       "yyyymmdd": "YYYY-MM-DD (2024-12-31)"
     },
+    "locationSearch": {
+      "label": "Búsqueda de direcciones en línea",
+      "desc": "Opcional: envía las direcciones escritas a Geoapify. Tu clave queda en este dispositivo.",
+      "getKey": "Obtener una clave API gratuita",
+      "key": "Clave API de Geoapify",
+      "saved": "Clave guardada",
+      "save": "Activar",
+      "disable": "Desactivar",
+      "clearPlaces": "Borrar ubicaciones del mapa guardadas",
+      "failed": "No se pudo guardar la clave"
+    },
     "mapProvider": {
       "label": "Proveedor de mapas",
       "desc": "Servicio utilizado para abrir ubicaciones de eventos.",
@@ -842,7 +853,7 @@
   "privacy": {
     "back": "← Volver",
     "title": "Política de privacidad",
-    "lastUpdated": "Última actualización: julio de 2026",
+    "lastUpdated": "Última actualización: enero de 2027",
     "section1": {
       "heading": "1. Tus datos permanecen en tu dispositivo",
       "body": "Calino es una aplicación de calendario local. Todos los eventos, ajustes y preferencias se guardan localmente en el navegador mediante IndexedDB y localStorage. No tenemos acceso a tus datos personales."
@@ -872,14 +883,22 @@
       "intro": "Calino usa localStorage para guardar:",
       "item1": "Tus preferencias y ajustes",
       "item2": "Credenciales de cuenta CalDAV, ofuscadas con una clave almacenada en la propia aplicación. Esto protege contra la inspección casual del almacenamiento local (por ejemplo, otro sitio o extensión que accede a él por error), pero no es un cifrado seguro contra alguien con acceso tanto a la fuente de la aplicación como al almacenamiento de tu navegador.",
-      "outro": "No usamos cookies de seguimiento, analítica ni servicios de terceros que recopilen información personal."
+      "outro": "No usamos cookies de seguimiento ni herramientas de analítica. Las funciones opcionales pueden usar servicios de terceros según se describe en esta política."
     },
     "section5": {
       "heading": "5. No se requiere cuenta",
       "body": "Calino no requiere registro ni una cuenta. Puedes usar la aplicación sin proporcionar información personal."
     },
+    "locationServices": {
+      "heading": "6. Búsqueda de direcciones en línea y vista previa del mapa (opcional)",
+      "intro": "La búsqueda de direcciones en línea está desactivada por defecto. Puedes activarla en Ajustes con tu propia clave de API de Geoapify; las ubicaciones manuales y las sugerencias locales siguen funcionando sin ella. La vista previa del mapa no requiere una clave de Geoapify.",
+      "search": "Cuando escribes una consulta de ubicación con la búsqueda activada, Calino envía el texto de la consulta y tu clave de API a Geoapify. Geoapify también recibe metadatos de red habituales, como tu dirección IP. Calino no envía títulos de eventos, notas, asistentes ni identificadores de calendarios, y no busca automáticamente eventos existentes.",
+      "storage": "Calino guarda tu clave de API y la asociación entre una ubicación seleccionada y el evento guardado en este dispositivo. La clave y las coordenadas recordadas localmente no se exportan ni se sincronizan con tu servidor de calendario. El texto de ubicación del evento sigue sincronizándose normalmente si usas la sincronización de calendario. En Ajustes puedes desactivar la búsqueda en línea para eliminar la clave y borrar por separado las ubicaciones guardadas del mapa.",
+      "maps": "Solo cuando pulsas Mostrar mapa solicita Calino contenido cartográfico a OpenFreeMap. Las solicitudes de teselas pueden revelar el área mostrada y metadatos de red habituales, como tu dirección IP. Calino no solicita la ubicación actual de tu dispositivo ni carga mapas al limitarse a mostrar tu calendario.",
+      "providers": "Estos servicios de terceros tienen sus propias políticas de privacidad y prácticas de tratamiento de datos:"
+    },
     "section6": {
-      "heading": "6. Contacto",
+      "heading": "7. Contacto",
       "body": "Si tienes preguntas sobre esta política de privacidad, ponte en contacto con:"
     }
   },

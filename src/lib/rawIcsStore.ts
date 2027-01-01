@@ -70,12 +70,16 @@ export async function putRawIcs(
  *
  * The etag comes back with it so a caller can tell that the server has moved on
  * since we captured this original and decline to patch a stale one.
+ * Consumers reading account-scoped data must provide the expected calendar:
+ * an href and ETag are not globally unique across authenticated principals.
  */
 export async function getRawIcs(
-  href: string
+  href: string,
+  expectedCalendarId?: string
 ): Promise<{ ics: string | null; etag?: string } | undefined> {
   const record = await db.rawIcs.get(href)
-  if (!record) return undefined
+  if (!record || (expectedCalendarId !== undefined && record.calendarId !== expectedCalendarId))
+    return undefined
   return { ics: record.ics, etag: record.etag }
 }
 
