@@ -345,6 +345,7 @@
     "locationSearch": {
       "onlineSource": "Online resultaat",
       "mapCredits": "Kaartvermelding",
+      "searchCredits": "Zoekvermelding",
       "showMap": "Kaart tonen (laadt OpenFreeMap online)",
       "hideMap": "Kaart verbergen",
       "unavailable": "Online locatiedienst niet beschikbaar"

@@ -36,6 +36,15 @@ async function setup(page: Page) {
   const settings = page.locator('[data-setting="location-search"]')
   await settings.getByRole('button', { name: 'Enable' }).click()
   await expect(settings.getByRole('button', { name: 'Disable' })).toBeVisible()
+  await expect(settings.getByRole('link', { name: 'Geoapify', exact: true })).toHaveAttribute(
+    'href',
+    'https://www.geoapify.com/'
+  )
+  await expect(settings.getByRole('link', { name: 'OpenStreetMap', exact: true })).toHaveAttribute(
+    'href',
+    'https://www.openstreetmap.org/copyright'
+  )
+
   await page.goto('/week')
   await page.locator('[data-date]').first().waitFor()
   return calls
@@ -73,6 +82,38 @@ test('inline editor: accessible pinned attribution, selected place commits, canc
     page.getByRole('option', { name: address }).locator('[data-component="location-query-match"]')
   ).toHaveText('Test Street')
   await expect(attribution).toBeVisible()
+  const searchInfo = attribution.locator('summary')
+  await expect(searchInfo).toHaveAccessibleName('Search credits')
+  await expect(attribution.getByRole('link')).toHaveCount(0)
+  await searchInfo.click()
+  await expect(attribution.getByRole('link', { name: 'Geoapify' })).toHaveAttribute(
+    'href',
+    'https://www.geoapify.com/'
+  )
+  await expect(attribution.getByRole('link', { name: 'OpenStreetMap' })).toHaveAttribute(
+    'href',
+    'https://www.openstreetmap.org/copyright'
+  )
+  await expect(input(page)).toHaveValue('Test Street')
+  await expect(page.getByRole('option')).toHaveCount(5)
+  await searchInfo.click()
+  await expect(attribution.getByRole('link')).toHaveCount(0)
+  await input(page).press('Tab')
+  await expect(searchInfo).toBeFocused()
+  await searchInfo.press('Enter')
+  await expect(attribution.getByRole('link', { name: 'Geoapify' })).toBeVisible()
+  await searchInfo.press('Tab')
+  await expect(attribution.getByRole('link', { name: 'Geoapify' })).toBeFocused()
+  await page.keyboard.press('Tab')
+  await expect(attribution.getByRole('link', { name: 'OpenStreetMap' })).toBeFocused()
+  await page.keyboard.press('Tab')
+  await expect(input(page)).toBeFocused()
+  await expect(menu).toHaveCount(0)
+  await input(page).fill('Test Stree')
+  await input(page).fill('Test Street')
+  await expect(page.getByRole('option')).toHaveCount(5)
+  await expect(attribution.getByRole('link')).toHaveCount(0)
+
   const menuBox = (await menu.boundingBox())!
   const attributionBox = (await attribution.boundingBox())!
   expect(attributionBox.y + attributionBox.height).toBeLessThanOrEqual(
@@ -268,6 +309,14 @@ test('matching history and online results remain distinguishable in full and qui
   const online = page.getByRole('option', { name: address + ', Online result', exact: true })
   await expect(local.locator('[data-component="location-query-match"]')).toHaveText('Test Street')
   await expect(online.locator('[data-component="location-query-match"]')).toHaveText('Test Street')
+  const fullCredits = page.locator('[data-component="location-picker-attribution"]')
+  const fullInfo = fullCredits.locator('summary')
+  await fullInfo.click()
+  await expect(fullCredits.getByRole('link', { name: 'Geoapify' })).toBeVisible()
+  await expect(modal).toBeVisible()
+  await fullInfo.click()
+  await expect(fullCredits.getByRole('link')).toHaveCount(0)
+
   await online.click()
   await modal.locator('[data-component="modal-save"]').click()
   await card('Full online duplicate').click()

@@ -233,6 +233,7 @@
     "locationSearch": {
       "onlineSource": "Online-Ergebnis",
       "mapCredits": "Kartenquellen",
+      "searchCredits": "Suchquellen",
       "showMap": "Karte anzeigen (lädt OpenFreeMap online)",
       "hideMap": "Karte ausblenden",
       "unavailable": "Online-Ortsdienst nicht verfügbar"

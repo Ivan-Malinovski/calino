@@ -224,6 +224,19 @@ export function LocationPicker({
   }
 
   const handleKeyDown = (event: ReactKeyboardEvent<HTMLInputElement>): void => {
+    // The popup is portaled out of the editor's normal Tab order. Expose its
+    // separate attribution disclosure as a keyboard stop without counting it
+    // as a selectable address.
+    if (event.key === 'Tab' && !event.shiftKey && listIsOpen && active?.places.length) {
+      const summary = menuRef.current?.querySelector<HTMLElement>('summary')
+      if (summary) {
+        event.preventDefault()
+        event.stopPropagation()
+        summary.focus()
+        return
+      }
+    }
+
     if (event.key === 'Escape') {
       if (!open || suggestions.length === 0) return
       event.preventDefault()
@@ -325,8 +338,21 @@ export function LocationPicker({
               if (e.key === 'Escape') {
                 e.preventDefault()
                 e.stopPropagation()
-                setOpen(false)
                 inputRef.current?.focus()
+                setOpen(false)
+              } else if (e.key === 'Tab' && e.target instanceof Element) {
+                const details = e.target.closest('details')
+                if (!details) return
+                const stops = Array.from(
+                  details.querySelectorAll<HTMLElement>(details.open ? 'summary, a' : 'summary')
+                )
+                const atEdge = e.shiftKey ? e.target === stops[0] : e.target === stops.at(-1)
+                if (atEdge) {
+                  e.preventDefault()
+                  e.stopPropagation()
+                  inputRef.current?.focus()
+                  setOpen(false)
+                }
               }
             }}
             style={
@@ -381,12 +407,19 @@ export function LocationPicker({
               ))}
             </ul>
             {!!active?.places.length && (
-              <div
+              <details
                 className={styles.locationAttribution}
                 data-component="location-picker-attribution"
               >
+                <summary
+                  aria-label={t('modals.locationSearch.searchCredits')}
+                  title={t('modals.locationSearch.searchCredits')}
+                  onPointerDown={(e) => e.preventDefault()}
+                  onMouseDown={(e) => e.preventDefault()}
+                >
+                  <span aria-hidden="true">ⓘ</span>
+                </summary>
                 <small>
-                  Powered by{' '}
                   <a
                     href="https://www.geoapify.com/"
                     target="_blank"
@@ -405,7 +438,7 @@ export function LocationPicker({
                     OpenStreetMap
                   </a>
                 </small>
-              </div>
+              </details>
             )}
           </div>,
           document.body

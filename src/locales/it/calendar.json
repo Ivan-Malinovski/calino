@@ -345,6 +345,7 @@
     "locationSearch": {
       "onlineSource": "Risultato online",
       "mapCredits": "Attribuzioni mappa",
+      "searchCredits": "Attribuzioni ricerca",
       "showMap": "Mostra mappa (carica OpenFreeMap online)",
       "hideMap": "Nascondi mappa",
       "unavailable": "Servizio di localizzazione non disponibile"

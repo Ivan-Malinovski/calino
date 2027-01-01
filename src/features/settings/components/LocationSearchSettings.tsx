@@ -34,6 +34,15 @@ export function LocationSearchSettings() {
             {t('general.locationSearch.getKey')}
           </a>
         </div>
+        <div className={styles.rowDesc}>
+          <a href="https://www.geoapify.com/" target="_blank" rel="noreferrer">
+            Geoapify
+          </a>{' '}
+          · ©{' '}
+          <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">
+            OpenStreetMap
+          </a>
+        </div>
         {failed && <small role="alert">{t('general.locationSearch.failed')}</small>}
       </div>
       <div className={styles.rowControl} style={{ flexWrap: 'wrap' }}>
