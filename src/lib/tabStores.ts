@@ -1,4 +1,5 @@
 // Loaded by foreground only, after the initial hydration gates.
+import { stopPush } from '@/features/desktop/push/control'
 import { cacheBlocked, cacheStatus, prepareWriter } from './cacheStorage'
 import { registerTabCoordinator, isWriter } from './tabSession'
 import { useCalendarStore } from '@/store/calendarStore'
@@ -67,6 +68,7 @@ export function connectTabStores(): void {
       if (state.isModalOpen && !manual) return 'draft'
     },
     leave() {
+      stopPush()
       // An undo from the last editing session could erase another tab's work.
       useHistoryStore.getState().clear()
       toast.dismiss()

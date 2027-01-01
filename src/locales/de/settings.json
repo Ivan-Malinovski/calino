@@ -18,6 +18,40 @@
     "blur": "Unscharfer Hintergrund",
     "disabled": "Das System hat die Fenstereffekte deaktiviert."
   },
+  "push": {
+    "title": "Push-Aktualisierung",
+    "desc": "Aktualisiert ein Konto, sobald der Server eine Änderung meldet. Funktioniert, solange Calino geöffnet ist, mit CalDAV-Servern, die WebDAV Push unterstützen. Die automatische Synchronisierung folgt deiner Einstellung, auch wenn sie ausgeschaltet ist.",
+    "privacy": "Push läuft über einen ntfy-Server, den du auswählst und dem du vertraust. Er sieht eine zufällige Adresse, deine IP-Adresse und den Zeitpunkt von Änderungen. Kalenderinhalte sind verschlüsselt. Der Kalenderserver erhält die zufällige Adresse. Diese Einstellungen bleiben auf diesem Gerät.",
+    "origin": "ntfy-Server",
+    "originHint": "HTTPS-Adresse ohne Pfad, Benutzername oder Passwort.",
+    "originLocked": "Schalte Push für alle Konten aus, um den Server zu ändern.",
+    "originInvalid": "Gib eine HTTPS-Adresse ohne Pfad, Benutzername oder Passwort ein.",
+    "sameOrigin": "Verwende einen anderen Server als deinen Kalenderserver oder Proxy.",
+    "enable": "Push-Aktualisierung für {{account}}",
+    "noAccounts": "Füge ein CalDAV-Konto mit HTTPS-Adresse hinzu, um Push zu verwenden.",
+    "accountLimit": "Push unterstützt bis zu {{max}} Konten gleichzeitig.",
+    "calendarLimit": "Push gilt für die ersten {{max}} Kalender. Die übrigen werden nach Zeitplan aktualisiert.",
+    "cleanup": "{{account}}: {{number}} Registrierungen wurden nicht vom Server entfernt. Sie laufen spätestens am {{date}} ab.",
+    "removedAccount": "Entferntes Konto",
+    "retry": "Erneut versuchen",
+    "state": {
+      "connecting": "Verbindung wird hergestellt…",
+      "listening": "Aktiv für {{live}} von {{total}} Kalendern.",
+      "retrying": "Verbindung unterbrochen. Neuer Versuch in Kürze.",
+      "failed": "Push ist nicht verfügbar."
+    },
+    "issue": {
+      "unsupported": "Der Kalenderserver unterstützt WebDAV Push nicht.",
+      "davBlocked": "Der Kalenderserver ist nicht erreichbar oder erlaubt keine Push-Anfragen aus dem Browser.",
+      "auth": "Der Kalenderserver hat die Anmeldung abgelehnt.",
+      "rejected": "Der Kalenderserver hat die Registrierung abgelehnt.",
+      "uncertain": "Der Kalenderserver hat eine Registrierung nicht bestätigt. Calino wartet auf ihren Ablauf, bevor es einen neuen Versuch gibt.",
+      "providerBlocked": "Der ntfy-Server ist nicht erreichbar oder erlaubt keine Anfragen aus dem Browser.",
+      "provider": "Der ntfy-Server hat die Verbindung geschlossen oder ungültig geantwortet.",
+      "storage": "Die Push-Einstellungen konnten auf diesem Gerät nicht gespeichert werden.",
+      "stale": "Das Konto wurde geändert. Push verbindet sich neu."
+    }
+  },
   "nav": {
     "title": "Einstellungen",
     "general": "Allgemein",

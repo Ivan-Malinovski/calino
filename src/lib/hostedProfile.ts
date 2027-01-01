@@ -19,7 +19,12 @@ const DATA_KEYS = [
   'calino.masterPassword',
 ]
 
-const CALINO_DATABASES = new Set(['calino-raw-ics', 'calino-attachments', 'calino-contact-photos'])
+const CALINO_DATABASES = new Set([
+  'calino-raw-ics',
+  'calino-attachments',
+  'calino-contact-photos',
+  'calino-push',
+])
 
 export function getHostedProfile(): string | null {
   try {

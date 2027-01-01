@@ -1,3 +1,5 @@
+import { sha256 } from '@noble/hashes/sha2.js'
+import { bytesToHex, utf8ToBytes } from '@noble/hashes/utils.js'
 import type { CalDAVCredentials } from '../types'
 import { createUuid } from '@/lib/uuid'
 import { validateCustomHeaders } from './customHeaders'
@@ -55,8 +57,9 @@ export async function saveCredentials(
   }
 }
 
-function getAllStoredCredentials(): StoredCredential[] {
-  const stored = localStorage.getItem(CREDENTIALS_KEY)
+function getAllStoredCredentials(
+  stored = localStorage.getItem(CREDENTIALS_KEY)
+): StoredCredential[] {
   if (!stored) return []
   try {
     return JSON.parse(stored) as StoredCredential[]
@@ -70,8 +73,11 @@ function getAllStoredCredentials(): StoredCredential[] {
  * Decrypt all stored credentials.
  * Handles migration from legacy plaintext format.
  */
-export async function getAllCredentials(): Promise<CalDAVCredentials[]> {
-  const stored = getAllStoredCredentials()
+async function readCredentials(
+  snapshot: string | null,
+  migrate: boolean
+): Promise<CalDAVCredentials[] | undefined> {
+  const stored = getAllStoredCredentials(snapshot)
   let migrated = false
 
   const credentials: CalDAVCredentials[] = []
@@ -85,8 +91,10 @@ export async function getAllCredentials(): Promise<CalDAVCredentials[]> {
     } else if (typeof cred.password === 'string') {
       // Legacy plaintext format — decrypt and migrate
       password = cred.password
-      cred.password = await encryptPassword(cred.password)
-      migrated = true
+      if (migrate) {
+        cred.password = await encryptPassword(cred.password)
+        migrated = true
+      }
     } else {
       console.warn('[CalDAV] Unknown password format for credential', cred.id)
       continue
@@ -108,12 +116,22 @@ export async function getAllCredentials(): Promise<CalDAVCredentials[]> {
     })
   }
 
-  // Save migrated credentials back to storage
+  // Encryption/decryption yields. A reset, deletion, edit, or another
+  // migration during that wait must not write or return the stale snapshot.
+  if (localStorage.getItem(CREDENTIALS_KEY) !== snapshot) return undefined
   if (migrated) {
     localStorage.setItem(CREDENTIALS_KEY, JSON.stringify(stored))
   }
 
   return credentials
+}
+
+export async function getAllCredentials(): Promise<CalDAVCredentials[]> {
+  const first = await readCredentials(localStorage.getItem(CREDENTIALS_KEY), true)
+  if (first) return first
+  // A concurrent startup reader may have completed the same legacy migration.
+  // Read the latest state once, without migrating again or resurrecting anything.
+  return (await readCredentials(localStorage.getItem(CREDENTIALS_KEY), false)) ?? []
 }
 
 /**
@@ -129,6 +147,26 @@ const revisions = new Map<string, number>()
 
 export function credentialRevision(id: string): number {
   return revisions.get(id) ?? 0
+}
+
+/**
+ * Identifies one stored version of a credential. Editing an account keeps the
+ * credential id, so the id alone cannot tell that the password was replaced.
+ * Covers the encrypted entry only, which has a random IV, so it reveals nothing.
+ */
+export async function pushCredentialRevision(id: string): Promise<string | undefined> {
+  const find = () => getAllStoredCredentials().find((c) => c.id === id)
+  const entry = find()
+  if (entry && !isEncryptedPassword(entry.password)) {
+    await getCredentialById(id) // migrates the legacy plaintext format
+  }
+  return storedRevision(id)
+}
+
+export function storedRevision(id: string): string | undefined {
+  const entry = getAllStoredCredentials().find((c) => c.id === id)
+  if (!entry || !isEncryptedPassword(entry.password)) return
+  return bytesToHex(sha256(utf8ToBytes(JSON.stringify(entry))))
 }
 
 export function deleteCredential(id: string): void {

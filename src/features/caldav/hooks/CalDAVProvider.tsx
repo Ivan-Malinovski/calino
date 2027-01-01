@@ -1,3 +1,5 @@
+import { isOpenPage } from '@/features/desktop/openPage'
+import { usePush } from '@/features/desktop/push/useDesktopPush'
 import { useEffect, useEffectEvent, type ReactNode, type JSX } from 'react'
 import { onDisplaySync, trackTabWork } from '@/lib/tabSession'
 import { CalDAVContext } from './calDAVContext'
@@ -28,6 +30,7 @@ export function CalDAVProvider({
   const writer = useTabWriter()
   // DisplayAgenda owns its own provisioning, feed and calendar retry cycle.
   useAutoSync(writer && !display, caldav)
+  usePush(isOpenPage() && writer && !display, caldav)
   const refresh = useEffectEvent(async () => {
     if (caldav.syncState.status === 'syncing') return
     try {

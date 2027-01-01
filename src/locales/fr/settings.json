@@ -18,6 +18,40 @@
     "blur": "Arrière-plan flou",
     "disabled": "Le système a désactivé les effets de fenêtre."
   },
+  "push": {
+    "title": "Mises à jour push",
+    "desc": "Actualise un compte dès que son serveur signale une modification. Fonctionne tant que Calino est ouvert, avec les serveurs CalDAV compatibles WebDAV Push. La synchronisation automatique conserve votre réglage, même si elle est désactivée.",
+    "privacy": "Le push passe par un serveur ntfy que vous choisissez et auquel vous faites confiance. Il voit une adresse aléatoire, votre adresse IP et le moment des modifications. Le contenu du calendrier est chiffré. Votre serveur de calendrier reçoit l’adresse aléatoire. Ces réglages restent sur cet appareil.",
+    "origin": "Serveur ntfy",
+    "originHint": "Adresse HTTPS sans chemin, identifiant ni mot de passe.",
+    "originLocked": "Désactivez le push pour tous les comptes pour changer de serveur.",
+    "originInvalid": "Saisissez une adresse HTTPS sans chemin, identifiant ni mot de passe.",
+    "sameOrigin": "Utilisez un serveur différent de votre serveur de calendrier ou de votre proxy.",
+    "enable": "Mises à jour push pour {{account}}",
+    "noAccounts": "Ajoutez un compte CalDAV avec une adresse HTTPS pour utiliser le push.",
+    "accountLimit": "Le push prend en charge jusqu’à {{max}} comptes à la fois.",
+    "calendarLimit": "Le push couvre les {{max}} premiers calendriers. Les autres utilisent l’actualisation planifiée.",
+    "cleanup": "{{account}} : {{number}} enregistrements non supprimés du serveur. Ils expirent au plus tard le {{date}}.",
+    "removedAccount": "Compte supprimé",
+    "retry": "Réessayer",
+    "state": {
+      "connecting": "Connexion…",
+      "listening": "Actif pour {{live}} calendriers sur {{total}}.",
+      "retrying": "Connexion perdue. Nouvelle tentative sous peu.",
+      "failed": "Le push est indisponible."
+    },
+    "issue": {
+      "unsupported": "Le serveur de calendrier ne prend pas en charge WebDAV Push.",
+      "davBlocked": "Le serveur de calendrier est injoignable ou n’autorise pas les requêtes push depuis le navigateur.",
+      "auth": "Le serveur de calendrier a refusé la connexion.",
+      "rejected": "Le serveur de calendrier a refusé l’enregistrement.",
+      "uncertain": "Le serveur de calendrier n’a pas confirmé un enregistrement. Calino attend son expiration avant de réessayer.",
+      "providerBlocked": "Le serveur ntfy est injoignable ou n’autorise pas les requêtes depuis le navigateur.",
+      "provider": "Le serveur ntfy a fermé la connexion ou envoyé une réponse non valide.",
+      "storage": "Impossible d’enregistrer les réglages push sur cet appareil.",
+      "stale": "Le compte a changé. Le push va se reconnecter."
+    }
+  },
   "nav": {
     "title": "Paramètres",
     "general": "Général",

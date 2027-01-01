@@ -1,3 +1,4 @@
+import { suspendPush } from '@/features/desktop/push/control'
 import { IncompleteCalendarDiscovery } from '../client/calendarHomes'
 import { hasSyncAccess } from './syncAccess'
 import { inFlightSyncs, replay, type AccountRun } from './syncActivity'
@@ -151,6 +152,12 @@ const cardDavCheckedAccounts = new Set<string>()
 // just deleted (the pending-change tombstone only exists on the failure path,
 // so the happy path had a resurrection window). Shared across hook instances.
 const inFlightDeletes = new Set<string>()
+
+// A push can arrive after the current run read the server's sync token.
+// Wait for that snapshot to finish before invoking the normal sync path.
+export function currentAccountSync(accountId: string): Promise<void> | undefined {
+  return inFlightSyncs.get(accountId)?.done
+}
 
 const rollingWriteQueues = new Map<string, Promise<unknown>>()
 
@@ -588,7 +595,7 @@ export interface UseCalDAVReturn {
     }
   ) => Promise<void>
   testAccount: (accountId: string) => Promise<ProbeResult>
-  syncAccount: (accountId: string) => Promise<void>
+  syncAccount: (accountId: string, manual?: boolean) => Promise<void>
   syncAll: (options?: { active?: () => boolean; accountIds?: string[] }) => Promise<void>
   /** Clear every CalDAV change cursor, then sync everything from scratch. Waits
    *  out an in-flight sync first so it cannot re-commit the old cursors. */
@@ -1662,12 +1669,12 @@ export function useCalDAVInstance(): UseCalDAVReturn {
   )
 
   const removeAccount = useCallback(async (accountId: string): Promise<void> => {
+    const resumePush = await suspendPush(accountId)
     // A late discovery response could otherwise restore deleted calendars.
     while (inFlightSyncs.has(accountId)) {
       await Promise.allSettled([inFlightSyncs.get(accountId)?.done])
     }
-    if (!isWriter()) return
-    const account = storage.getAccountById(accountId)
+    const account = isWriter() ? storage.getAccountById(accountId) : undefined
     if (account) {
       deleteCredential(account.credentialId)
       const accountCalendars = storage.getCalendarsByAccountId(accountId)
@@ -1682,6 +1689,7 @@ export function useCalDAVInstance(): UseCalDAVReturn {
       setAccounts(storage.getAllAccounts())
       setCalendars(storage.getAllCalendars())
     }
+    resumePush?.()
   }, [])
 
   const runSyncAccount = useCallback(
@@ -2467,6 +2475,7 @@ export function useCalDAVInstance(): UseCalDAVReturn {
       // Editing an account can be the longest wait in the app: a server probe
       // followed, when the principal changed, by a full calendar re-fetch and
       // event sync. Narrate the stages so it doesn't read as a hang.
+      let resumePush: (() => void) | undefined
       return withProgress(i18n.t('caldav:progress.checkingConnection'), async (reportProgress) => {
         const account = storage.getAccountById(accountId)
         if (!account) {
@@ -2581,6 +2590,19 @@ export function useCalDAVInstance(): UseCalDAVReturn {
             ? await discoverPrincipalCalendars()
             : undefined
         ensureIdle()
+        resumePush = await suspendPush(accountId)
+        if (resumePush) {
+          const current = storage.getAccountById(accountId)
+          if (
+            !hasSyncAccess() ||
+            current?.credentialId !== account.credentialId ||
+            current.serverUrl !== account.serverUrl ||
+            current.username !== account.username ||
+            current.proxyUrl !== account.proxyUrl
+          )
+            throw new Error(i18n.t('calendar:collections.busy'))
+          ensureIdle()
+        }
         const releaseCalendars =
           checkedCalendars && reserveCalendars(checkedCalendars, account.protocol, accountId)
         try {
@@ -2666,7 +2688,7 @@ export function useCalDAVInstance(): UseCalDAVReturn {
 
         setAccounts(storage.getAllAccounts())
         setCalendars(storage.getAllCalendars())
-      })
+      }).finally(() => resumePush?.())
     },
     [syncAccount, storeAddCalendar, storeDeleteCalendar]
   )

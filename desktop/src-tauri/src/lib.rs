@@ -3,6 +3,7 @@ mod links;
 mod popup;
 #[cfg(target_os = "linux")]
 mod portal;
+mod push;
 mod shortcuts;
 mod startup;
 mod tray;
@@ -20,6 +21,15 @@ pub fn run() {
         .plugin(tauri_plugin_single_instance::init(|app, args, _cwd| {
             shortcuts::launch(app, &args, false)
         }))
+        .manage(push::Streams::default())
+        .on_page_load(|view, payload| {
+            if view.label() == "main"
+                && matches!(payload.event(), tauri::webview::PageLoadEvent::Started)
+            {
+                use tauri::Manager;
+                view.state::<push::Streams>().reset();
+            }
+        })
         .manage(shortcuts::DesktopState::default());
     // The global-hotkey Linux backend requires X11, even for initialization.
     let builder = if shortcuts::direct() {
@@ -33,6 +43,9 @@ pub fn run() {
         .plugin(shim)
         .invoke_handler(tauri::generate_handler![
             effects::set_window_effects,
+            push::push_available,
+            push::ntfy_stream,
+            push::stop_ntfy,
             startup::startup_mode,
             startup::set_startup_mode,
             shortcuts::shortcut_backend,
