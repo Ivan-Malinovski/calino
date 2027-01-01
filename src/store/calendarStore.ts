@@ -664,6 +664,7 @@ export const useCalendarStore = create<CalendarStore>()(
           }
           return
         }
+        useLocationSettingsStore.getState().reconcileEventChanges([event], [])
         const state = get()
         const autoCategoryNames = applyAutoCategories(
           event.title,
@@ -708,6 +709,7 @@ export const useCalendarStore = create<CalendarStore>()(
         // Calling bumpRangeExpansionVersion() afterwards would cause Zustand's
         // persist middleware to serialize the complete store a second time.
         const nextVersion = nextRangeExpansionVersion()
+        useLocationSettingsStore.getState().reconcileEventChanges(upserts, deleteIds)
         const deleteIdSet = new Set(deleteIds)
         const upsertIds = new Set(upserts.map((event) => event.id))
         // Keep batch reconciliation's IndexedDB cleanup in step with
@@ -1257,6 +1259,7 @@ export const useCalendarStore = create<CalendarStore>()(
 
       deleteCalendar: (id: string): void => {
         if (!isWriter()) return
+        useLocationSettingsStore.getState().forgetCalendar(id)
         // Raw ICS blobs carry the calendar id, so they go in one query rather
         // than per event — which also catches resources no local event maps to.
         deleteRawIcsForCalendar(id).catch(() => {})

@@ -39,6 +39,15 @@ describe('committed event coordinate associations', () => {
     expect(matchingEventPlace(store().places, event)).toBeUndefined()
     expect(matchingEventPlace(store().places, two)?.lat).toBe(56)
   })
+  it('forgets superseded sync associations and deleted calendars', () => {
+    store().rememberPlace(event, place)
+    store().reconcileEventChanges([{ ...event, location: 'Different address' }], [])
+    store().reconcileEventChanges([event], [])
+    expect(matchingEventPlace(store().places, event)).toBeUndefined()
+    store().rememberPlace(event, place)
+    store().forgetCalendar(event.calendarId)
+    expect(store().places).toEqual([])
+  })
   it('refreshes only own record when sync confirms a new revision', () => {
     const original = store().rememberPlace(event, place)!
     store().refreshPlace(original, { ...event, etag: 'v2', syncStatus: 'pending' })

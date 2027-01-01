@@ -45,6 +45,8 @@ interface LocationSettings {
   readKey: () => Promise<string | null>
   rememberPlace: (event: CalendarEvent, place: Place) => EventPlace | undefined
   forgetEvent: (id: string) => void
+  forgetCalendar: (id: string) => void
+  reconcileEventChanges: (upserts: CalendarEvent[], deleteIds: string[]) => void
   refreshPlace: (original: EventPlace, event: CalendarEvent) => void
   clearPlaces: () => void
 }
@@ -65,6 +67,22 @@ export const useLocationSettingsStore = create<LocationSettings>()(
       forgetEvent: (id) => {
         if (get().places.some((p) => p.eventId === id))
           set({ places: get().places.filter((p) => p.eventId !== id) })
+      },
+      forgetCalendar: (id) => {
+        if (get().places.some((p) => p.calendarId === id))
+          set({ places: get().places.filter((p) => p.calendarId !== id) })
+      },
+      reconcileEventChanges: (upserts, deleteIds) => {
+        const records = get().places
+        if (!records.length) return
+        const byId = new Map(upserts.map((event) => [event.id, event]))
+        const deleted = new Set(deleteIds)
+        const retained = records.filter((record) => {
+          const event = byId.get(record.eventId)
+          if (event) return !!matchingEventPlace([record], event)
+          return !deleted.has(record.eventId)
+        })
+        if (retained.length !== records.length) set({ places: retained })
       },
       rememberPlace: (event, place) => {
         if (!validPoint(place.lat, place.lon) || place.label !== event.location) return
