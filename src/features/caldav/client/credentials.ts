@@ -57,8 +57,9 @@ export async function saveCredentials(
   }
 }
 
-function getAllStoredCredentials(): StoredCredential[] {
-  const stored = localStorage.getItem(CREDENTIALS_KEY)
+function getAllStoredCredentials(
+  stored = localStorage.getItem(CREDENTIALS_KEY)
+): StoredCredential[] {
   if (!stored) return []
   try {
     return JSON.parse(stored) as StoredCredential[]
@@ -73,7 +74,8 @@ function getAllStoredCredentials(): StoredCredential[] {
  * Handles migration from legacy plaintext format.
  */
 export async function getAllCredentials(): Promise<CalDAVCredentials[]> {
-  const stored = getAllStoredCredentials()
+  const snapshot = localStorage.getItem(CREDENTIALS_KEY)
+  const stored = getAllStoredCredentials(snapshot)
   let migrated = false
 
   const credentials: CalDAVCredentials[] = []
@@ -110,8 +112,10 @@ export async function getAllCredentials(): Promise<CalDAVCredentials[]> {
     })
   }
 
-  // Save migrated credentials back to storage
+  // Encryption yields. A reset, deletion, edit, or another migration during
+  // that wait must not restore the stale array or return a removed password.
   if (migrated) {
+    if (localStorage.getItem(CREDENTIALS_KEY) !== snapshot) return []
     localStorage.setItem(CREDENTIALS_KEY, JSON.stringify(stored))
   }
 
