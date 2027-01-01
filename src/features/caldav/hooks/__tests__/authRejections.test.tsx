@@ -347,7 +347,9 @@ describe('resuming automatic sync', () => {
   it.each([401, 403, 503])('stays paused when a manual listing gets %i', async (status) => {
     const { id, host } = await pausedAccount()
     answer = (call) => (isHomeListing(call) ? status : undefined)
-    await manual(id)
+    // The cached calendars still sync, but that must not look like a recovery.
+    expect(await manual(id)).toContain('stays paused')
+    expect(sent(host).some((call) => call.method === 'REPORT')).toBe(true)
     // Manual syncs are always sent.
     expect(sent(host).some(isHomeListing)).toBe(true)
     calls = []

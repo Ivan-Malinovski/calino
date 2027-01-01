@@ -1,5 +1,6 @@
 import { IncompleteCalendarDiscovery } from '../client/calendarHomes'
 import { hasSyncAccess } from './syncAccess'
+import { inFlightSyncs, replay } from './syncActivity'
 import { useProvisioning } from '@/hooks/useProvisioning'
 import {
   contactSyncs,
@@ -135,9 +136,6 @@ function reserveCalendars(
   }
 }
 
-// Bug 23 fix: ref to prevent concurrent processPendingChanges execution
-const isProcessingRef = { current: false }
-
 // Module-level guard for auto-connect (shared across all hook instances)
 let autoConnectDone = false
 
@@ -152,12 +150,6 @@ const cardDavCheckedAccounts = new Set<string>()
 // just deleted (the pending-change tombstone only exists on the failure path,
 // so the happy path had a resurrection window). Shared across hook instances.
 const inFlightDeletes = new Set<string>()
-// Module-level guard: in-flight syncs keyed by account id. syncAccount snapshots
-// the store's events before its network fetch and then runs an authoritative
-// delete-reconciliation pass against that snapshot, so two overlapping runs for
-// the same account each reconcile against stale state. Callers get the existing
-// promise instead of starting a second run.
-const inFlightSyncs = new Map<string, Promise<void>>()
 
 const rollingWriteQueues = new Map<string, Promise<unknown>>()
 
@@ -185,6 +177,64 @@ const reportedUnreadable = new Set<string>()
 const MAX_RETRIES = 10
 
 const SIGN_IN_REJECTED = 'Sign-in rejected by the server (HTTP 401)'
+const STILL_PAUSED = 'Sync was incomplete, so automatic sync stays paused for this account'
+
+/**
+ * An automatic sync gave up early because its sign-in was refused. Its result
+ * says nothing about a manual sync, which would have run to the end.
+ */
+class AutoSyncStopped extends Error {}
+
+/** A queued write was held back because its automatic sync may not continue. */
+class ReplayStopped extends Error {}
+
+/** What an account sync needs to know about the sweep that started it. */
+interface SweepRun {
+  /** Whether an interactive caller is waiting for this account. */
+  notify: () => boolean
+  /** Set for automatic sweeps: whether queued edits may still be sent. */
+  mayReplay?: () => boolean
+}
+
+/**
+ * Checks `allow` at the moment a write is sent. Writes first read the cache and
+ * sometimes the server, so a check before calling the engine is too early.
+ * A move is several writes. Once the first is sent, stopping could duplicate or
+ * lose the event, so the rest of it may finish.
+ */
+function guardWrites(
+  client: CalendarBackend,
+  allow: () => boolean,
+  isMove: boolean
+): CalendarBackend {
+  let started = false
+  const check = (): void => {
+    if (!(isMove && started) && !allow()) {
+      throw new ReplayStopped('Automatic sync may not continue')
+    }
+  }
+  return new Proxy(client, {
+    get(target, name) {
+      const value: unknown = Reflect.get(target, name, target)
+      if (typeof value !== 'function') return value
+      if (name !== 'createEvent' && name !== 'updateEvent' && name !== 'deleteEvent') {
+        return value.bind(target)
+      }
+      return async (...args: unknown[]): Promise<unknown> => {
+        check()
+        // The CalDAV client lists the calendars before its first PUT. Have that
+        // done now, so that no request separates the check from the write.
+        const lookup: unknown = Reflect.get(target, 'findCalendarByUrl', target)
+        if (name !== 'deleteEvent' && typeof lookup === 'function') {
+          await lookup.call(target, args[0])
+          check()
+        }
+        started = true
+        return value.apply(target, args)
+      }
+    },
+  })
+}
 
 /** Whether the account's current sign-in was refused and has not worked since. */
 async function isSignInRejected(accountId: string): Promise<boolean> {
@@ -633,13 +683,20 @@ export function useCalDAVInstance(): UseCalDAVReturn {
 
   // Bug 23 fix: prevent concurrent execution of processPendingChanges
   // Process any pending changes that failed in previous sessions
-  // An automatic sync passes `skipRejected`, so a healthy account's sync does
-  // not replay another account's edits with a sign-in the server refused.
+  // An automatic sync passes `automatic`. Its replay sends no further edit once
+  // `mayReplay` is false. With `skipRejected`, a healthy account's sync does not
+  // replay another account's edits with a sign-in the server refused.
   const processPendingChanges = useCallback(
-    async (skipRejected = false) => {
-    if (!isWriter() || isProcessingRef.current) return
+    async (automatic?: { mayReplay: () => boolean; skipRejected: boolean }) => {
+    if (!isWriter()) return
+    if (replay.running) {
+      if (!automatic) replay.independent = true
+      return
+    }
     const finish = beginTabWork()
-    isProcessingRef.current = true
+    replay.running = true
+    replay.independent = !automatic
+    const mayReplay = (): boolean => replay.independent || !automatic || automatic.mayReplay()
 
     try {
       // Never attempt network writes while the browser reports offline. The
@@ -662,6 +719,7 @@ export function useCalDAVInstance(): UseCalDAVReturn {
       let failed = 0
 
       for (const change of changes) {
+        if (!mayReplay()) break
         // A later edit can replace this snapshot at any await, including
         // while a previous entry in this batch was being processed.
         const current = (): boolean => storage.getPendingChanges().some((c) => c.id === change.id)
@@ -734,23 +792,27 @@ export function useCalDAVInstance(): UseCalDAVReturn {
         const credential = await Promise.resolve(getCredentialById(account.credentialId)).catch(
           () => undefined
         )
-        if (!credential || !current()) continue
+        if (!credential || !current() || !mayReplay()) continue
           if (
-            skipRejected &&
+            automatic?.skipRejected &&
+            !replay.independent &&
             isRejected(signInKey(account.serverUrl, credential, account.proxyUrl))
           ) {
             continue
           }
         try {
-          const client = await createCalendarBackend(
+          const backend = await createCalendarBackend(
             account.serverUrl,
             credential,
             account.proxyUrl,
             account.protocol
           )
+          const client = automatic
+            ? guardWrites(backend, mayReplay, change.type === 'move')
+            : backend
           const engine = new SyncEngine(client, change.calendarId)
 
-          if (!current()) continue
+          if (!current() || !mayReplay()) continue
           const pauseConflict = (remote?: string): void => {
             // Keep the durable payload AND its reconciliation guard until
             // another edit or explicit conflict resolution. No repeated background toasts.
@@ -1008,7 +1070,8 @@ export function useCalDAVInstance(): UseCalDAVReturn {
           retryAfterByChangeId.delete(change.id)
           succeeded++
         } catch (err) {
-          if (!current()) continue
+          // Nothing was sent, so this is not a failed attempt.
+          if (!current() || err instanceof ReplayStopped) continue
           const disposition = classifyPendingChangeError(err, change.type)
           switch (disposition.kind) {
             case 'retry':
@@ -1063,7 +1126,7 @@ export function useCalDAVInstance(): UseCalDAVReturn {
       return { succeeded, failed }
     } finally {
       finish()
-      isProcessingRef.current = false
+      replay.running = false
     }
     },
     [storeUpdateEvent, storeDeleteEvent]
@@ -1649,7 +1712,7 @@ export function useCalDAVInstance(): UseCalDAVReturn {
   }, [])
 
   const runSyncAccount = useCallback(
-    async (accountId: string, notify: () => boolean): Promise<void> => {
+    async (accountId: string, { notify, mayReplay }: SweepRun): Promise<void> => {
       const account = storage.getAccountById(accountId)
       if (!account) {
         return
@@ -1670,9 +1733,16 @@ export function useCalDAVInstance(): UseCalDAVReturn {
         signIn !== undefined && rejectionCount(signIn) > refusalsBefore
       // An automatic sync stops asking once its sign-in is refused. It keeps
       // what it already received. A manual sync always runs to the end.
-      const mustStop = (): boolean => !notify() && wasRefused()
+      // Remembered from the moment it stops: a manual request that joins later
+      // cannot bring back the work that was skipped and needs its own sync.
+      let stopped = false
+      const mustStop = (): boolean => {
+        stopped ||= !notify() && wasRefused()
+        return stopped
+      }
       // False when a failure below was survived rather than reported.
       let complete = true
+      let wasPaused = false
 
       let collision = false
       try {
@@ -1682,6 +1752,7 @@ export function useCalDAVInstance(): UseCalDAVReturn {
         }
         signIn = signInKey(account.serverUrl, credential, account.proxyUrl)
         refusalsBefore = rejectionCount(signIn)
+        wasPaused = isRejected(signIn)
 
         const client = await createCalendarBackend(
           account.serverUrl,
@@ -2331,32 +2402,52 @@ export function useCalDAVInstance(): UseCalDAVReturn {
           error: error instanceof Error ? error.message : i18n.t('caldav:ui.syncFailed'),
         }))
         useCalDAVSyncStore.getState().setStatus('idle')
+        if (mustStop()) {
+          throw new AutoSyncStopped(error instanceof Error ? error.message : String(error))
+        }
         throw error
       } finally {
         // Ordinary sync failures still allow replay. Leave queued edits
         // untouched when discovery could not establish calendar ownership.
-        if (!collision) await processPendingChanges(!notify())
+        if (!collision) {
+          await processPendingChanges(mayReplay && { mayReplay, skipRejected: !notify() })
+        }
       }
 
+      if (stopped && syncErrors.length === 0) syncErrors.push(SIGN_IN_REJECTED)
       if (syncErrors.length > 0) {
-        throw new Error(`Sync finished with errors: ${syncErrors.join('; ')}`)
+        const message = `Sync finished with errors: ${syncErrors.join('; ')}`
+        throw stopped ? new AutoSyncStopped(message) : new Error(message)
       }
+      if (!signIn || !notify()) return
       // Only a manual sync that worked proves that the sign-in is usable again.
-      if (signIn && notify() && complete && !wasRefused()) clearRejection(signIn)
+      if (complete && !wasRefused()) clearRejection(signIn)
+      // What did arrive is kept, but this must not look like a recovery.
+      else if (wasPaused && isRejected(signIn)) throw new Error(STILL_PAUSED)
     },
     [conflictResolution, applyEventChanges, processPendingChanges]
   )
 
   const syncAccount = useCallback(
-    (accountId: string, notify: () => boolean = () => true): Promise<void> => {
-      if (!isWriter()) return Promise.resolve()
-      const existing = inFlightSyncs.get(accountId)
-      if (existing) return existing
-      const run = trackTabWork(runSyncAccount(accountId, notify)).finally(() => {
-        inFlightSyncs.delete(accountId)
+    (accountId: string, sweepRun?: SweepRun): Promise<void> => {
+      const start = (): Promise<void> => {
+        if (!isWriter()) return Promise.resolve()
+        const existing = inFlightSyncs.get(accountId)
+        if (existing) return existing
+        const run = trackTabWork(
+          runSyncAccount(accountId, sweepRun ?? { notify: () => true })
+        ).finally(() => {
+          inFlightSyncs.delete(accountId)
+        })
+        inFlightSyncs.set(accountId, run)
+        return run
+      }
+      if (sweepRun || !inFlightSyncs.has(accountId)) return start()
+      // A manual request shares a running sync, unless that one gave up early.
+      return start().catch((error: unknown) => {
+        if (!(error instanceof AutoSyncStopped)) throw error
+        return start()
       })
-      inFlightSyncs.set(accountId, run)
-      return run
     },
     [runSyncAccount]
   )
@@ -2755,15 +2846,16 @@ export function useCalDAVInstance(): UseCalDAVReturn {
                 // Only timer requests have an activity predicate. Keep persistent
                 // issue summaries quiet unless an interactive caller joins.
                 const notify = () => current.requests.some((r) => !r.active && r.ids.includes(id))
+                const active = pending.active
+                const mayReplay = active && (() => hasSyncAccess() && (notify() || active()))
                 try {
-                  await syncAccount(id, notify)
+                  await syncAccount(id, { notify, mayReplay })
                   current.results.set(id, null)
                 } catch (err) {
                   console.warn(`[CalDAV] Sync failed for account ${id}:`, err)
-                  // An automatic attempt may have stopped early. Do not hand its
-                  // result to a manual request that joins this sweep later.
-                  const refused = pending.active && (await isSignInRejected(id))
-                  if (refused && !notify()) {
+                  // Do not hand the result of an attempt that stopped early to a
+                  // manual request, whenever that joined this sweep.
+                  if (err instanceof AutoSyncStopped) {
                     pending.paused.add(id)
                     continue
                   }

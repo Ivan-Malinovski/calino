@@ -6,6 +6,7 @@ import { useConfigStore } from '@/store/configStore'
 import { useProgressStore } from '@/store/progressStore'
 import { useSettingsStore } from '@/store/settingsStore'
 import { hasSyncAccess } from './syncAccess'
+import { hasSyncInFlight } from './syncActivity'
 import type { useCalDAVInstance } from './useCalDAV'
 
 /** Wait this long before looking again while something blocks an overdue sync. */
@@ -41,6 +42,8 @@ export function useAutoSync(enabled: boolean, caldav: ReturnType<typeof useCalDA
 
   const isBusy = useEffectEvent(
     () =>
+      // The statuses below turn idle before a sync has finished its last work.
+      hasSyncInFlight() ||
       caldav.syncState.status === 'syncing' ||
       useCalDAVSyncStore.getState().status === 'syncing' ||
       useProgressStore.getState().tasks.length > 0
