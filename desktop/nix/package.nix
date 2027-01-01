@@ -44,7 +44,7 @@ rustPlatform.buildRustPackage (finalAttrs: {
     };
     pnpm = pnpm_10;
     fetcherVersion = 5;
-    hash = "sha256-RzhRvTOBr2X9Tt6p1kGMkFI/Jtwg7mSxYu/nQd3guNE=";
+    hash = "sha256-FqvSGZDHiwMBIRLU9XiBx+b35LaTDd+zTK9sLa0pNBs=";
   };
 
   nativeBuildInputs = [
