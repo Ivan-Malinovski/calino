@@ -2595,6 +2595,27 @@ describe('useCalDAV', () => {
       expect(mockAccountStorage.updateAccountLastSync).toHaveBeenCalledTimes(2)
     })
 
+    it('preserves manual sync of local accounts when runtime configuration is unavailable', async () => {
+      mockAccountStorage.getAllAccounts.mockReturnValue([mockAccount])
+      mockAccountStorage.getAllCalendars.mockReturnValue([])
+      mockAccountStorage.getAccountById.mockReturnValue(mockAccount)
+      mockAccountStorage.getCalendarsByAccountId.mockReturnValue([])
+      const { result } = renderHook(() => useCalDAV())
+      await waitFor(() => expect(result.current.accounts).toHaveLength(1))
+      const previous = useConfigStore.getState().runtimeConfigFailed
+      try {
+        useConfigStore.setState({ runtimeConfigFailed: true })
+        await act(async () => {
+          await result.current.syncAll()
+        })
+        expect(
+          mockAccountStorage.updateAccountLastSync.mock.calls.map((call) => call[0])
+        ).toContain(mockAccount.id)
+      } finally {
+        useConfigStore.setState({ runtimeConfigFailed: previous })
+      }
+    })
+
     it('syncs all accounts', async () => {
       mockAccountStorage.getAllAccounts.mockReturnValue([mockAccount])
       mockAccountStorage.getAllCalendars.mockReturnValue([])

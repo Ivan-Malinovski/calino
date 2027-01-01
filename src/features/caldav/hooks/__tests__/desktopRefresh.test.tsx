@@ -44,6 +44,22 @@ it('refreshes every five minutes even across renders and stops on unmount', asyn
   expect(state.syncAll).toHaveBeenCalledTimes(2)
 })
 
+it('does not automatically refresh while the hosted configuration is unavailable', async () => {
+  const previous = useConfigStore.getState().runtimeConfigFailed
+  try {
+    useConfigStore.setState({ runtimeConfigFailed: true })
+    render(provider())
+    await vi.advanceTimersByTimeAsync(5 * minute)
+    expect(state.syncAll).not.toHaveBeenCalled()
+    useConfigStore.setState({ runtimeConfigFailed: false })
+    window.dispatchEvent(new Event('focus'))
+    await vi.advanceTimersByTimeAsync(0)
+    expect(state.syncAll).toHaveBeenCalledTimes(1)
+  } finally {
+    useConfigStore.setState({ runtimeConfigFailed: previous })
+  }
+})
+
 it('waits offline, catches up once on restore and throttles focus and visibility', async () => {
   const online = vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false)
   render(provider())

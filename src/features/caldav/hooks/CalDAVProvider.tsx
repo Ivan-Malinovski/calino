@@ -10,7 +10,8 @@ import { useTabWriter } from '@/hooks/useTabWriter'
 import { useJmapPush } from './useJmapPush'
 
 function canRefresh(): boolean {
-  return hasSyncAccess() && navigator.onLine && useConfigStore.getState().configLoaded
+  const config = useConfigStore.getState()
+  return hasSyncAccess() && navigator.onLine && config.configLoaded && !config.runtimeConfigFailed
 }
 
 function useDesktopRefresh(enabled: boolean, caldav: ReturnType<typeof useCalDAVInstance>) {
