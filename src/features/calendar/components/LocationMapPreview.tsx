@@ -42,7 +42,7 @@ function EventPoint({ event }: { event: CalendarEvent }) {
     }
   }, [snapshot, eligible])
   if (eligible && !imported) return null
-  const place = local ?? imported?.point
+  const place = imported?.point ?? local
   return place && validPoint(place.lat, place.lon) ? (
     <Preview key={JSON.stringify(place)} place={place} />
   ) : null

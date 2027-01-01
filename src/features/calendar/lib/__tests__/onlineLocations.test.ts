@@ -8,6 +8,9 @@ describe('optional address searching', () => {
     'meet.example.test)',
     'Room 192.0.2.1',
     'meet.example.test,',
+    '会议.中国/join',
+    '会议。中国）',
+    'մուտք.հայ/meeting',
     'Room https://example.com/join',
     'meet.google.com',
     'someone@example.org',
@@ -17,9 +20,12 @@ describe('optional address searching', () => {
   ])('excludes %s', (value) => {
     expect(isAddressQuery(value)).toBe(false)
   })
-  it.each(['Herlev Station', '123 Main St', '北京 中国'])('allows %s', (value) => {
-    expect(isAddressQuery(value)).toBe(true)
-  })
+  it.each(['Herlev Station', '123 Main St', 'Nørrebrogade 15, 2. sal', '北京 中国'])(
+    'allows %s',
+    (value) => {
+      expect(isAddressQuery(value)).toBe(true)
+    }
+  )
   it('only sends address text, omits credentials, validates points', async () => {
     const mock = vi.spyOn(globalThis, 'fetch').mockResolvedValue(
       new Response(

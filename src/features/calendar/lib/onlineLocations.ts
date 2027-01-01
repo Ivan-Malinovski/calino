@@ -20,7 +20,7 @@ export function isAddressQuery(value: string): boolean {
   return (
     value.trim().length >= 3 &&
     value.length <= 250 &&
-    !/(?:[:]|www\.|@|\/\/|\\|(?:\d{1,3}\.){3}\d{1,3}|[a-z0-9-]+\.[a-z]{2,}(?=[^a-z]|$))/i.test(
+    !/(?:[:：@＠]|\/\/|\\|(?:\d{1,3}\.){3}\d{1,3}|[\p{L}\p{N}-]+[.．。｡]\p{L}{2,}(?=[^\p{L}]|$))/iu.test(
       value
     ) &&
     !Array.from(value).some((char) => char.charCodeAt(0) < 32 || char.charCodeAt(0) === 127)

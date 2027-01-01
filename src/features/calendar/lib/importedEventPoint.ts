@@ -7,6 +7,8 @@ import { validPoint, type Place } from './onlineLocations'
 // not guess which recurrence component supplied coordinates or query DAV.
 export function canReadImportedPoint(event: CalendarEvent): boolean {
   return !!(
+    event.type !== 'task' &&
+    event.type !== 'journal' &&
     event.uid &&
     event.resourceHref &&
     event.etag &&
@@ -31,6 +33,8 @@ export function pointFromRaw(
     if (events.length !== 1) return
     const component = events[0]
     if (
+      component.getAllProperties('uid').length !== 1 ||
+      component.getAllProperties('location').length > 1 ||
       component.getFirstPropertyValue('uid') !== event.uid ||
       component.hasProperty('recurrence-id') ||
       component.hasProperty('rrule') ||
