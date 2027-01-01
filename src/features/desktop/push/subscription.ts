@@ -17,7 +17,14 @@ import { useConfigStore } from '@/store/configStore'
 import { isOpenPage } from '../openPage'
 import { invoke, isDesktop } from '../tauri'
 import { usePushControl, type Unresolved } from './control'
-import { davClient, eligible } from './dav'
+import {
+  davClient,
+  eligible,
+  REQUEST_LIMIT,
+  type Authority,
+  type DavClient,
+  type Intent,
+} from './dav'
 import { createReceiver } from './encryption'
 import { issueOf, PushError } from './errors'
 import { createEndpoint, validOrigin } from './protocol'
@@ -88,11 +95,8 @@ function enqueue<T>(task: (check: Check) => Promise<T>): Promise<T> {
   queue = result.catch(() => {})
   return result
 }
-const atMost = (task: Promise<unknown>) =>
-  Promise.race([
-    task.catch(() => {}),
-    new Promise<void>((resolve) => setTimeout(resolve, REVOKE_LIMIT)),
-  ])
+const atMost = (task: Promise<unknown>, limit = REVOKE_LIMIT) =>
+  Promise.race([task.catch(() => {}), new Promise<void>((resolve) => setTimeout(resolve, limit))])
 
 function allowed() {
   const state = useConfigStore.getState()
@@ -112,11 +116,89 @@ async function scopeOf(account: CalDAVAccount): Promise<Scope | undefined> {
   return { credentialId, username, serverUrl, proxyUrl: account.proxyUrl || undefined, revision }
 }
 
-function client(record: PushRecord) {
+/** Changes that wait for the queue. A registration must not run ahead of them. */
+let changes: ((config: PushConfig) => PushConfig)[] = []
+
+const collectionsOf = (account: CalDAVAccount) =>
+  eligible(account, getCalendarsByAccountId(account.id))
+    .map((cal) => cal.url)
+    .slice(0, MAX_COLLECTIONS)
+
+/** Counts the times this tab stopped being the one that runs push. */
+let tenure = 0
+
+const originOf = (url: string) => new URL(url).origin
+
+/** Each DELETE on its way, as it could still hit a registration made meanwhile. */
+const removing = new Set<{ collection: string; born: number; answer: Promise<unknown> }>()
+const removalOnItsWay = (collection: string) =>
+  [...removing].find((removal) =>
+    // From before a reset: its address could go to any calendar on that server.
+    removal.born !== epoch
+      ? originOf(removal.collection) === originOf(collection)
+      : removal.collection === collection
+  )?.answer
+
+const isPending = ({ pending = 0 }: Registration) => pending > Date.now()
+/** An address in use by another registration, so the old one is gone already. */
+const ownedByOther = (own: Registration, location: string) =>
+  records.some((r) =>
+    r.registrations.some((other) => other !== own && !r.retired && other.active === location)
+  )
+
+/**
+ * Decides about every request, from what is stored and selected at that moment.
+ * Servers may use an address again, so a DELETE is also judged by who owns it.
+ */
+function authority(record: PushRecord): Authority {
   const { accountId, scope } = record
-  const valid = () => {
+  const born = { epoch, tenure }
+
+  const permits = (intent: Intent) => {
     const account = getAccountById(accountId)
-    return hasSyncAccess() && !!account && matches(account, scope)
+    if (!hasSyncAccess() || !account || !matches(account, scope)) return false
+    // Not loaded: another tab may have changed the records since.
+    if (!loaded) return false
+    const { collection } = intent
+
+    if (intent.kind === 'discard') {
+      // Only after exactly one reset, in a tab that ran push all the time. Then
+      // `records` holds every registration that is newer than this address.
+      if (epoch !== born.epoch + 1 || tenure !== born.tenure) return false
+      return !records.some((r) =>
+        r.registrations.some(
+          (other) =>
+            other.locations.includes(intent.location) ||
+            (isPending(other) && originOf(other.collection) === originOf(collection))
+        )
+      )
+    }
+
+    if (!records.includes(record)) return false
+    const own = record.registrations.find((r) => r.collection === collection)
+    if (intent.kind === 'remove')
+      return (
+        !!own &&
+        leftovers(own).includes(intent.location) &&
+        !ownedByOther(own, intent.location) &&
+        // The answer may bring this very address.
+        !records.some(
+          (r) =>
+            !r.retired &&
+            r.registrations.some((o) => o !== own && o.collection === collection && isPending(o))
+        )
+      )
+
+    const planned = changes.reduce((value, change) => change(value), config)
+    return (
+      intent.active() &&
+      !record.retired &&
+      !suspended.has(accountId) &&
+      planned.accounts.includes(accountId) &&
+      planned.origin.replace(/\/$/, '') === record.origin &&
+      collectionsOf(account).includes(collection) &&
+      (intent.kind === 'discover' || !removalOnItsWay(collection))
+    )
   }
   const authorize = async () => {
     if ((await credentialRevision(scope.credentialId)) !== scope.revision)
@@ -132,7 +214,31 @@ function client(record: PushRecord) {
       throw new PushError('stale')
     return credential
   }
-  return davClient(scope, authorize, valid, () => records.includes(record))
+  const sent = (intent: Intent, request: Promise<unknown>) => {
+    if (intent.kind !== 'remove' && intent.kind !== 'discard') return
+    const entry = {
+      collection: intent.collection,
+      born: born.epoch,
+      // Not every `fetch` is sure to honour its own time limit.
+      answer: atMost(request, REQUEST_LIMIT),
+    }
+    removing.add(entry)
+    void entry.answer.then(() => removing.delete(entry))
+  }
+  return { authorize, permits, sent }
+}
+
+function client(record: PushRecord): DavClient {
+  const dav = davClient(record.scope, authority(record))
+  return {
+    ...dav,
+    async remove(collection, location) {
+      const own = record.registrations.find((r) => r.collection === collection)
+      // Nothing left to remove. What has this address now looks after it.
+      if (own && ownedByOther(own, location)) return
+      await dav.remove(collection, location)
+    },
+  }
 }
 
 async function persist(record: PushRecord) {
@@ -235,6 +341,12 @@ function open(record: PushRecord, collections: string[]) {
       const account = getAccountById(accountId)
       return allowed() && !suspended.has(accountId) && !!account && matches(account, record.scope)
     },
+    removing: removalOnItsWay,
+    registered: () => {
+      // A running session looks after its own record.
+      if (records.some((r) => r.retired && r.registrations.some((e) => leftovers(e).length)))
+        reconcile()
+    },
     sync: () => syncAccount!(accountId),
     inFlight: () => currentAccountSync(accountId),
     status: (value) => setStatus(accountId, { [accountId]: value }),
@@ -298,6 +410,7 @@ async function update(check: Check) {
     // Another tab owns the records now and may change them.
     closeAll()
     loaded = false
+    tenure++
     const saved = await loadConfig()
     check()
     usePushControl.setState({ config: saved, unresolved: [] })
@@ -318,10 +431,10 @@ async function update(check: Check) {
     const account = getAccountById(id)
     if (!account || suspended.has(id) || wanted.size >= MAX_ACCOUNTS) continue
     if (!validOrigin(config.origin, account.serverUrl, account.proxyUrl)) continue
-    const collections = eligible(account, getCalendarsByAccountId(id)).map((cal) => cal.url)
+    const collections = collectionsOf(account)
     const scope = collections.length ? await scopeOf(account) : undefined
     check()
-    if (scope) wanted.set(id, { scope, collections: collections.slice(0, MAX_COLLECTIONS) })
+    if (scope) wanted.set(id, { scope, collections })
   }
   const origin = config.origin.replace(/\/$/, '')
   const usable = (record: PushRecord) => {
@@ -405,27 +518,38 @@ export function startManager(sync: (id: string) => Promise<void>) {
   syncAccount = sync
   usePushControl.setState({
     handlers: {
-      stop: closeAll,
+      stop() {
+        tenure++
+        closeAll()
+      },
       revoke,
       resume(accountId) {
         suspended.delete(accountId)
         reconcile()
       },
-      configure: (change) =>
-        enqueue(async (check) => {
+      configure: (change) => {
+        changes.push(change)
+        const applied = () => {
+          changes = changes.filter((c) => c !== change)
+        }
+        return enqueue(async (check) => {
           if (!isWriter()) return
           await load(check)
           const next = change(config)
           await trackTabWork(saveConfig(next))
           check()
           config = next
+          applied()
           await update(check)
-        }).catch((error) => {
-          // The account changed or push was reset meanwhile. Nothing is broken.
-          if (issueOf(error, 'storage') === 'stale') return
-          usePushControl.setState({ storageFailed: true })
-          throw error
-        }),
+        })
+          .catch((error) => {
+            // The account changed or push was reset meanwhile. Nothing is broken.
+            if (issueOf(error, 'storage') === 'stale') return
+            usePushControl.setState({ storageFailed: true })
+            throw error
+          })
+          .finally(applied)
+      },
       retry: () =>
         enqueue(async (check) => {
           if (!isWriter()) return
@@ -450,6 +574,7 @@ export function startManager(sync: (id: string) => Promise<void>) {
         )
         // Whatever still runs belongs to the past, and nothing waits for it.
         epoch++
+        changes = []
         queue = Promise.resolve()
         waiting = false
         closeAll()
@@ -466,6 +591,7 @@ export function startManager(sync: (id: string) => Promise<void>) {
   return () => {
     syncAccount = undefined
     loaded = false
+    tenure++
     closeAll()
     usePushControl.setState({ handlers: undefined, config: undefined, unresolved: [] })
   }

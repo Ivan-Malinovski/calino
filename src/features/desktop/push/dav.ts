@@ -9,6 +9,7 @@ import { collectionTopic, properties, registrationBody, registrationUrl } from '
 import type { Scope } from './store'
 
 const LIFETIME = 3600000
+export const REQUEST_LIMIT = 15000
 /** Clock difference allowed before a registration counts as gone. */
 export const SKEW = 60000
 
@@ -73,25 +74,37 @@ async function xml(response: Response) {
   }
 }
 
+/** What a request is for. Enough to decide, at any moment, whether it may be sent. */
+export type Intent =
+  /** For a session that still wants the calendar. Only `register` changes the server. */
+  | { kind: 'discover' | 'register'; collection: string; active: () => boolean }
+  /** Removing an address that the record lists and no longer uses. */
+  | { kind: 'remove'; collection: string; location: string }
+  /** Removing an address that was answered after a reset had wiped the record. */
+  | { kind: 'discard'; collection: string; location: string }
+
+/** The only say in whether a request may be sent. See `authority` in subscription.ts. */
+export interface Authority {
+  /**
+   * Reads and checks the credential again for every request, and throws if the
+   * account no longer matches the scope. Nothing here keeps it.
+   */
+  authorize: () => Promise<CalDAVCredentials>
+  /** Must answer from what is true right now, without waiting. */
+  permits: (intent: Intent) => boolean
+  /** Told about every request in the same step that sends it. */
+  sent: (intent: Intent, answer: Promise<unknown>) => void
+}
+
 /**
- * `authorize` reads and checks the credential again for every request, and
- * throws if the account no longer matches `scope`. Nothing here keeps it.
- *
- * That takes time, in which the reason for a request can disappear. So every
- * request has an `allowed`, asked again in the same step that sends it. `stale`
- * therefore always means that nothing was sent.
+ * Reading the credential takes time, in which the reason for a request can
+ * disappear or its address can get a new owner. So `permits` is asked again in
+ * the same step that sends it. `stale` therefore always means that nothing was sent.
  */
-export function davClient(
-  scope: Scope,
-  authorize: () => Promise<CalDAVCredentials>,
-  /** The account still matches `scope` and this tab may use its credentials. */
-  valid: () => boolean,
-  /** This device still keeps the record that the requests are for. */
-  recorded: () => boolean
-) {
-  async function request(method: string, url: string, allowed: () => boolean, body?: string) {
+export function davClient(scope: Scope, { authorize, permits, sent }: Authority) {
+  async function request(method: string, url: string, intent: Intent, body?: string) {
     const check = () => {
-      if (!valid() || !allowed()) throw new PushError('stale')
+      if (!permits(intent)) throw new PushError('stale')
     }
     check()
     const credential = await authorize()
@@ -103,7 +116,7 @@ export function davClient(
       credentials: 'omit' as const,
       cache: 'no-store' as const,
       maxRedirections: 0,
-      signal: AbortSignal.timeout(15000),
+      signal: AbortSignal.timeout(REQUEST_LIMIT),
       headers: {
         Authorization: basicAuthHeader(credential.username, credential.password),
         ...(body ? { 'Content-Type': 'application/xml; charset=utf-8' } : {}),
@@ -115,7 +128,9 @@ export function davClient(
     check()
     let response: Response
     try {
-      response = await fetch(target, options)
+      const answer = fetch(target, options)
+      sent(intent, answer)
+      response = await answer
     } catch {
       // A browser reports a CORS refusal and a lost connection the same way.
       throw new PushError('davBlocked')
@@ -132,18 +147,18 @@ export function davClient(
     if (!response.ok) throw new PushError('unsupported')
   }
 
-  async function remove(collection: string, location: string, allowed: () => boolean) {
+  async function remove(kind: 'remove' | 'discard', collection: string, location: string) {
     // Stored data decides where a DELETE goes, so check it like a response.
     const url = registrationUrl(collection, location)
     if (new URL(url).origin !== new URL(scope.serverUrl).origin) throw new PushError('stale')
-    const result = await request('DELETE', url, allowed)
+    const result = await request('DELETE', url, { kind, collection, location })
     if (![404, 410].includes(result.status)) check(result)
   }
 
   return {
     async discover(collection: string, active: () => boolean) {
-      const allowed = () => recorded() && active()
-      const options = await request('OPTIONS', collection, allowed)
+      const intent: Intent = { kind: 'discover', collection, active }
+      const options = await request('OPTIONS', collection, intent)
       check(options)
       const capabilities = options.headers.get('DAV')
       // Without CORS exposure a browser cannot read this header. The push
@@ -154,7 +169,7 @@ export function davClient(
           : !capabilities.split(',').some((t) => t.trim() === 'webdav-push')
       )
         throw new PushError('unsupported')
-      const result = await request('PROPFIND', collection, allowed, properties)
+      const result = await request('PROPFIND', collection, intent, properties)
       check(result)
       try {
         if (result.status !== 207) throw new Error('Missing properties')
@@ -175,7 +190,7 @@ export function davClient(
       const body = registrationBody(endpoint, receiver, requested)
       let result: Response
       try {
-        result = await request('POST', collection, () => recorded() && active(), body)
+        result = await request('POST', collection, { kind: 'register', collection, active }, body)
       } catch (error) {
         if (error instanceof PushError && error.code !== 'davBlocked') throw error
         throw new PushError('uncertain')
@@ -197,13 +212,14 @@ export function davClient(
       }
     },
 
-    remove: (collection: string, location: string) => remove(collection, location, recorded),
+    remove: (collection: string, location: string) => remove('remove', collection, location),
 
     /**
-     * Only for an address that the server returned after a reset had removed the
-     * record. Nothing else would ever remove it. The credentials must still match.
+     * For an address that the server returned after a reset had removed the
+     * record. Not sent if anything newer could own that address. The server then
+     * drops it when it expires.
      */
-    discard: (collection: string, location: string) => remove(collection, location, () => true),
+    discard: (collection: string, location: string) => remove('discard', collection, location),
   }
 }
 export type DavClient = ReturnType<typeof davClient>

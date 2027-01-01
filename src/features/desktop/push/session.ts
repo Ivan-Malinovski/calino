@@ -22,6 +22,10 @@ interface Options {
   /** Keeps another tab from taking over halfway through a request. */
   work: <T>(task: Promise<T>) => Promise<T>
   active: () => boolean
+  /** A DELETE on its way that could still hit a new registration. */
+  removing: (collection: string) => Promise<unknown> | undefined
+  /** A registration was answered, so removals that gave way to it can go on. */
+  registered: () => void
   listen: Listen
   status: (value: SessionStatus) => void
   sync: () => Promise<void>
@@ -107,13 +111,17 @@ export async function removeLeftovers(
   const remaining = new Set(list.filter((l) => registration.ends[l] + SKEW >= Date.now()))
   if (due && remaining.size) await save()
   const gone = new Set<string>()
+  let sent = false
   await Promise.all(
     list.map(async (location) => {
       if (remaining.has(location)) {
         if (!due) return
         try {
           await dav.remove(registration.collection, location)
-        } catch {
+          sent = true
+        } catch (error) {
+          // Not sent at all, so there is no server to go easy on.
+          if (issueOf(error, 'davBlocked') !== 'stale') sent = true
           return
         }
       }
@@ -125,7 +133,7 @@ export async function removeLeftovers(
     registration.locations.map((location) => [location, registration.ends[location]])
   )
   if (gone.size === list.length) removals.delete(registration)
-  else if (due) {
+  else if (due && sent) {
     const tries = failed?.tries ?? 0
     removals.set(registration, { tries: tries + 1, next: backoff(60000, tries) })
   }
@@ -160,6 +168,8 @@ export function startSession(options: Options) {
   let again = false
   // Also right after a start: an earlier removal may still be in doubt.
   let force = true
+  /** A request was not sent, as the accounts had changed before `update` said so. */
+  let overtaken = false
   /** Registrations that failed with a clear answer. */
   const refused = new Map<string, { tries: number; next: number; issue: PushIssue }>()
 
@@ -190,6 +200,9 @@ export function startSession(options: Options) {
   }
 
   async function register(collection: string, topic: string) {
+    for (let busy; (busy = options.removing(collection));) await busy
+    if (!active()) throw new PushError('stale')
+    // From here to `pending` nothing may wait: it is what holds back later removals.
     let registration = find(collection)
     if (!registration) {
       registration = { collection, topic, locations: [], ends: {}, renew: 0 }
@@ -206,7 +219,7 @@ export function startSession(options: Options) {
       throw error
     }
     try {
-      // Throws `stale` if stopped, reset or deselected before the request is sent.
+      // Throws `stale` if anything that led here has changed before it is sent.
       const { location, expires, confirmed } = await dav.register(
         collection,
         record.endpoint,
@@ -226,7 +239,7 @@ export function startSession(options: Options) {
       try {
         await persist()
       } catch (error) {
-        // A reset came first and nothing will remember this address.
+        // If a reset came first, nothing will remember this address.
         if (issueOf(error, 'storage') === 'stale')
           await dav.discard(collection, location).catch(() => {})
         throw error
@@ -241,6 +254,8 @@ export function startSession(options: Options) {
         await persist()
       }
       throw error
+    } finally {
+      options.registered()
     }
   }
 
@@ -272,6 +287,7 @@ export function startSession(options: Options) {
         topics.set(collection, await work(dav.discover(collection, active)))
       } catch (error) {
         davIssue = issueOf(error, 'davBlocked')
+        if (davIssue === 'stale') overtaken = true
         // These would fail the same way for every other calendar.
         if (davIssue === 'auth' || davIssue === 'stale') break
       }
@@ -292,6 +308,7 @@ export function startSession(options: Options) {
         refused.delete(collection)
       } catch (error) {
         davIssue = issueOf(error, 'storage')
+        if (davIssue === 'stale') overtaken = true
         // Never sent. A calendar that is selected again need not wait for that.
         if (davIssue !== 'uncertain' && davIssue !== 'stale') {
           const tries = refused.get(collection)?.tries ?? 0
@@ -436,8 +453,10 @@ export function startSession(options: Options) {
     record,
     wants: (collection: string) => wanted.includes(collection),
     update(collections: string[]) {
-      if (collections.length === wanted.length && collections.every((c) => wanted.includes(c)))
-        return
+      const same =
+        collections.length === wanted.length && collections.every((c) => wanted.includes(c))
+      if (same && !overtaken) return
+      overtaken = false
       wanted = collections
       // A calendar selected again must not wait for the next removal attempt.
       force = true

@@ -72,7 +72,13 @@ replaces them after about a week.
   Calino settles the removal before it registers that calendar again. Until then
   Settings shows the calendar as not registered, and scheduled refresh continues.
 - **A reset** waits up to 20 seconds for removals. Answers that arrive later
-  can't store anything.
+  can't store anything. Calino removes a registration that is answered late only
+  if the same tab is still the editing tab, no second reset followed and no newer
+  registration could have its address. Otherwise it stays on the server until it
+  expires. Calino asks for one hour, but the server decides.
+- **Servers may use an address again.** Calino never sends a removal for an
+  address that a newer registration uses or may be about to get, and waits for a
+  removal already sent before it registers.
 - **If credentials change elsewhere**, for example in a mounted config, the old
   registrations can't be removed with the new ones. They remain until they expire.
 - **If a registration request gets no clear answer**, Calino waits for it to

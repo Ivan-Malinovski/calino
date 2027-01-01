@@ -772,6 +772,188 @@ it('keeps the replaced address until its successor is saved', async () => {
   expect(sent('POST')).toHaveLength(2)
 })
 
+/* 7. An address can get a new owner, and a request can lose its reason */
+
+/** A reset that overtakes a POST, whose answer then waits for the password to clean up. */
+async function lateCleanup() {
+  const answer = hold('POST')
+  void enable('a')
+  await vi.waitFor(() => expect(sent('POST')).toHaveLength(1))
+  const reset = resetPush()
+  await settle(20100)
+  await reset
+  expect(disk).toMatchObject(empty)
+  const lookup = holdLookup()
+  answer()
+  await lookup.reached()
+  requests.mockImplementation(dav)
+  return lookup.release
+}
+
+it.each([false, true])(
+  'a late cleanup never removes a new registration (same address: %s)',
+  async (reuse) => {
+    const release = await lateCleanup()
+    if (reuse) created = 0
+    await enable('a')
+    await listening()
+    const [active] = [...disk.records.values()].map((r) => r.registrations[0].active)
+    release()
+    await settle()
+    await restart()
+    await listening()
+    expect(sent('POST')).toHaveLength(2)
+    expect([...live]).toEqual([active])
+  }
+)
+
+it('a late cleanup gives way to a registration that is not answered yet', async () => {
+  const release = await lateCleanup()
+  created = 0
+  const answer = hold('POST')
+  await enable('a')
+  await vi.waitFor(() => expect(sent('POST')).toHaveLength(2))
+  release()
+  await settle()
+  expect(sent('DELETE')).toEqual([])
+  answer()
+  await listening()
+  expect([...live]).toEqual(['https://dav.invalid/push_subscription/1'])
+})
+
+it('a new registration waits for a late cleanup that is already on its way', async () => {
+  const release = await lateCleanup()
+  const answer = hold('DELETE')
+  release()
+  await vi.waitFor(() => expect(sent('DELETE')).toHaveLength(1))
+  created = 0
+  await enable('a')
+  await settle(5000)
+  expect(sent('POST')).toHaveLength(1)
+  answer()
+  await listening()
+  expect(sent('POST')).toHaveLength(2)
+  expect(live.size).toBe(1)
+})
+
+it.each(['second reset', 'handover and back'])('a late cleanup ends with a %s', async (event) => {
+  const release = await lateCleanup()
+  if (event === 'second reset') await resetPush()
+  else {
+    state.writer = false
+    handlers().stop()
+    state.writer = true
+  }
+  release()
+  await settle()
+  expect(sent('DELETE')).toEqual([])
+})
+
+it.each(['deselected in the account', 'now subscribed', 'turned off'])(
+  'sends no registration for a calendar that is %s while a retry waits for the password',
+  async (change) => {
+    const { release, reached } = holdLookup(3)
+    await enable('a')
+    await reached()
+    const retry = handlers().retry()
+    await settle()
+    let done: Promise<unknown> = Promise.resolve()
+    if (change === 'deselected in the account') state.accounts[0].collections = { calendars: [] }
+    if (change === 'now subscribed') state.calendars = [{ ...calendar('work'), isSubscribed: true }]
+    if (change === 'turned off') done = enable()
+    else reconcile()
+    await settle()
+    release()
+    await settle()
+    await Promise.all([retry, done])
+    expect(sent('POST')).toEqual([])
+    expect(sent('DELETE')).toEqual([])
+  }
+)
+
+it('notices a deselection that no reconcile has announced yet', async () => {
+  const { release, reached } = holdLookup(3)
+  await enable('a')
+  await reached()
+  state.calendars = [calendar('tasks')]
+  release()
+  await settle()
+  expect(sent('POST')).toEqual([])
+  // Selected again before the session ever heard of it.
+  select('work')
+  await listening()
+  expect(sent('POST')).toHaveLength(1)
+})
+
+it('a removal gives way to an unanswered registration of the same calendar, then goes on', async () => {
+  await enable('a')
+  await listening()
+  const { open: answer, opened } = gate()
+  const slow = only('POST', async (url, init) => {
+    const response = await dav(url, init)
+    await opened
+    return response
+  })
+  requests.mockImplementation((url, init) =>
+    init.method === 'DELETE' ? refuseRemovals(url, init) : slow(url, init)
+  )
+  // Another provider means another record, with the old one left to clean up.
+  await handlers().configure(() => ({ origin: 'https://other.invalid', accounts: ['a'] }))
+  await vi.waitFor(() => expect(sent('POST')).toHaveLength(2))
+  await vi.waitFor(() => expect(sent('DELETE')).toHaveLength(1))
+  requests.mockImplementation(dav)
+  await settle(61000)
+  reconcile()
+  await settle()
+  expect(sent('DELETE')).toHaveLength(1)
+  answer()
+  await vi.waitFor(() => expect(sent('DELETE')).toHaveLength(2))
+  await listening()
+  expect([...live]).toEqual(['https://dav.invalid/push_subscription/2'])
+})
+
+it('does not repeat an unanswered removal once another calendar has that address', async () => {
+  await enable('a')
+  await listening()
+  requests.mockImplementation(loseRemovals)
+  select('tasks')
+  created = 0
+  await vi.waitFor(() => expect(sent('POST')).toHaveLength(2))
+  await listening()
+  requests.mockImplementation(dav)
+  const removals = sent('DELETE').length
+  await handlers().retry()
+  await settle()
+  expect(sent('DELETE')).toHaveLength(removals)
+  expect(live.size).toBe(1)
+  expect(status()).toMatchObject({ live: 1 })
+  expect(unresolved()).toEqual([])
+})
+
+it('an answer that could not be saved leads to no second registration', async () => {
+  const answer = hold('POST')
+  await enable('a')
+  await vi.waitFor(() => expect(sent('POST')).toHaveLength(1))
+  state.saveFails = true
+  const off = enable().catch(() => {})
+  await settle()
+  answer()
+  await settle()
+  await off
+  await handlers()
+    .retry()
+    .catch(() => {})
+  expect(sent('DELETE')).toHaveLength(0)
+  expect([...disk.records.values()][0].registrations[0].pending).toBeGreaterThan(Date.now())
+  state.saveFails = false
+  await restart()
+  await enable('a')
+  await settle()
+  await handlers().retry()
+  expect(sent('POST')).toHaveLength(1)
+  expect(status()).toMatchObject({ live: 0, issue: 'uncertain' })
+})
+
 it('replaces registrations saved by an earlier version instead of trusting them', async () => {
   await enable('a')
   await listening()
