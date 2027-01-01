@@ -1,5 +1,8 @@
 {
   "desktop": {
+    "refresh": "Background refresh",
+    "interval": "Calendar refresh interval (minutes)",
+    "off": "Off",
     "startup": "Startup",
     "login": "Start Calino when I sign in",
     "loginHint": "Applies to this device only.",

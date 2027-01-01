@@ -1363,6 +1363,21 @@ describe('useCalDAV', () => {
   // removeAccount
   // -----------------------------------------------------------------------
   describe('removeAccount', () => {
+    it('lets an automatic sync settle before removing its account', async () => {
+      mockAccountStorage.getAllAccounts.mockReturnValue([mockAccount])
+      mockAccountStorage.getAccountById.mockReturnValue(mockAccount)
+      mockAccountStorage.getCalendarsByAccountId.mockReturnValue([])
+      const { result } = renderHook(() => useCalDAV())
+      await waitFor(() => expect(result.current.accounts).toHaveLength(1))
+      await act(async () => {
+        const sync = result.current.syncAll({ active: () => true })
+        const removal = result.current.removeAccount(mockAccount.id)
+        expect(mockAccountStorage.deleteAccount).not.toHaveBeenCalled()
+        await Promise.all([sync, removal])
+      })
+      expect(mockAccountStorage.deleteAccount).toHaveBeenCalledWith(mockAccount.id)
+    })
+
     it('removes account, credentials, and associated calendars', async () => {
       mockAccountStorage.getAllAccounts.mockReturnValue([mockAccount])
       mockAccountStorage.getAllCalendars.mockReturnValue([mockCalendar])
@@ -2497,6 +2512,21 @@ describe('useCalDAV', () => {
   // syncAll
   // -----------------------------------------------------------------------
   describe('syncAll', () => {
+    it('shares the entire automatic sweep with concurrent manual and display requests', async () => {
+      const accounts = [mockAccount, { ...mockAccount, id: 'second' }]
+      mockAccountStorage.getAllAccounts.mockReturnValue(accounts)
+      mockAccountStorage.getAccountById.mockImplementation(id => accounts.find(a => a.id === id))
+      mockAccountStorage.getCalendarsByAccountId.mockReturnValue([])
+      const { result } = renderHook(() => useCalDAV())
+      await waitFor(() => expect(result.current.accounts.length).toBe(2))
+      await act(async () => {
+        const automatic = result.current.syncAll({ active: () => true })
+        expect(result.current.syncAll()).toBe(automatic)
+        await automatic
+      })
+      expect(mockAccountStorage.updateAccountLastSync).toHaveBeenCalledTimes(2)
+    })
+
     it('syncs all accounts', async () => {
       mockAccountStorage.getAllAccounts.mockReturnValue([mockAccount])
       mockAccountStorage.getAllCalendars.mockReturnValue([])

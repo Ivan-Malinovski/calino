@@ -1,5 +1,8 @@
 {
   "desktop": {
+    "refresh": "Actualización en segundo plano",
+    "interval": "Intervalo de actualización del calendario (minutos)",
+    "off": "Desactivado",
     "startup": "Inicio",
     "login": "Iniciar Calino al iniciar sesión",
     "loginHint": "Solo se aplica a este dispositivo.",

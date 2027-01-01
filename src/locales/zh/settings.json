@@ -1,5 +1,8 @@
 {
   "desktop": {
+    "refresh": "后台刷新",
+    "interval": "日历刷新间隔（分钟）",
+    "off": "关闭",
     "startup": "启动",
     "login": "登录时启动 Calino",
     "loginHint": "仅适用于此设备。",

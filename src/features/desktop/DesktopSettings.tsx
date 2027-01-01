@@ -1,3 +1,6 @@
+import { useSettingsStore } from '@/store/settingsStore'
+import { deferEdit } from '@/lib/tabSession'
+import { normalizeRefresh, refreshMinutes } from './refresh'
 import { useEffect, useRef, useState, type JSX } from 'react'
 import { useTranslation } from 'react-i18next'
 import styles from '@/features/settings/components/Settings.module.css'
@@ -148,11 +151,41 @@ function Effects(): JSX.Element | null {
   )
 }
 
+function BackgroundRefresh(): JSX.Element {
+  const { t } = useTranslation('settings')
+  const minutes = useSettingsStore((s) => s.desktopRefreshMinutes)
+  return (
+    <section className={styles.group}>
+      <h3 className={styles.groupLabel}>{t('desktop.refresh')}</h3>
+      <label className={styles.row} data-component="setting-row">
+        <span className={styles.rowLabel}>{t('desktop.interval')}</span>
+        <select
+          className={styles.select}
+          value={minutes}
+          onChange={(event) => {
+            const value = normalizeRefresh(Number(event.target.value))
+            const save = () =>
+              useSettingsStore.getState().updateSettings({ desktopRefreshMinutes: value })
+            if (!deferEdit(save)) save()
+          }}
+        >
+          {refreshMinutes.map((value) => (
+            <option key={value} value={value}>
+              {value || t('desktop.off')}
+            </option>
+          ))}
+        </select>
+      </label>
+    </section>
+  )
+}
+
 export function DesktopSettings(): JSX.Element | null {
   if (!invoke) return null
   return (
     <>
       <Startup />
+      <BackgroundRefresh />
       <Effects />
     </>
   )
