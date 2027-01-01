@@ -1,4 +1,4 @@
-import type { JSX, KeyboardEvent as ReactKeyboardEvent } from 'react'
+import type { JSX, KeyboardEvent as ReactKeyboardEvent, FocusEvent as ReactFocusEvent } from 'react'
 import { createPortal } from 'react-dom'
 import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { CalendarEvent } from '@/types'
@@ -14,6 +14,12 @@ interface LocationPickerProps {
   onChange: (value: string, place?: Place) => void
   placeholder?: string
   id?: string
+  autoFocus?: boolean
+  inputClassName?: string
+  ariaLabel?: string
+  onBlur?: () => void
+  onEnter?: () => void
+  preview?: boolean
   /** Selector for the editable combobox input. */
   'data-component'?: string
 }
@@ -33,6 +39,12 @@ export function LocationPicker({
   onChange,
   placeholder,
   id,
+  autoFocus,
+  inputClassName,
+  ariaLabel,
+  onBlur,
+  onEnter,
+  preview,
   'data-component': dataComponent = 'location-picker-input',
 }: LocationPickerProps): JSX.Element {
   const { t } = useTranslation('calendar')
@@ -49,7 +61,7 @@ export function LocationPicker({
   const inputId = id ?? generatedInputId
   const containerRef = useRef<HTMLDivElement>(null)
   const inputRef = useRef<HTMLInputElement>(null)
-  const menuRef = useRef<HTMLUListElement>(null)
+  const menuRef = useRef<HTMLDivElement>(null)
   const optionRefs = useRef<Array<HTMLButtonElement | null>>([])
   const [open, setOpen] = useState(false)
   const [highlightedIndex, setHighlightedIndex] = useState(-1)
@@ -66,7 +78,16 @@ export function LocationPicker({
     open && typed && keyEncrypted && remote?.query === value && remote.key === keyEncrypted
       ? remote
       : null
-  const suggestions = [...new Set([...local, ...(active?.places.map((p) => p.label) ?? [])])]
+  const suggestions = [
+    ...local.map((label) => ({ label, place: undefined as Place | undefined, duplicate: false })),
+    ...Array.from(new Map((active?.places ?? []).map((p) => [p.label, p])).values()).map(
+      (place) => ({
+        label: place.label,
+        place,
+        duplicate: local.includes(place.label),
+      })
+    ),
+  ]
   useEffect(() => {
     if (!open || !typed || !keyEncrypted || !isAddressQuery(value)) return
     const controller = new AbortController()
@@ -93,13 +114,17 @@ export function LocationPicker({
     const input = inputRef.current
     if (!input) return
     const rect = input.getBoundingClientRect()
-    const dialog = containerRef.current?.closest('[role="dialog"]')
-    const footer = dialog?.querySelector('[data-component="modal-footer"]')
+    const dialog = containerRef.current?.closest(
+      '[role="dialog"], [data-component="event-preview"]'
+    )
+    const footer = dialog?.querySelector(
+      '[data-component="modal-footer"], [data-preview-footer]'
+    )
     const footerTop = footer?.getBoundingClientRect().top ?? window.innerHeight
     const gap = 4
     const spaceBelow = Math.max(0, Math.min(window.innerHeight, footerTop) - rect.bottom - gap)
     const spaceAbove = Math.max(0, rect.top - gap)
-    const placement = spaceBelow < 80 && spaceAbove > spaceBelow ? 'above' : 'below'
+    const placement = spaceBelow < 110 && spaceAbove > spaceBelow ? 'above' : 'below'
     const availableSpace = placement === 'above' ? spaceAbove : spaceBelow
 
     setMenuPosition({
@@ -140,14 +165,12 @@ export function LocationPicker({
     optionRefs.current[highlightedIndex]?.scrollIntoView({ block: 'nearest' })
   }, [highlightedIndex])
 
-  const selectSuggestion = (suggestion: string): void => {
-    const place = local.includes(suggestion)
-      ? undefined
-      : active?.places.find((p) => p.label === suggestion)
+  const selectSuggestion = (suggestion: (typeof suggestions)[number]): void => {
+    const { label, place } = suggestion
     setTyped(false)
     setRemote(null)
-    if (place) onChange(suggestion, place)
-    else onChange(suggestion)
+    if (place) onChange(label, place)
+    else onChange(label)
     setOpen(false)
     setHighlightedIndex(-1)
   }
@@ -184,7 +207,25 @@ export function LocationPicker({
           highlightedIndex >= 0 && highlightedIndex < suggestions.length ? highlightedIndex : 0
         ]
       )
+    } else if (event.key === 'Enter' && onEnter) {
+      event.preventDefault()
+      event.stopPropagation()
+      onEnter()
     }
+  }
+
+  const closeOnBlur = (event: ReactFocusEvent): void => {
+    const target = event.relatedTarget
+    if (
+      target instanceof Node &&
+      (containerRef.current?.contains(target) || menuRef.current?.contains(target))
+    )
+      return
+    setTyped(false)
+    setRemote(null)
+    setOpen(false)
+    setHighlightedIndex(-1)
+    onBlur?.()
   }
 
   return (
@@ -203,18 +244,15 @@ export function LocationPicker({
             : undefined
         }
         id={inputId}
+        aria-label={ariaLabel}
+        autoFocus={autoFocus}
         placeholder={placeholder}
         value={value}
         onFocus={() => {
           setOpen(true)
           setHighlightedIndex(-1)
         }}
-        onBlur={() => {
-          setTyped(false)
-          setRemote(null)
-          setOpen(false)
-          setHighlightedIndex(-1)
-        }}
+        onBlur={closeOnBlur}
         onChange={(event) => {
           setTyped(true)
           setRemote(null)
@@ -223,18 +261,26 @@ export function LocationPicker({
           setHighlightedIndex(-1)
         }}
         onKeyDown={handleKeyDown}
-        className={styles.modalInput}
+        className={inputClassName ?? styles.modalInput}
         data-component={dataComponent}
       />
       {active?.failed && <small role="status">{t('modals.locationSearch.unavailable')}</small>}
       {listIsOpen &&
         createPortal(
-          <ul
+          <div
             ref={menuRef}
-            id={listboxId}
-            role="listbox"
-            className={styles.locationSuggestions}
+            className={`${styles.locationSuggestions} ${preview ? styles.locationSuggestionsPreview : ''}`}
             data-component="location-picker-options"
+            onBlur={closeOnBlur}
+            onClick={(event) => event.stopPropagation()}
+            onKeyDown={(e) => {
+              if (e.key === 'Escape') {
+                e.preventDefault()
+                e.stopPropagation()
+                setOpen(false)
+                inputRef.current?.focus()
+              }
+            }}
             style={
               menuPosition.placement === 'above'
                 ? {
@@ -251,30 +297,41 @@ export function LocationPicker({
                   }
             }
           >
-            {suggestions.map((suggestion, index) => (
-              <li key={`${suggestion}-${index}`} role="presentation">
-                <button
-                  ref={(element) => {
-                    optionRefs.current[index] = element
-                  }}
-                  type="button"
-                  role="option"
-                  id={`${listboxId}-option-${index}`}
-                  aria-selected={index === highlightedIndex}
-                  className={`${styles.locationSuggestion} ${
-                    index === highlightedIndex ? styles.locationSuggestionActive : ''
-                  }`}
-                  data-component="location-picker-option"
-                  onPointerDown={(event) => event.preventDefault()}
-                  onMouseDown={(event) => event.preventDefault()}
-                  onClick={() => selectSuggestion(suggestion)}
-                >
-                  {suggestion}
-                </button>
-              </li>
-            ))}
+            <ul id={listboxId} role="listbox" className={styles.locationSuggestionList}>
+              {suggestions.map((suggestion, index) => (
+                <li key={`${suggestion.label}-${index}`} role="presentation">
+                  <button
+                    ref={(element) => {
+                      optionRefs.current[index] = element
+                    }}
+                    type="button"
+                    role="option"
+                    tabIndex={-1}
+                    id={`${listboxId}-option-${index}`}
+                    aria-selected={index === highlightedIndex}
+                    className={`${styles.locationSuggestion} ${
+                      index === highlightedIndex ? styles.locationSuggestionActive : ''
+                    }`}
+                    data-component="location-picker-option"
+                    onPointerDown={(event) => event.preventDefault()}
+                    onMouseDown={(event) => event.preventDefault()}
+                    onClick={() => selectSuggestion(suggestion)}
+                  >
+                    {suggestion.label}
+                    {suggestion.duplicate && (
+                      <small className={styles.locationOnlineBadge}>
+                        {t('modals.locationSearch.onlineSource')}
+                      </small>
+                    )}
+                  </button>
+                </li>
+              ))}
+            </ul>
             {!!active?.places.length && (
-              <li role="presentation">
+              <div
+                className={styles.locationAttribution}
+                data-component="location-picker-attribution"
+              >
                 <small>
                   Powered by{' '}
                   <a
@@ -295,9 +352,9 @@ export function LocationPicker({
                     OpenStreetMap
                   </a>
                 </small>
-              </li>
+              </div>
             )}
-          </ul>,
+          </div>,
           document.body
         )}
     </div>

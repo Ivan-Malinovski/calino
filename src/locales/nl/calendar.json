@@ -343,6 +343,7 @@
       "typeToConfirm": "Typ de naam van de agenda om te bevestigen:"
     },
     "locationSearch": {
+      "onlineSource": "Online resultaat",
       "showMap": "Kaart tonen (laadt OpenFreeMap online)",
       "hideMap": "Kaart verbergen",
       "unavailable": "Online locatiedienst niet beschikbaar"

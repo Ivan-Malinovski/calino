@@ -343,6 +343,7 @@
       "typeToConfirm": "Type the calendar name to confirm:"
     },
     "locationSearch": {
+      "onlineSource": "Online result",
       "showMap": "Show map (loads OpenFreeMap online)",
       "hideMap": "Hide map",
       "unavailable": "Online location service unavailable"

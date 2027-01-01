@@ -674,3 +674,7 @@
 .descriptionText a:hover {
   color: var(--color-accent-hover, var(--accent));
 }
+
+.locationEditTarget { display: flex; flex: 1; min-width: 0; align-items: center; gap: 10px; }
+.locationEditTarget input { width: 100%; }
+.locationPlaceholder { color: var(--color-text-secondary, #5f6368); font-size: inherit; }

@@ -1,6 +1,39 @@
-.container { margin: 4px 0 8px; }
-.toggle { background: transparent; border: 0; color: var(--accent); font: inherit; cursor: pointer; font-size: 13px; padding: 4px 0; }
-.map { width: 100%; height: 150px; border: 1px solid var(--line); border-radius: var(--radius-sm); overflow: hidden; }
-.map :global(.maplibregl-ctrl-attrib) { font-size: 9px; }
-
-.attribution { display: block; font-size: 10px; }
+.container {
+  margin: 4px 0 8px;
+}
+.toggle {
+  background: transparent;
+  border: 0;
+  color: var(--accent);
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+  padding: 5px 0;
+}
+.toggle:focus-visible {
+  outline: 2px solid var(--color-focus, var(--accent));
+  outline-offset: 3px;
+  border-radius: var(--radius-sm);
+}
+.frame {
+  background: var(--panel, var(--popover-bg, #fff));
+  border: 1px solid var(--color-border-visible, var(--line, rgba(0,0,0,.12)));
+  border-radius: 12px;
+  overflow: hidden;
+  box-shadow: 0 2px 6px rgba(var(--shadow-rgb, 0, 0, 0), calc(.10 * var(--shadow-opacity, 1)));
+}
+.map {
+  width: 100%;
+  height: 150px;
+  overflow: hidden;
+  background: var(--panel);
+}
+.attribution {
+  display: block;
+  border-top: 1px solid var(--line, rgba(0,0,0,.1));
+  padding: 5px 8px;
+  font-size: 10px;
+  line-height: 1.4;
+  color: var(--color-text-secondary, #666);
+}
+.attribution a { color: inherit; text-decoration: underline; }

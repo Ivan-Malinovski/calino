@@ -227,6 +227,13 @@ const ACCOUNTS: MockAccount[] = [
         components: ['VEVENT', 'VTODO', 'VJOURNAL'],
       },
       {
+        // Isolated fixture for the inline location editor stale-draft test.
+        path: '/dav/calendars/user/quick-edit-stale/',
+        displayName: 'Quick edit stale',
+        color: '#2563EB',
+        components: ['VEVENT'],
+      },
+      {
         // Owned by `ics-fidelity.spec.ts`, which asserts the exact bytes of the
         // single resource it seeds — a spec writing to the same collection in
         // parallel would change the dump it reads back.

@@ -343,6 +343,7 @@
       "typeToConfirm": "输入日历名称以确认："
     },
     "locationSearch": {
+      "onlineSource": "在线结果",
       "showMap": "显示地图（在线加载 OpenFreeMap）",
       "hideMap": "隐藏地图",
       "unavailable": "在线位置服务不可用"

@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState } from 'react'
+import { useContext, useEffect, useRef, useState } from 'react'
+import { ThemeContext } from '@/components/ThemeContext'
 import { useTranslation } from 'react-i18next'
 import type { CalendarEvent } from '@/types'
 import { canReadImportedPoint, readImportedPoint } from '../lib/importedEventPoint'
@@ -50,6 +51,7 @@ function EventPoint({ event }: { event: CalendarEvent }) {
 
 function Preview({ place }: { place: Place }) {
   const { t } = useTranslation('calendar')
+  const dark = useContext(ThemeContext)?.effectiveMode === 'dark'
   const ref = useRef<HTMLDivElement>(null)
   const [open, setOpen] = useState(false)
   const [failed, setFailed] = useState(false)
@@ -67,7 +69,9 @@ function Preview({ place }: { place: Place }) {
         lib.setWorkerUrl(worker.default)
         const map = new lib.Map({
           container: ref.current,
-          style: 'https://tiles.openfreemap.org/styles/positron',
+          style: dark
+            ? 'https://tiles.openfreemap.org/styles/dark'
+            : 'https://tiles.openfreemap.org/styles/positron',
           center: [place.lon, Math.max(-85, Math.min(85, place.lat))],
           zoom: 15,
           interactive: false,
@@ -86,12 +90,13 @@ function Preview({ place }: { place: Place }) {
       disposed = true
       cleanup()
     }
-  }, [open, place])
+  }, [open, place, dark])
   return (
     <div className={styles.container}>
       <button
         type="button"
         className={styles.toggle}
+        aria-expanded={open}
         onClick={() => {
           setOpen(!open)
           setFailed(false)
@@ -99,21 +104,23 @@ function Preview({ place }: { place: Place }) {
       >
         {t(open ? 'modals.locationSearch.hideMap' : 'modals.locationSearch.showMap')}
       </button>
-      {open && <div ref={ref} className={styles.map} data-component="location-map-preview" />}
       {open && (
-        <small className={styles.attribution}>
-          <a href="https://openfreemap.org/" target="_blank" rel="noreferrer">
-            OpenFreeMap
-          </a>{' '}
-          · ©{' '}
-          <a href="https://openmaptiles.org/" target="_blank" rel="noreferrer">
-            OpenMapTiles
-          </a>{' '}
-          ·{' '}
-          <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">
-            OpenStreetMap
-          </a>
-        </small>
+        <div className={styles.frame} data-component="location-map-frame">
+          <div ref={ref} className={styles.map} data-component="location-map-preview" />
+          <small className={styles.attribution}>
+            <a href="https://openfreemap.org/" target="_blank" rel="noreferrer">
+              OpenFreeMap
+            </a>{' '}
+            · ©{' '}
+            <a href="https://openmaptiles.org/" target="_blank" rel="noreferrer">
+              OpenMapTiles
+            </a>{' '}
+            ·{' '}
+            <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">
+              OpenStreetMap
+            </a>
+          </small>
+        </div>
       )}
       {failed && <small role="status">{t('modals.locationSearch.unavailable')}</small>}
     </div>

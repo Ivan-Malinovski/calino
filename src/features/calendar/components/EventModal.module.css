@@ -652,21 +652,53 @@
 .locationPicker {
   position: relative;
   width: 100%;
+  min-width: 0;
+  flex: 1;
 }
 
 .locationSuggestions {
   position: fixed;
   z-index: 300;
   max-height: 200px;
-  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
   margin: 0;
-  padding: 4px;
-  list-style: none;
   background: var(--popover-bg, #fff);
   border: 1px solid var(--popover-border, rgba(0, 0, 0, 0.08));
   border-radius: 10px;
   box-shadow: var(--modal-shadow, 0 8px 24px rgba(0, 0, 0, 0.14));
   animation: slideDown var(--dur-fast) ease-out;
+}
+
+/* The suggestions themselves scroll; attribution never disappears below the
+   viewport or is covered by the modal footer. */
+.locationSuggestionsPreview { z-index: 1100; }
+.locationSuggestionList {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior-y: contain;
+  margin: 0;
+  padding: 4px;
+  list-style: none;
+}
+.locationAttribution {
+  flex: 0 0 auto;
+  border-top: 1px solid var(--line, rgba(0,0,0,.1));
+  background: var(--popover-bg, #fff);
+  color: var(--color-text-secondary, #666);
+  font-size: 11px;
+  line-height: 1.25;
+  padding: 6px 9px;
+  overflow-wrap: anywhere;
+}
+.locationAttribution small { font-size: inherit; }
+.locationAttribution a { color: inherit; text-decoration: underline; }
+.locationOnlineBadge {
+  display: block;
+  font-size: 10px;
+  color: var(--color-text-secondary, #666);
 }
 
 .locationSuggestion {

@@ -343,6 +343,7 @@
       "typeToConfirm": "Saisissez le nom du calendrier pour confirmer :"
     },
     "locationSearch": {
+      "onlineSource": "Résultat en ligne",
       "showMap": "Afficher la carte (charge OpenFreeMap en ligne)",
       "hideMap": "Masquer la carte",
       "unavailable": "Service de localisation indisponible"

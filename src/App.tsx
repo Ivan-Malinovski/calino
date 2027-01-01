@@ -325,7 +325,12 @@ function PreviewPopupWrapper(): JSX.Element | null {
   if (!event) return null
 
   return (
-    <EventPreviewPopup event={event} position={previewPosition} clickedEventId={previewEventId} />
+    <EventPreviewPopup
+      key={previewEventId}
+      event={event}
+      position={previewPosition}
+      clickedEventId={previewEventId}
+    />
   )
 }
 

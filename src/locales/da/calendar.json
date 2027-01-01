@@ -231,6 +231,7 @@
       "typeToConfirm": "Skriv kalendernavnet for at bekræfte:"
     },
     "locationSearch": {
+      "onlineSource": "Onlineresultat",
       "showMap": "Vis kort (indlæser OpenFreeMap online)",
       "hideMap": "Skjul kort",
       "unavailable": "Online lokationstjeneste utilgængelig"

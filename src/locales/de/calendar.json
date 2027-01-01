@@ -231,6 +231,7 @@
       "typeToConfirm": "Type the calendar name to confirm:"
     },
     "locationSearch": {
+      "onlineSource": "Online-Ergebnis",
       "showMap": "Karte anzeigen (lädt OpenFreeMap online)",
       "hideMap": "Karte ausblenden",
       "unavailable": "Online-Ortsdienst nicht verfügbar"
