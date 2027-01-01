@@ -1,5 +1,6 @@
 package calino.malinov.ski;
 
+import android.content.Context;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.util.Iterator;
@@ -42,6 +43,8 @@ final class DavHttp {
     /**
      * Performs one request.
      *
+     * @param context used to look up the TLS client certificate, if one is
+     *     chosen (see {@link ClientCertificate})
      * @param options {@code url}, {@code method}, {@code headers}, {@code body}
      * @return {@code status}, {@code statusText}, {@code url} (post-redirect),
      *     {@code headers}, {@code body}
@@ -50,7 +53,7 @@ final class DavHttp {
      * @throws IOException for a network-level failure, matching what
      *     {@code fetch()} reports for the same thing
      */
-    static JSONObject request(JSONObject options) throws JSONException, IOException {
+    static JSONObject request(Context context, JSONObject options) throws JSONException, IOException {
         String url = options.optString("url", "");
         if (url.isEmpty()) throw new IllegalArgumentException("url is required");
 
@@ -84,9 +87,10 @@ final class DavHttp {
 
         builder.method(method.toUpperCase(), requestBody);
 
-        OkHttpClient client = options.optBoolean("followRedirects", true)
-            ? CLIENT
-            : CLIENT.newBuilder().followRedirects(false).followSslRedirects(false).build();
+        OkHttpClient client = ClientCertificate.applyTo(context, CLIENT);
+        if (!options.optBoolean("followRedirects", true)) {
+            client = client.newBuilder().followRedirects(false).followSslRedirects(false).build();
+        }
         try (Response response = client.newCall(builder.build()).execute()) {
             JSONObject responseHeaders = new JSONObject();
             Headers rawHeaders = response.headers();
