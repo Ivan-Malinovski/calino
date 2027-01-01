@@ -39,6 +39,13 @@ import type {
 import { davUrlKey, isStrongEtag, unwrapFetchEvents } from '../client/CalDAVClient'
 import { DEFAULT_CALENDAR_COLOR } from '@/config'
 import { createCalendarBackend } from '../client/createBackend'
+import {
+  clearRejection,
+  hasRejections,
+  isRejected,
+  rejectionCount,
+  signInKey,
+} from '../client/authRejections'
 import type { CalendarBackend } from '../client/CalendarBackend'
 import {
   reconcileServerSubscriptions,
@@ -176,6 +183,20 @@ function enqueueRollingWrite<T>(key: string, task: () => Promise<T>): Promise<T>
 const reportedUnreadable = new Set<string>()
 
 const MAX_RETRIES = 10
+
+const SIGN_IN_REJECTED = 'Sign-in rejected by the server (HTTP 401)'
+
+/** Whether the account's current sign-in was refused and has not worked since. */
+async function isSignInRejected(accountId: string): Promise<boolean> {
+  const account = storage.getAccountById(accountId)
+  if (!account) return false
+  const credential = await Promise.resolve(getCredentialById(account.credentialId)).catch(
+    () => undefined
+  )
+  return Boolean(
+    credential && isRejected(signInKey(account.serverUrl, credential, account.proxyUrl))
+  )
+}
 
 // Last-attempt timestamps for the pending-change backoff gate, keyed by change
 // id. Kept here (not on the change record) so accountStorage's record shape
@@ -612,7 +633,10 @@ export function useCalDAVInstance(): UseCalDAVReturn {
 
   // Bug 23 fix: prevent concurrent execution of processPendingChanges
   // Process any pending changes that failed in previous sessions
-  const processPendingChanges = useCallback(async () => {
+  // An automatic sync passes `skipRejected`, so a healthy account's sync does
+  // not replay another account's edits with a sign-in the server refused.
+  const processPendingChanges = useCallback(
+    async (skipRejected = false) => {
     if (!isWriter() || isProcessingRef.current) return
     const finish = beginTabWork()
     isProcessingRef.current = true
@@ -711,6 +735,12 @@ export function useCalDAVInstance(): UseCalDAVReturn {
           () => undefined
         )
         if (!credential || !current()) continue
+          if (
+            skipRejected &&
+            isRejected(signInKey(account.serverUrl, credential, account.proxyUrl))
+          ) {
+            continue
+          }
         try {
           const client = await createCalendarBackend(
             account.serverUrl,
@@ -791,7 +821,8 @@ export function useCalDAVInstance(): UseCalDAVReturn {
                 ? state.events.filter(
                     (candidate) =>
                       candidate.calendarId === change.calendarId &&
-                      (!candidate.resourceHref || candidate.resourceHref === event.resourceHref) &&
+                        (!candidate.resourceHref ||
+                          candidate.resourceHref === event.resourceHref) &&
                       Boolean(candidate.recurrenceId) &&
                       (candidate.uid === uid || candidate.recurrenceMasterId === event.id)
                   )
@@ -828,7 +859,11 @@ export function useCalDAVInstance(): UseCalDAVReturn {
                 continue
               }
               for (const groupedEvent of groupedEvents) {
-                storeUpdateEvent(groupedEvent.id, { resourceHref: url, etag, syncStatus: 'synced' })
+                  storeUpdateEvent(groupedEvent.id, {
+                    resourceHref: url,
+                    etag,
+                    syncStatus: 'synced',
+                  })
               }
               break
             }
@@ -991,7 +1026,11 @@ export function useCalDAVInstance(): UseCalDAVReturn {
               // the server's own minimum wait. Remember it per change so the
               // backoff gate honors it on the next cycle.
               const retryAfter = (err as { retryAfter?: number } | undefined)?.retryAfter
-              if (typeof retryAfter === 'number' && Number.isFinite(retryAfter) && retryAfter > 0) {
+                if (
+                  typeof retryAfter === 'number' &&
+                  Number.isFinite(retryAfter) &&
+                  retryAfter > 0
+                ) {
                 retryAfterByChangeId.set(change.id, retryAfter)
               }
               failed++
@@ -1026,7 +1065,9 @@ export function useCalDAVInstance(): UseCalDAVReturn {
       finish()
       isProcessingRef.current = false
     }
-  }, [storeUpdateEvent, storeDeleteEvent])
+    },
+    [storeUpdateEvent, storeDeleteEvent]
+  )
 
   // Retry pending changes on mount, on a 30-second interval, and the moment
   // the browser says the network is back — waiting out the rest of the tick
@@ -1623,12 +1664,24 @@ export function useCalDAVInstance(): UseCalDAVReturn {
       // Resources that could not be read this cycle, keyed for the dedupe set.
       const unreadableThisSync: string[] = []
 
+      let signIn: string | undefined
+      let refusalsBefore = 0
+      const wasRefused = (): boolean =>
+        signIn !== undefined && rejectionCount(signIn) > refusalsBefore
+      // An automatic sync stops asking once its sign-in is refused. It keeps
+      // what it already received. A manual sync always runs to the end.
+      const mustStop = (): boolean => !notify() && wasRefused()
+      // False when a failure below was survived rather than reported.
+      let complete = true
+
       let collision = false
       try {
         const credential = await getCredentialById(account.credentialId)
         if (!credential) {
           throw new Error('Credentials not found')
         }
+        signIn = signInKey(account.serverUrl, credential, account.proxyUrl)
+        refusalsBefore = rejectionCount(signIn)
 
         const client = await createCalendarBackend(
           account.serverUrl,
@@ -1678,7 +1731,7 @@ export function useCalDAVInstance(): UseCalDAVReturn {
           // Collections the server holds as external-feed subscriptions are
           // invisible to fetchCalendars; mirror them as webcal subscriptions.
           // A failed listing must neither fail the sync nor delete anything.
-          if (client.fetchSubscribedCollections) {
+          if (client.fetchSubscribedCollections && !mustStop()) {
             let found: ServerSubscription[] | null = null
             try {
               found = await client.fetchSubscribedCollections()
@@ -1691,7 +1744,7 @@ export function useCalDAVInstance(): UseCalDAVReturn {
           // Who shares each calendar, offered as attendees. A failed listing
           // leaves the owners already known untouched.
           let owners: Map<string, { email: string; name?: string }> | null = null
-          if (client.fetchCalendarOwners) {
+          if (client.fetchCalendarOwners && !mustStop()) {
             try {
               owners = new Map(
                 (await client.fetchCalendarOwners()).map((owner) => [
@@ -1797,10 +1850,12 @@ export function useCalDAVInstance(): UseCalDAVReturn {
           setCalendars(storage.getAllCalendars())
         } catch (error) {
           if (error instanceof IncompleteCalendarDiscovery) throw error
+          complete = false
           console.warn('[CalDAV] Could not refresh calendar collections:', error)
         } finally {
           releaseCalendars?.()
         }
+        if (mustStop()) throw new Error(SIGN_IN_REJECTED)
 
         // Defer CalDAV principal metadata until discovery rules out a collision.
         if (account.protocol !== 'jmap' && account.calendarUserAddress === undefined) {
@@ -1843,6 +1898,7 @@ export function useCalDAVInstance(): UseCalDAVReturn {
         }
 
         for (const cal of calendarsToSync) {
+          if (mustStop()) break
           try {
             const fresh = freshCursors.get(cal.id) ?? { ctag: null, syncToken: null }
             // Earlier clients discarded cancelled masters even after advancing the cursor.
@@ -1869,6 +1925,8 @@ export function useCalDAVInstance(): UseCalDAVReturn {
 
             if (storedToken) {
               const report = await client.syncCollection(cal.url, storedToken)
+              // The client reports a refused request as an unusable cursor.
+              if (mustStop()) throw new Error(SIGN_IN_REJECTED)
               if (report.tokenInvalidated) {
                 // RFC 6578 §3.2 — the cursor is dead. Fall back to a full
                 // listing and re-establish a token from this cycle's PROPFIND.
@@ -1917,6 +1975,7 @@ export function useCalDAVInstance(): UseCalDAVReturn {
                 changed,
                 CALDAV_FETCH_CONCURRENCY,
                 async (change) => {
+                  if (mustStop()) throw new Error(SIGN_IN_REJECTED)
                   const resource = await client.fetchResourceByHref(change.href)
                   if (!resource) return { change, resource: null }
                   return {
@@ -2116,6 +2175,7 @@ export function useCalDAVInstance(): UseCalDAVReturn {
                 }
               }
             }
+            if (hadComponentFailures) complete = false
             if (hadParseFailures || hadComponentFailures) {
               // The cursors stay where they are: advancing them would retire
               // the server's only mention of a resource we could not read. A
@@ -2155,6 +2215,9 @@ export function useCalDAVInstance(): UseCalDAVReturn {
             )
           }
         }
+        // A refused component query alone is survived above. Report it, so the
+        // automatic sync does not look successful.
+        if (mustStop() && syncErrors.length === 0) syncErrors.push(SIGN_IN_REJECTED)
 
         // Collisions can only be seen in a complete listing. Calendars that
         // ran incrementally (or were skipped on an unchanged ctag) keep the
@@ -2224,7 +2287,7 @@ export function useCalDAVInstance(): UseCalDAVReturn {
             setLastSyncedAt,
             getLastSyncedAt,
           } = await import('@/lib/settingsSync')
-          if (getPrimaryAccountId() === accountId) {
+          if (getPrimaryAccountId() === accountId && !mustStop()) {
             const cal = accountCalendars[0]
             if (cal) {
               const calHomeUrl = deriveCalendarHomeUrl(account.serverUrl, cal.url)
@@ -2272,12 +2335,14 @@ export function useCalDAVInstance(): UseCalDAVReturn {
       } finally {
         // Ordinary sync failures still allow replay. Leave queued edits
         // untouched when discovery could not establish calendar ownership.
-        if (!collision) await processPendingChanges()
+        if (!collision) await processPendingChanges(!notify())
       }
 
       if (syncErrors.length > 0) {
         throw new Error(`Sync finished with errors: ${syncErrors.join('; ')}`)
       }
+      // Only a manual sync that worked proves that the sign-in is usable again.
+      if (signIn && notify() && complete && !wasRefused()) clearRejection(signIn)
     },
     [conflictResolution, applyEventChanges, processPendingChanges]
   )
@@ -2654,13 +2719,13 @@ export function useCalDAVInstance(): UseCalDAVReturn {
 
   // Each caller owns its scope and cancellation. Iterate the live queue so a
   // manual request can finish a stopped timer's work without replaying accounts.
-  type Request = { ids: string[]; active?: () => boolean }
+  type Request = { ids: string[]; active?: () => boolean; paused: Set<string> }
   type Sweep = { requests: Request[]; results: Map<string, string | null>; done: Promise<void> }
   const sweep = useRef<Sweep | null>(null)
   const syncAll = useCallback(
     (options?: { active?: () => boolean; accountIds?: string[] }): Promise<void> => {
       const ids = options?.accountIds ?? accounts.map((account) => account.id)
-      const request = { ids, active: options?.active }
+      const request: Request = { ids, active: options?.active, paused: new Set() }
       let start!: (work: Promise<void>) => void
       const current: Sweep = sweep.current ?? {
         requests: [],
@@ -2680,7 +2745,13 @@ export function useCalDAVInstance(): UseCalDAVReturn {
             for (const pending of current.requests) {
               for (const id of pending.ids) {
                 if (current.results.has(id)) continue
+                const paused = pending.active && hasRejections() && (await isSignInRejected(id))
                 if (!hasSyncAccess() || (pending.active && !pending.active())) break
+                // Not a shared result: a manual request still syncs this account.
+                if (paused) {
+                  pending.paused.add(id)
+                  continue
+                }
                 // Only timer requests have an activity predicate. Keep persistent
                 // issue summaries quiet unless an interactive caller joins.
                 const notify = () => current.requests.some((r) => !r.active && r.ids.includes(id))
@@ -2689,6 +2760,13 @@ export function useCalDAVInstance(): UseCalDAVReturn {
                   current.results.set(id, null)
                 } catch (err) {
                   console.warn(`[CalDAV] Sync failed for account ${id}:`, err)
+                  // An automatic attempt may have stopped early. Do not hand its
+                  // result to a manual request that joins this sweep later.
+                  const refused = pending.active && (await isSignInRejected(id))
+                  if (refused && !notify()) {
+                    pending.paused.add(id)
+                    continue
+                  }
                   current.results.set(id, err instanceof Error ? err.message : String(err))
                 }
               }
@@ -2700,7 +2778,13 @@ export function useCalDAVInstance(): UseCalDAVReturn {
         start(run())
       }
       return current.done.then(() => {
-        const errors = ids.map((id) => current.results.get(id)).filter((error) => error !== null)
+        const errors = ids
+          .map((id) =>
+            !current.results.has(id) && request.paused.has(id)
+              ? SIGN_IN_REJECTED
+              : current.results.get(id)
+          )
+          .filter((error) => error !== null)
         if (errors.includes(undefined)) throw new Error('Calendar sync cancelled')
         if (errors.length) throw new Error(`Sync finished with errors: ${errors.join('; ')}`)
       })

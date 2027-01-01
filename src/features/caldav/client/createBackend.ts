@@ -1,6 +1,7 @@
 import type { CalDAVCredentials, CalendarProtocol } from '../types'
 import type { CalendarBackend } from './CalendarBackend'
 import { createCalDAVClient } from './CalDAVClient'
+import { signInKey } from './authRejections'
 import {
   POOL_TTL_MS,
   backendPool as pool,
@@ -9,17 +10,6 @@ import {
 } from './backendPool'
 
 export { resetBackendPool }
-
-function poolKey(
-  serverUrl: string,
-  credentials: CalDAVCredentials,
-  proxyUrl: string | null
-): string {
-  // Everything that shapes the connection is part of the key, so editing an
-  // account (new password, new header, new proxy) never reuses the old client.
-  // The key lives only in this module's memory.
-  return JSON.stringify([serverUrl, proxyUrl, credentials])
-}
 
 export interface CreateBackendOptions {
   /**
@@ -52,7 +42,10 @@ export async function createCalendarBackend(
   }
   if (options.fresh) return createCalDAVClient(serverUrl, credentials, proxyUrl)
 
-  const key = poolKey(serverUrl, credentials, proxyUrl)
+  // Everything that shapes the connection is part of the key, so editing an
+  // account (new password, new header, new proxy) never reuses the old client.
+  // The key lives only in memory.
+  const key = signInKey(serverUrl, credentials, proxyUrl)
   const now = Date.now()
   const pooled = pool.get(key)
   if (pooled && now - pooled.connectedAt < POOL_TTL_MS) return pooled.backend
