@@ -109,7 +109,10 @@ async function seedReminder(
       }
       class MockNotification {
         static permission = 'granted'
-        constructor(title: string) { sessionStorage.setItem('notification', title) }
+        constructor(title: string) {
+          const shown = JSON.parse(sessionStorage.getItem('notifications') ?? '[]')
+          sessionStorage.setItem('notifications', JSON.stringify([...shown, title]))
+        }
         close() {}
       }
       Object.defineProperty(window, 'Notification', { value: MockNotification, configurable: true })
@@ -118,27 +121,38 @@ async function seedReminder(
   )
 }
 
-test('Calino still shows reminders after the desktop window goes to the tray', async ({ page }) => {
-  await seedReminder(page, new Date('2026-09-23T12:00:00'), {
-    id: 'tray',
-    title: 'Tray reminder',
-    startOffsetMs: 18 * 60_000,
-    minutesBefore: 15,
+for (const route of ['calendar', 'settings', 'direct settings']) {
+  test(`desktop tray shows a reminder exactly once from ${route}`, async ({ page }) => {
+    await seedReminder(page, new Date('2026-09-23T12:00:00'), {
+      id: 'tray',
+      title: 'Tray reminder',
+      startOffsetMs: 18 * 60_000,
+      minutesBefore: 15,
+    })
+    await page.addInitScript(() => {
+      Object.assign(window, { __TAURI__: { core: { invoke: async () => undefined } } })
+    })
+    await page.goto(route === 'direct settings' ? '/settings' : '/month')
+    if (route === 'settings') {
+      await page.getByRole('button', { name: 'Settings', exact: true }).click()
+    }
+    if (route === 'calendar') {
+      await page.locator('.app').waitFor()
+    } else {
+      await expect(page.locator('[data-component="settings-page"]')).toBeVisible()
+    }
+    const notifications = () => page.evaluate(() => JSON.parse(sessionStorage.getItem('notifications') ?? '[]'))
+    expect(await notifications()).toEqual([])
+    await page.evaluate(() => {
+      Object.defineProperty(document, 'hidden', { value: true })
+      document.dispatchEvent(new Event('visibilitychange'))
+    })
+    await page.clock.runFor(4 * 60_000)
+    await expect.poll(notifications).toEqual(['Tray reminder'])
+    await page.clock.runFor(60_000)
+    expect(await notifications()).toEqual(['Tray reminder'])
   })
-  await page.addInitScript(() => {
-    Object.assign(window, { __TAURI__: { core: { invoke: async () => undefined } } })
-  })
-  await page.goto('/')
-  await page.locator('.app').waitFor()
-  await page.evaluate(() => {
-    Object.defineProperty(document, 'hidden', { value: true })
-    document.dispatchEvent(new Event('visibilitychange'))
-  })
-  await page.clock.runFor(4 * 60_000)
-  await expect
-    .poll(() => page.evaluate(() => sessionStorage.getItem('notification')))
-    .toBe('Tray reminder')
-})
+}
 
 test('a CalDAV re-parse that assigns a new reminder id does not re-announce it', async ({ page }) => {
   const { STORAGE_KEYS } = await import('./fixtures/localstorage')
