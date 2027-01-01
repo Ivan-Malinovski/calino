@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { act, render } from '@testing-library/react'
+import { useEffect } from 'react'
 import { useCalendarStore } from '@/store/calendarStore'
 import { useSettingsStore } from '@/store/settingsStore'
 import { makeEvent } from '@/lib/__tests__/fixtures'
@@ -134,7 +135,10 @@ function addAccount(proxyUrl: string | null = null): {
 }
 
 function Capture(): null {
-  api = useCalDAV()
+  const caldav = useCalDAV()
+  useEffect(() => {
+    api = caldav
+  }, [caldav])
   return null
 }
 
