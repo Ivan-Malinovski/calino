@@ -12,6 +12,7 @@ import {
   taskToICAL,
   parseICALDataAsync,
   parseICALDataAsyncWithStatus,
+  sameReviewedCalendarData,
 } from '../iCalendarAdapter'
 import {
   calendarEventToIcalComponent,
@@ -23,6 +24,30 @@ import type { CalendarEvent, Reminder } from '@/types'
 import { ensureZoneRegisteredAsync } from '@/lib/timezoneRegistry'
 
 describe('iCalendarAdapter', () => {
+  it('keeps each alarm with its occurrence when comparing server copies', () => {
+    const occurrence = (day: string, minutes: number) =>
+      [
+        'BEGIN:VEVENT',
+        'UID:series',
+        `RECURRENCE-ID:${day}T120000Z`,
+        `DTSTART:${day}T120000Z`,
+        'BEGIN:VALARM',
+        'ACTION:DISPLAY',
+        'DESCRIPTION:Reminder',
+        `TRIGGER:-PT${minutes}M`,
+        'END:VALARM',
+        'END:VEVENT',
+      ].join('\r\n')
+    const calendar = (...events: string[]) =>
+      ['BEGIN:VCALENDAR', 'VERSION:2.0', ...events, 'END:VCALENDAR'].join('\r\n')
+    const first = occurrence('20260105', 5)
+    const second = occurrence('20260112', 10)
+    const original = calendar(first, second)
+    expect(sameReviewedCalendarData(original, calendar(second, first))).toBe(true)
+    const swapped = calendar(occurrence('20260105', 10), occurrence('20260112', 5))
+    expect(sameReviewedCalendarData(original, swapped)).toBe(false)
+  })
+
   describe('eventToICAL', () => {
     it('converts basic event to iCal format', () => {
       const event: CalendarEvent = {

@@ -2,7 +2,7 @@ import { useCalendarStore } from '@/store/calendarStore'
 import type { CalendarEvent } from '@/types'
 import { putAttachments } from '@/lib/attachmentStore'
 import { putRawIcs } from '@/lib/rawIcsStore'
-import { parseICALDataAsyncWithStatus } from '../adapter/iCalendarAdapter'
+import { parseICALDataAsyncWithStatus, sameReviewedCalendarData } from '../adapter/iCalendarAdapter'
 import { isStrongEtag } from '../client/CalDAVClient'
 import { createCalendarBackend } from '../client/createBackend'
 import { getCredentialById } from '../client/credentials'
@@ -72,6 +72,15 @@ export async function inspectConflict(change: PendingChange): Promise<ConflictPr
   }
 }
 
+function sameServerVersion(preview: ConflictPreview, latest: ConflictPreview): boolean {
+  if (latest.href !== preview.href || latest.etag !== preview.etag) return false
+  if (latest.data === preview.data) return true
+  // Without a validator, keep the exact comparison. A missing resource must
+  // never match an existing one, even when both responses lack an ETag.
+  if (!latest.etag || !latest.data || !preview.data) return false
+  return sameReviewedCalendarData(preview.data, latest.data)
+}
+
 export async function resolveConflict(
   change: PendingChange,
   preview: ConflictPreview,
@@ -97,8 +106,7 @@ export async function resolveConflict(
   // Incremental sync may have already advanced past this resource. Restore the
   // actual server copy now, even when a queued delete has no local event.
   const latest = await inspectConflict(change)
-  if (latest.href !== preview.href || latest.data !== preview.data || latest.etag !== preview.etag)
-    throw new Error('Version changed')
+  if (!sameServerVersion(preview, latest)) throw new Error('Version changed')
   checkCurrent(change)
   const state = useCalendarStore.getState()
   const affected = new Set([change.eventId, ...latest.events.map((e) => e.id)])

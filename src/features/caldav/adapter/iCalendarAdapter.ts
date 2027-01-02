@@ -53,6 +53,28 @@ function parseICalComponents(iCalData: string): ICAL.Component[] {
   return documents.map((doc) => new ICAL.Component(doc as string | unknown[]))
 }
 
+/**
+ * Compare the full iCalendar resources, not just fields mapped to CalendarEvent.
+ * Yandex regenerates DTSTAMP and reorders properties on successive reads.
+ * Keep each override and alarm together, including fields Calino doesn't edit.
+ */
+export function sameReviewedCalendarData(before: string, after: string): boolean {
+  function componentKey(component: ICAL.Component): string {
+    const properties = component
+      .getAllProperties()
+      .map((property) => property.toICALString().replace(/^DTSTAMP:\d{8}T\d{6}Z$/, 'DTSTAMP'))
+      .sort()
+    const children = component.getAllSubcomponents().map(componentKey).sort()
+    return [`BEGIN:${component.name}`, ...properties, ...children, `END:${component.name}`].join(
+      '\r\n'
+    )
+  }
+  const keys = (data: string) => parseICalComponents(data).map(componentKey).sort()
+  const a = keys(before)
+  const b = keys(after)
+  return a.length === b.length && a.every((key, index) => key === b[index])
+}
+
 function registerTimezones(comp: ICAL.Component): void {
   const vtimezones = comp.getAllSubcomponents('vtimezone')
   for (const vtz of vtimezones) {
