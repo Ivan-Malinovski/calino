@@ -356,6 +356,87 @@ test.describe('queued edits survive failed writes', () => {
     expect(await (await page.request.get(url)).text()).toContain('SUMMARY:Latest copy')
   })
 
+  test('server review tolerates a regenerated DTSTAMP but not an unseen edit', async ({
+    page,
+    baseURL,
+  }) => {
+    await clearState(page)
+    await seedAccountSQ(page, baseURL!)
+    await seedStoreCalendars(page, [{ id: CAL_SQ, name: 'Sync Queue', color: '#4285F4' }])
+    const url = `${baseURL}/mock-caldav${SQ_PATH}review.ics`
+    const start = new Date()
+    start.setHours(12, 0, 0, 0)
+    const local = { id: 'review', title: 'Offline edit', resourceHref: url, calendarId: CAL_SQ }
+    await page.addInitScript((event) => {
+      localStorage.setItem(
+        'calino_pending_changes',
+        JSON.stringify([
+          {
+            id: 'review-edit',
+            type: 'update',
+            calendarId: event.calendarId,
+            eventId: event.id,
+            retryCount: 0,
+            conflict: true,
+            timestamp: new Date().toISOString(),
+            data: JSON.stringify(event),
+          },
+        ])
+      )
+    }, local)
+    await page.goto('/day')
+    const review = page.locator('[data-component="sync-review"]')
+    await review.click()
+    // A multiget without a strong ETag falls back to GET. Yandex regenerates
+    // DTSTAMP and can reorder properties even when the version is unchanged.
+    let title = 'First version'
+    let etag = 'W/"first"'
+    let reads = 0
+    await page.route('**/mock-caldav' + SQ_PATH + '**', async (route) => {
+      const request = route.request()
+      if (request.method() === 'REPORT' && request.postData()?.includes('calendar-multiget')) {
+        await route.fulfill({ status: 207, body: '<multistatus xmlns="DAV:"/>' })
+      } else if (request.method() === 'GET' && request.url() === url) {
+        const props = [`SUMMARY:${title}`, `DTSTART:${icalStamp(start)}`]
+        if (++reads % 2 === 0) props.reverse()
+        await route.fulfill({
+          headers: { 'Content-Type': 'text/calendar', ETag: etag },
+          body: [
+            'BEGIN:VCALENDAR',
+            'VERSION:2.0',
+            'BEGIN:VEVENT',
+            'UID:review',
+            `DTSTAMP:${icalStamp(new Date(+start + reads * 1000))}`,
+            ...props,
+            `DTEND:${icalStamp(new Date(+start + 3600000))}`,
+            'END:VEVENT',
+            'END:VCALENDAR',
+          ].join('\r\n'),
+        })
+      } else await route.continue()
+    })
+    const dialog = page.getByRole('dialog', { name: 'Sync conflicts' })
+    const compare = dialog.getByRole('button', { name: 'Compare versions' })
+    const accept = dialog.getByRole('button', { name: 'Use server version' })
+    await compare.click()
+    await expect(dialog.getByText(title)).toBeVisible()
+    title = 'Updated elsewhere'
+    await accept.click()
+    await expect(dialog.getByRole('alert')).toBeVisible()
+    await compare.click()
+    await expect(dialog.getByText(title)).toBeVisible()
+    etag = 'W/"second"'
+    await accept.click()
+    await expect(dialog.getByRole('alert')).toBeVisible()
+    await compare.click()
+    await expect(dialog.getByText(title)).toBeVisible()
+    await accept.click()
+    await expect(review).toHaveCount(0)
+    await expect(
+      page.locator('[data-component="event-card"]').filter({ hasText: title })
+    ).toBeVisible()
+  })
+
   for (const changed of [false, true]) {
     const scenario = changed
       ? 'keeps both versions when the server body changed'
